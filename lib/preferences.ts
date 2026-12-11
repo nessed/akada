@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { DAY_ENDING_HOUR_MAX } from './student-day';
+import { LONG_BREAK_LENGTHS, ROUND_COUNTS } from './pomodoro';
 
 /**
  * The paper a reader chooses to work on. Four of these are daylight papers;
@@ -51,6 +52,16 @@ export interface Preferences {
    * off, so a block that ends just keeps counting the way it always did.
    */
   breakMinutes: number;
+  /**
+   * Rounds, the pomodoro (lib/pomodoro.ts): how many blocks before the long
+   * break, or `0` for rounds off, where a block that ends keeps running and
+   * every break is taken by hand.
+   */
+  roundsPerSet: number;
+  /** The long break after a set of rounds, in minutes. */
+  longBreakMinutes: number;
+  /** With rounds on, whether the next block runs on its own once a break is up. */
+  autoStartBlocks: boolean;
   /** The fan, the jellyfish, the deep or the wood. See `TimerDrawing`. */
   timerDrawing: TimerDrawing;
   hideWeekends: boolean;
@@ -89,6 +100,10 @@ const DEFAULTS: Preferences = {
   sessionSound: true,
   uiSounds: true,
   breakMinutes: 5,
+  // Off: the clock deciding when a block ends is a choice a reader makes.
+  roundsPerSet: 0,
+  longBreakMinutes: 15,
+  autoStartBlocks: false,
   timerDrawing: 'tree',
   hideWeekends: false,
   celebrations: true,
@@ -105,6 +120,8 @@ const DENSITY_VALUES: Density[] = ['cozy', 'comfy', 'compact'];
 const PRIMARY_ACCENT_VALUES: PrimaryAccent[] = ['classic', 'green'];
 /** Zero is "no break"; the rest are what the timer offers. */
 const BREAK_MINUTE_VALUES = [0, 5, 10, 15];
+const ROUND_COUNT_VALUES: readonly number[] = ROUND_COUNTS;
+const LONG_BREAK_VALUES: readonly number[] = LONG_BREAK_LENGTHS;
 const TIMER_DRAWING_VALUES: TimerDrawing[] = ['tree', 'jelly', 'ocean', 'wood'];
 
 function sanitizePreferences(value: unknown): Preferences {
@@ -133,6 +150,14 @@ function sanitizePreferences(value: unknown): Preferences {
     breakMinutes: BREAK_MINUTE_VALUES.includes(Number(parsed.breakMinutes))
       ? Number(parsed.breakMinutes)
       : DEFAULTS.breakMinutes,
+    roundsPerSet: ROUND_COUNT_VALUES.includes(Number(parsed.roundsPerSet))
+      ? Number(parsed.roundsPerSet)
+      : DEFAULTS.roundsPerSet,
+    longBreakMinutes: LONG_BREAK_VALUES.includes(Number(parsed.longBreakMinutes))
+      ? Number(parsed.longBreakMinutes)
+      : DEFAULTS.longBreakMinutes,
+    autoStartBlocks:
+      typeof parsed.autoStartBlocks === 'boolean' ? parsed.autoStartBlocks : DEFAULTS.autoStartBlocks,
     timerDrawing: TIMER_DRAWING_VALUES.includes(parsed.timerDrawing as TimerDrawing)
       ? (parsed.timerDrawing as TimerDrawing)
       : DEFAULTS.timerDrawing,

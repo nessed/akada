@@ -241,7 +241,7 @@ Its section list is one flat list of seven, each named for what a reader
 comes looking for: **Goals** (the daily goal, when the day ends, the
 week's goal as a row that goes to Courses, since it is only their sum, and
 whether reaching one is celebrated),
-**Timer** (break length, what the timer draws, the chime), **Courses**,
+**Timer** (break length, rounds, what the timer draws, the chime), **Courses**,
 **Term**, **Look & feel** (paper, accent, heading font, density, the sounds
 under a finger with their Listen row, and the Stats heatmap's weekends),
 **Claude**, and **Account** (name and photo, the CSV export, sign out, and
@@ -2033,7 +2033,7 @@ develops (`lib/print/`).
 
 ### The break
 A block that runs out keeps running, shown as overrun rather than stopped for
-the reader. A **break** is a stretch taken by hand, and the sitting carries on
+the reader, unless the reader has turned **rounds** on (below). A **break** is a stretch taken by hand, and the sitting carries on
 as a chain of blocks and the rests between them. It is taken from anywhere:
 the timer's **Break** button, the cup on the dock, or `B` on any screen. It
 used to be the timer's alone, so a reader resting from Tasks pressed the only
@@ -2094,6 +2094,44 @@ twice, so it is not drawn.
 the next block at once, at the same length, running from zero. Pressing it
 is the reader saying they are back, so the clock does not ask for a second
 press. The block's stretch in the chain starts there.
+
+### Rounds (the pomodoro)
+Off by default, because the clock deciding when a block ends is a choice a
+reader makes, not one made for them. Turned on in Settings › Timer, the clock
+keeps the rhythm of blocks and breaks itself (`lib/pomodoro.ts`):
+
+- **A block that reaches its length rolls into its break.** No overrun, no
+  question; the `break` chime and, on a hidden page, a quiet notification
+  ("Round 2 of 4 done", "5 minutes off.") are the whole announcement. Every
+  `n`th break is the **long break** (15, 20 or 30 minutes); the rest are the
+  break length from the line above it, or five minutes when that says None.
+- **A break that is up sets out the next block.** By default it waits at zero,
+  `· ready`, with **Start** as the solid action, the same held block End break
+  never needed. Or the reader can have it start itself. It only starts itself
+  if there has been some sign of them in the last hour
+  (`AUTO_START_QUIET_MS`); past that it waits, so a laptop left open on the
+  timer does not roll rounds through the night. A block never runs into
+  overrun here, so the idle rule would never have caught it.
+- **Every transition is dated to the second it was due**, not to when a
+  throttled tab next woke, and run forward on a reload, on a return to the
+  page and on a takeover from another device (the snapshot carries the
+  rounds). Both notes, the block's end and its break's end, go onto the audio
+  clock the moment a block starts, for the same reason the break's always
+  did (see `lib/chime.ts`).
+- **The eyebrow says where the set stands.** `CODE · Round 2 of 4` while a
+  block runs, `CODE · Break` or `CODE · Long break` while resting, and the
+  line under the clock says `of 15:00 long break`. Nothing else is added to
+  the screen: no tomato, no row of dots. The start popover says `round 1 of 4`
+  beside the end time.
+- **A round is a block that ended into a break**, counted off the sitting's
+  chain, so a block ended early by hand with Break still counts and the
+  break after the last of a set is still the long one. A block is the length
+  it was started at; rounds have no length of their own. An untimed session
+  has no end to roll over at and keeps no rounds.
+
+Settings writes it as one line under the break length, `Rounds four blocks,
+then 15 minutes off` (or `by hand`), opened the same way: Off and the counts
+in one row, then the long break and "The block waits / It starts itself".
 
 ### The pause
 A pause and a break stay two things. Pause is "I have stepped away, count

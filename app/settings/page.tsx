@@ -10,6 +10,7 @@ import { ReaderAvatar } from '@/components/SettingsGlyph';
 import AppearanceEditor from '@/components/settings/AppearanceEditor';
 import CoursesEditor from '@/components/settings/CoursesEditor';
 import BreakLengthPicker from '@/components/settings/BreakLengthPicker';
+import RoundsPicker from '@/components/settings/RoundsPicker';
 import TimerDrawingPicker from '@/components/settings/TimerDrawingPicker';
 import DayEndPicker from '@/components/settings/DayEndPicker';
 import SoundSampler from '@/components/settings/SoundSampler';
@@ -66,7 +67,7 @@ const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
   {
     id: 'timer',
     label: 'Timer',
-    standfirst: 'How a sitting runs: the break after a block, the chime, and what grows while you work.',
+    standfirst: 'How a sitting runs: the break after a block, rounds, the chime, and what grows while you work.',
   },
   {
     id: 'courses',
@@ -389,6 +390,12 @@ export default function SettingsPage() {
                 <BreakLengthPicker
                   value={prefs.breakMinutes}
                   onChange={(breakMinutes) => setPrefs({ breakMinutes })}
+                />
+                <RoundsPicker
+                  rounds={prefs.roundsPerSet}
+                  longMinutes={prefs.longBreakMinutes}
+                  autoStart={prefs.autoStartBlocks}
+                  onChange={(patch) => setPrefs(patch)}
                 />
                 <TimerDrawingPicker
                   value={prefs.timerDrawing}

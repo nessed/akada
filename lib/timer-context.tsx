@@ -19,7 +19,18 @@ import {
 } from './session-safety';
 import type { SessionSegment } from './data';
 import { plannerDate, readPreferences } from './preferences';
-import { cancelChime, flushChime, primeChime, ringChime, scheduleChime } from './chime';
+import { cancelChime, flushChime, primeChime, scheduleChime, type ChimeKind } from './chime';
+import {
+  DEFAULT_SHORT_SECONDS,
+  advanceCycle,
+  breakAfter,
+  readRound,
+  roundsDone,
+  sanitizeCycle,
+  upcomingChimes,
+  type CycleEvent,
+  type TimerCycle,
+} from './pomodoro';
 import { playSound } from './sounds';
 import { logSessionFollowed } from './progression/log';
 import { idleTripped, quietPoint } from './timer-idle';
@@ -81,6 +92,14 @@ interface TimerState {
    * always did. Seeded from the reader's preference when the session starts.
    */
   breakSeconds: number | null;
+  /**
+   * Rounds, the pomodoro (lib/pomodoro.ts), or null for a sitting whose
+   * blocks run on into overrun and whose breaks are taken by hand. Read from
+   * the reader's preference once, at the start, like the break length. While
+   * it is set `breakSeconds` is the break in progress or, in a block, the
+   * next ordinary one; the long one's length lives here.
+   */
+  cycle: TimerCycle | null;
   /** When the whole sitting began. Only the "since 14:20" line reads it. */
   sittingStartedAt: number;
   /** When the current stretch began, pauses included. */
@@ -366,7 +385,7 @@ function notifyPendingLog(log: PendingTimerLog | null): void {
  * it. This is the fallback, and it is deliberately not a second alarm: it
  * says what happened and goes quiet.
  */
-function notifyBreakOver(): void {
+function notifyBreakOver(body = 'Akada is holding the next block.'): void {
   if (
     typeof window === 'undefined' ||
     !document.hidden ||
@@ -378,7 +397,7 @@ function notifyBreakOver(): void {
 
   try {
     const notification = new window.Notification("Break\u2019s up", {
-      body: 'Akada is holding the next block.',
+      body,
       icon: '/icon.svg',
       tag: 'akada-break-over',
     });
@@ -391,6 +410,94 @@ function notifyBreakOver(): void {
   } catch {
     // Some browsers only allow notifications from a service worker. Losing
     // the nudge is survivable; the chime and the screen both still say so.
+  }
+}
+
+/**
+ * A round's block ran out and its break has started on its own, said to a
+ * phone that is face down. Same rules as the break's: quiet, once, and only
+ * when nobody is looking at the page.
+ */
+function notifyRoundDone(state: TimerState): void {
+  if (
+    typeof window === 'undefined' ||
+    !document.hidden ||
+    !('Notification' in window) ||
+    window.Notification.permission !== 'granted' ||
+    !state.cycle
+  ) {
+    return;
+  }
+  const reading = readRound(state.cycle, 'break', state.segments);
+  const minutes = Math.round((state.breakSeconds ?? 0) / 60);
+  try {
+    const notification = new window.Notification(`Round ${reading.round} of ${reading.of} done`, {
+      body: reading.long ? `${minutes} minutes off. The long break.` : `${minutes} minutes off.`,
+      icon: '/icon.svg',
+      tag: 'akada-round-done',
+    });
+    notification.onclick = () => {
+      window.focus();
+      window.location.href = '/timer';
+      notification.close();
+    };
+  } catch {
+    // As for the break's notice: losing it is survivable.
+  }
+}
+
+/**
+ * The notes on the audio clock that a sitting with rounds arranged, by when
+ * they are due. A block's start arranges both its end and its break's end,
+ * and the tick, a reload and a return to the page all look again at what is
+ * ahead; this is what stops each look from striking the same glass twice.
+ */
+const armedNotes = new Set<string>();
+
+/** Every arranged note dropped, and the record of them with it. */
+function cancelNotes(): void {
+  cancelChime();
+  armedNotes.clear();
+}
+
+/** Arrange `kind` for the wall-clock moment `at`, once. */
+function noteAt(kind: ChimeKind, at: number, now = Date.now()): void {
+  const key = `${kind}@${Math.round(at / 1000)}`;
+  if (armedNotes.has(key)) return;
+  const delay = (at - now) / 1000;
+  if (delay < 0) return;
+  armedNotes.add(key);
+  scheduleChime(kind, delay);
+}
+
+/** Arrange whatever the rhythm has ahead of a sitting with rounds. Never cancels. */
+function armCycle(state: TimerState, now = Date.now()): void {
+  if (!state.cycle || !soundOn()) return;
+  for (const note of upcomingChimes(state, now)) noteAt(note.kind, note.at, now);
+}
+
+/** Drop what was arranged and arrange it again, after the reader changed the clock. */
+function rearmCycle(state: TimerState): void {
+  cancelNotes();
+  armCycle(state);
+}
+
+/** Said when the rhythm moved on its own and nobody was looking. */
+function noticeCycle(events: CycleEvent[], state: TimerState): void {
+  const last = events[events.length - 1];
+  if (!last) return;
+  if (last === 'break') notifyRoundDone(state);
+  else notifyBreakOver(state.isPaused ? 'Akada is holding the next block.' : 'The next block has started.');
+}
+
+/** Write a sitting the rhythm moved on, unless another tab has since ended it. */
+function saveIfSameSitting(state: TimerState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = sanitizeActive(JSON.parse(readStorage(STORAGE_KEY) || 'null'));
+    if (current && current.sessionId === state.sessionId) saveActive(state);
+  } catch {
+    // Memory-only; the timer still runs.
   }
 }
 
@@ -445,6 +552,8 @@ function sanitizeActive(value: unknown): TimerState | null {
       ? Number(state.stretchStartedAt)
       : startedAt - Math.max(0, accumulatedMs),
     segments: sanitizeSegments(state.segments),
+    // A sitting from before rounds existed takes none.
+    cycle: sanitizeCycle(state.cycle),
     // Every sitting from before devices could hand one over was started here.
     epoch: Number.isFinite(Number(state.epoch)) && Number(state.epoch) > 0 ? Math.floor(Number(state.epoch)) : 0,
     // A clock held before this was tracked reads its heartbeat as the moment
@@ -499,6 +608,28 @@ function sanitizeBreak(value: unknown): number | null {
 function preferredBreakSeconds(): number | null {
   try {
     return sanitizeBreak(readPreferences().breakMinutes * 60);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The reader's rounds, for a sitting starting now at `targetSeconds`, or null
+ * when rounds are off or the sitting is untimed, which has no end to roll
+ * over at. The ordinary break is the break length from Settings, or five
+ * minutes when breaks are switched off there, since rounds need one.
+ */
+function preferredCycle(targetSeconds: number | null): TimerCycle | null {
+  if (targetSeconds == null) return null;
+  try {
+    const prefs = readPreferences();
+    if (prefs.roundsPerSet <= 0) return null;
+    return sanitizeCycle({
+      every: prefs.roundsPerSet,
+      longSeconds: prefs.longBreakMinutes * 60,
+      shortSeconds: preferredBreakSeconds() ?? DEFAULT_SHORT_SECONDS,
+      autoStart: prefs.autoStartBlocks,
+    });
   } catch {
     return null;
   }
@@ -760,11 +891,12 @@ function toFocusState(state: TimerState, atMs: number): TimerState {
  * before the tab has any chance to be backgrounded. See lib/chime.ts.
  */
 function announceBreak(breakSeconds: number, already = 0): void {
-  cancelChime();
+  cancelNotes();
   if (!soundOn()) return;
-  ringChime('break');
+  const now = Date.now();
+  noteAt('break', now, now);
   const left = breakSeconds - already;
-  if (left > 0) scheduleChime('back', left);
+  if (left > 0) noteAt('back', now + left * 1000, now);
 }
 
 function buildPendingLog(
@@ -817,7 +949,7 @@ function loadActiveSnapshot(): { active: TimerState | null; pendingLog: PendingT
   try {
     const raw = readStorage(STORAGE_KEY);
     if (!raw) return { active: null, pendingLog: null };
-    const parsed = sanitizeActive(JSON.parse(raw));
+    let parsed = sanitizeActive(JSON.parse(raw));
     if (!parsed) {
       saveActive(null);
       return { active: null, pendingLog: null };
@@ -825,6 +957,16 @@ function loadActiveSnapshot(): { active: TimerState | null; pendingLog: PendingT
 
     const now = Date.now();
     const staleRunning = !parsed.isPaused && now - parsed.lastSeenAt >= STALE_RUNNING_MS;
+    // Rounds that came due while the page was shut or asleep are run forward
+    // to the second each was due. Not for a page gone four hours, which is
+    // closed where it was last seen below, as it always was.
+    if (!staleRunning) {
+      const stepped = advanceCycle(parsed, now);
+      if (stepped.events.length > 0) {
+        parsed = stepped.state;
+        saveActive(parsed);
+      }
+    }
     // A break past its ceiling closes the sitting where the ceiling was
     // reached. Returning to the tab the next morning should log yesterday's
     // study, not the night as rest.
@@ -908,7 +1050,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       // is not a user gesture; that is what flushChime and the notification
       // are for.
       const resting = snapshot.active;
-      if (resting.phase === 'break' && !resting.isPaused && resting.breakSeconds != null && soundOn()) {
+      if (resting.cycle) {
+        armCycle(resting);
+      } else if (resting.phase === 'break' && !resting.isPaused && resting.breakSeconds != null && soundOn()) {
         const left = resting.breakSeconds - computeElapsed(resting);
         if (left > 0) scheduleChime('back', left);
       }
@@ -941,6 +1085,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       setActive(snapshot.active);
       setPendingLog(snapshot.pendingLog);
       setElapsed(snapshot.active ? computeElapsed(snapshot.active) : 0);
+      // A block the rhythm started while the page was away has nothing on
+      // the audio clock yet. Already-arranged notes are not struck twice.
+      if (snapshot.active?.cycle) armCycle(snapshot.active);
     };
 
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -1012,7 +1159,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   /** End the sitting for the reader and hold it on the log sheet. */
   const closeOut = useCallback(
     (current: TimerState, stoppedAt: number, reason: PendingTimerLog['recoveryReason']) => {
-      cancelChime();
+      cancelNotes();
       breakNoticeRef.current = null;
       const log = buildPendingLog(current, stoppedAt, reason);
       announceEnded(endedMessage(reason, log != null));
@@ -1058,11 +1205,29 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
     const tick = () => {
       const now = Date.now();
-      const current = activeRef.current;
+      let current = activeRef.current;
       if (!current) return;
       if (!current.isPaused && now - current.lastSeenAt >= STALE_RUNNING_MS) {
         closeOut(current, current.lastSeenAt, 'away');
         return;
+      }
+      // Rounds: a block whose length is up rolls into its break, a break
+      // that is up sets out the next block. Dated to when each was due, so a
+      // tab throttled in the background lands on the same second.
+      const stepped = advanceCycle(current, now);
+      if (stepped.events.length > 0) {
+        current = stepped.state;
+        activeRef.current = current;
+        setActive(current);
+        saveIfSameSitting(current);
+        breakNoticeRef.current = null;
+        armCycle(current, now);
+        noticeCycle(stepped.events, current);
+        // Held at zero after the break: nothing left to tick.
+        if (current.isPaused) {
+          setElapsed(0);
+          return;
+        }
       }
       // No sign of anybody for too long: held for the reader to decide, the
       // log sheet opening already trimmed to where it went quiet.
@@ -1170,6 +1335,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       setActive(next);
       saveActive(next);
       setElapsed(computeElapsed(next));
+      if (next.cycle) rearmCycle(next);
       return;
     }
     if (snapshot.active && !activeMatches(activeRef.current, snapshot.active)) {
@@ -1179,6 +1345,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const now = Date.now();
+    const cycle = preferredCycle(sanitizeTarget(targetSeconds));
     const next: TimerState = {
       courseId,
       taskId,
@@ -1194,7 +1361,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       phase: 'focus',
       // Read once, at the start, so changing the preference mid-sitting does
       // not silently move the break the reader is already counting on.
-      breakSeconds: preferredBreakSeconds(),
+      breakSeconds: cycle ? cycle.shortSeconds : preferredBreakSeconds(),
+      cycle,
       sittingStartedAt: now,
       stretchStartedAt: now,
       segments: [],
@@ -1207,6 +1375,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     primeChime();
     playSound('start');
     breakNoticeRef.current = null;
+    if (next.cycle) rearmCycle(next);
     // A new sitting is what "did the line work?" means. Fails silently and
     // does nothing at all if no Next Mark was shown recently.
     void logSessionFollowed(courseId);
@@ -1246,9 +1415,15 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         const breakSeconds = sanitizeBreak(running.breakSeconds + seconds);
         if (breakSeconds == null) return;
         const next = { ...running, breakSeconds };
+        breakNoticeRef.current = null;
+        if (next.cycle) {
+          rearmCycle(next);
+          applyActive(next);
+          return;
+        }
         // The note that ends the break went onto the audio clock when the
         // break started, so pushing the break out has to move it too.
-        cancelChime();
+        cancelNotes();
         if (soundOn()) {
           const left = breakSeconds - stretchSecondsAt(next, Date.now());
           if (left > 0) scheduleChime('back', left);
@@ -1259,7 +1434,10 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (running.targetSeconds == null) return;
-      applyActive({ ...running, targetSeconds: sanitizeTarget(running.targetSeconds + seconds) });
+      const next = { ...running, targetSeconds: sanitizeTarget(running.targetSeconds + seconds) };
+      // With rounds, the block's end and its break's are on the audio clock.
+      if (next.cycle) rearmCycle(next);
+      applyActive(next);
     },
     [applyActive],
   );
@@ -1275,13 +1453,17 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     (seconds?: number) => {
       const running = activeRef.current;
       if (!running || running.phase === 'break') return;
+      const now = Date.now();
+      const from = breakStartsAt(running, now);
+      // With rounds, a block ended by hand is still a round, and the break
+      // after the last of a set is still the long one.
+      const rounds = running.cycle ? roundsDone(closeStretch(running, now)) : 0;
       const breakSeconds =
         sanitizeBreak(seconds) ??
+        (running.cycle ? breakAfter(running.cycle, rounds) : null) ??
         running.breakSeconds ??
         preferredBreakSeconds() ??
         DEFAULT_BREAK_SECONDS;
-      const now = Date.now();
-      const from = breakStartsAt(running, now);
       primeChime();
       announceBreak(breakSeconds, (now - from) / 1000);
       breakNoticeRef.current = null;
@@ -1294,10 +1476,16 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const endBreak = useCallback(() => {
     const running = activeRef.current;
     if (!running || running.phase !== 'break') return;
-    cancelChime();
+    cancelNotes();
     playSound('start');
     breakNoticeRef.current = null;
-    applyActive(toFocusState(running, Date.now()));
+    const next = toFocusState(running, Date.now());
+    if (next.cycle) {
+      // A long break ended by hand: the next break is an ordinary one.
+      next.breakSeconds = next.cycle.shortSeconds;
+      armCycle(next);
+    }
+    applyActive(next);
   }, [applyActive]);
 
   /**
@@ -1336,10 +1524,26 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       const running = activeRef.current;
       if (!running) return;
       const breakSeconds = seconds == null ? null : sanitizeBreak(seconds);
-      const next = { ...running, breakSeconds };
+      const next: TimerState = { ...running, breakSeconds };
+      if (running.cycle) {
+        // No breaks means no rounds. Otherwise the length chosen becomes the
+        // ordinary break's, unless it was chosen on the long one, where it
+        // only moves the break in progress.
+        const onLong =
+          running.phase === 'break' && readRound(running.cycle, 'break', running.segments).long;
+        next.cycle =
+          breakSeconds == null ? null : onLong ? running.cycle : { ...running.cycle, shortSeconds: breakSeconds };
+      }
+
+      if (next.cycle) {
+        breakNoticeRef.current = null;
+        rearmCycle(next);
+        applyActive(next);
+        return;
+      }
 
       if (running.phase === 'break') {
-        cancelChime();
+        cancelNotes();
         breakNoticeRef.current = null;
         // Switching breaks off while resting is a way of ending the break.
         if (breakSeconds == null) {
@@ -1385,7 +1589,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     if (recoverStaleRunningTimer(current, now)) return;
     // A break's closing note is on the audio clock and does not know the
     // break has stopped counting. Held, it would ring on the old time.
-    if (current.phase === 'break') cancelChime();
+    if (current.phase === 'break' || current.cycle) cancelNotes();
     playSound('pause');
     applyActive({
       ...current,
@@ -1417,7 +1621,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       lastSeenAt: now,
     };
     // Put the break's closing note back where the break now ends.
-    if (next.phase === 'break' && next.breakSeconds != null && soundOn()) {
+    if (next.cycle) {
+      rearmCycle(next);
+    } else if (next.phase === 'break' && next.breakSeconds != null && soundOn()) {
       const left = next.breakSeconds - stretchSecondsAt(next, now);
       if (left > 0) scheduleChime('back', left);
     }
@@ -1429,7 +1635,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [applyActive, closeOut]);
 
   const cancel = useCallback(() => {
-    cancelChime();
+    cancelNotes();
     breakNoticeRef.current = null;
     activeRef.current = null;
     setActive(null);
@@ -1444,7 +1650,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     primeChime();
     playSound('start');
     breakNoticeRef.current = null;
-    applyActive({
+    const next: TimerState = {
       ...current,
       startedAt: now,
       stretchStartedAt: now,
@@ -1452,13 +1658,15 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       isPaused: false,
       pausedAt: null,
       lastSeenAt: now,
-    });
+    };
+    if (next.cycle) rearmCycle(next);
+    applyActive(next);
   }, [applyActive]);
 
   const stop = useCallback(() => {
     const current = activeRef.current;
     if (!current) return null;
-    cancelChime();
+    cancelNotes();
     playSound('stop');
     breakNoticeRef.current = null;
     const now = Date.now();
@@ -1494,7 +1702,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     if (!next) return false;
     // The tap on Take over is the gesture the audio context wants.
     primeChime();
-    if (next.phase === 'break' && !next.isPaused && next.breakSeconds != null && soundOn()) {
+    if (next.cycle) {
+      rearmCycle(next);
+    } else if (next.phase === 'break' && !next.isPaused && next.breakSeconds != null && soundOn()) {
       const left = next.breakSeconds - computeElapsed(next);
       if (left > 0) scheduleChime('back', left);
     }
@@ -1508,7 +1718,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const handOff = useCallback((label: string) => {
     if (!activeRef.current) return;
-    cancelChime();
+    cancelNotes();
     breakNoticeRef.current = null;
     activeRef.current = null;
     setActive(null);
@@ -1518,7 +1728,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearTimerState = useCallback(() => {
-    cancelChime();
+    cancelNotes();
     breakNoticeRef.current = null;
     activeRef.current = null;
     pendingLogRef.current = null;

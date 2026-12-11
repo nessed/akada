@@ -39,6 +39,7 @@ import { useProgression } from '@/lib/progression/use-progression';
 import { useCourses, useTasks } from '@/lib/data-hooks';
 import { clockFace, formatHM } from '@/lib/utils';
 import { hasEarlierBlock, stretchFace } from '@/lib/timer-face';
+import { readRound } from '@/lib/pomodoro';
 import { NIGHT_UNDERLINE, usePreferences } from '@/lib/preferences';
 
 /* The deep is fetched only by someone who has chosen it. */
@@ -80,6 +81,11 @@ const OPEN_CLEAR: ClearRect[] = [
  * stays, the clock counts the rest, and the fan holds exactly where the
  * block left it, which is the honest drawing of what is happening: nothing
  * is growing, and nothing has been lost either.
+ *
+ * With **rounds** on (lib/pomodoro.ts) the clock keeps that rhythm itself:
+ * a block that runs out rolls into its break, the last of a set into the
+ * long one, and a break that is up sets out the next block. The screen is
+ * the same screen; the eyebrow says which round, or which break.
  */
 
 function spoken(seconds: number): string {
@@ -337,6 +343,10 @@ export default function TimerPage() {
      running total sits under it once there is an earlier block to add up. */
   const face = stretchFace({ onBreak: resting, breakTarget, target, elapsed });
   const breakOver = resting && face.over;
+  /* Where the rounds stand, for a sitting that keeps them. In a block, the
+     round being worked; on a break, the one just finished. */
+  const round = active?.cycle && isBlock ? readRound(active.cycle, resting ? 'break' : 'focus', active.segments) : null;
+  const breakWord = round?.long ? 'long break' : 'break';
   const showTotal = active != null && hasEarlierBlock(active.segments);
 
   /* The wood reads the sitting's focus, not the stretch's: the land ages on
@@ -1124,7 +1134,13 @@ export default function TimerPage() {
             <span aria-hidden className="block h-[3px] w-4 rounded-sm" style={{ background: color }} />
             <span className="eyebrow text-ink-soft">
               {code}
-              {resting ? ' · Break' : ''}
+              {resting
+                ? round?.long
+                  ? ' · Long break'
+                  : ' · Break'
+                : round
+                  ? ` · Round ${round.round} of ${round.of}`
+                  : ''}
             </span>
           </span>
           <span className="absolute right-9 top-4 z-10 font-mono text-[10.5px] tracking-[0.06em] text-muted">
@@ -1221,7 +1237,7 @@ export default function TimerPage() {
             aria-label={
               resting
                 ? `${breakOver ? 'Break over by' : 'Break, remaining'} ${spoken(remaining)}`
-                : `${overrun ? 'Over by' : 'Remaining'} ${spoken(remaining)}`
+                : `${round ? `Round ${round.round} of ${round.of}. ` : ''}${overrun ? 'Over by' : 'Remaining'} ${spoken(remaining)}`
             }
           >
             <span className={pausedFocus ? 'held-breath' : undefined}>{faceText}</span>
@@ -1229,7 +1245,7 @@ export default function TimerPage() {
           <p className="m-0 mt-3 font-serif italic text-[13.5px] text-muted">
             {resting ? (
               <>
-                {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} break
+                {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} {breakWord}
               </>
             ) : (
               <>
