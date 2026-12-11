@@ -338,7 +338,11 @@ export default function TimerPage() {
   /* A break inside a block session keeps the block screen, because the block
      length is still what the sitting is made of. A break taken during an open
      session stays on the night screen for the same reason. */
-  const isBlock = target != null;
+  const timed = target != null;
+  /* Which screen: the block frame, or the open night screen. An untimed
+     session the pomodoro was switched on in has a length now but keeps the
+     screen it was on. */
+  const isBlock = timed && !active?.openScreen;
   const resting = onBreak && active != null;
   /* The face is the stretch on the clock, the same number the dock and the
      tab show. After a break it starts again on the new block; the session's
@@ -347,7 +351,7 @@ export default function TimerPage() {
   const breakOver = resting && face.over;
   /* Where the rounds stand, for a sitting that keeps them. In a block, the
      round being worked; on a break, the one just finished. */
-  const round = active?.cycle && isBlock ? readRound(active.cycle, resting ? 'break' : 'focus', active.segments) : null;
+  const round = active?.cycle && timed ? readRound(active.cycle, resting ? 'break' : 'focus', active.segments) : null;
   const breakWord = round?.long ? 'long break' : 'break';
   const showTotal = active != null && hasEarlierBlock(active.segments);
 
@@ -441,7 +445,7 @@ export default function TimerPage() {
     ? // Held. Rest is not progress, and a fan that shrank back would be
       // telling the reader they had lost the block they just finished.
       heldProgress
-    : isBlock
+    : timed
       ? Math.min(1, elapsed / Math.max(1, target))
       : // An open session has nothing to fill, so it grows against a notional
         // three hours: long enough that a normal sitting never tops out.
@@ -661,8 +665,8 @@ export default function TimerPage() {
 
   /* The pomodoro's own switch. On, a block that runs out rolls into its
      break and a break that is up sets out the next block; off, both are by
-     hand. Remembered for the next session too. Only on a block: an untimed
-     session has no end to roll over at. */
+     hand. Remembered for the next session too. On an untimed session it
+     gives the session the pomodoro's 25 and keeps the screen as it is. */
   const pomodoroOn = Boolean(active?.cycle);
   const pomodoroSwitch = (
     <button
@@ -784,7 +788,7 @@ export default function TimerPage() {
         </span>
       </button>
 
-      {isBlock && secondary('+5 min', () => extend(5 * 60))}
+      {timed && secondary('+5 min', () => extend(5 * 60))}
       {secondary(breakFromPause ? 'Count as break' : 'Break', () => startBreak())}
       {finishButton}
       {discardButton}
@@ -857,17 +861,16 @@ export default function TimerPage() {
         Today
       </button>
 
-      {/* A block or an open session is chosen once, in the start popover
-          (25 / 45 / 60 / Untimed), so the header no longer offers to switch
-          it mid-sitting. It carries the break's lengths while one runs. */}
-      {active && (resting || isBlock) ? (
+      {/* The pomodoro switch, always; the break's lengths beside it while a
+          break runs. */}
+      {active ? (
         <div
           key={resting ? 'switch-rest' : 'switch-focus'}
           className={`flex items-center gap-1 animate-settle ${live ? '' : 'pointer-events-none'}`}
         >
           {resting ? breakSwitch : null}
-          {resting && isBlock ? <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} /> : null}
-          {isBlock ? pomodoroSwitch : null}
+          {resting ? <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} /> : null}
+          {pomodoroSwitch}
         </div>
       ) : (
         <span aria-hidden />
@@ -1048,7 +1051,16 @@ export default function TimerPage() {
           >
             <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle">
               <p className="eyebrow m-0 mb-2" style={{ color }}>
-                {code} · {resting ? 'Break' : 'Open'}
+                {code} ·{' '}
+                {resting
+                  ? round?.long
+                    ? 'Long break'
+                    : 'Break'
+                  : round
+                    ? `Round ${round.round} of ${round.of}`
+                    : timed
+                      ? 'Block'
+                      : 'Open'}
               </p>
               <p
                 className="m-0 font-mono text-[56px] font-medium leading-none tracking-[-0.03em] tabular-nums md:text-[72px]"
@@ -1077,7 +1089,13 @@ export default function TimerPage() {
                     {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} break
                   </>
                 ) : (
+                  timed ? (
+                  <>
+                    {overrun ? 'over' : 'of'} {clockFace(target)}
+                  </>
+                ) : (
                   <>since {hhmm(sittingStartedAt)}</>
+                )
                 )}
                 {oceanDepth ? (
                   <>

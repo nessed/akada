@@ -2100,11 +2100,14 @@ Off by default, because the clock deciding when a block ends is a choice a
 reader makes, not one made for them. It has **its own switch**, in three
 places that all write the same preference: a ticked box labelled
 **Pomodoro** in the timer's header (with `1/4`, the round, beside it in mono,
-and only on a block), a Pomodoro row under the lengths in the start popover
+on every session, untimed too), a Pomodoro row under the lengths in the start popover
 (turning it on picks 25), and the first row of its line in Settings › Timer.
 It was first a count hidden in Settings that doubled as the switch (`0` was
 off), which nobody could find from the timer. Flipped mid-session it applies
-to the session on the clock; a block already into overrun rests from that
+to the session on the clock. An untimed session takes the pomodoro's 25 as
+its block and keeps the open night screen it was on (`openScreen`), its
+eyebrow reading `CODE · Round 1 of 4` and its line `of 25:00`; switched off
+again it goes back to untimed; a block already into overrun rests from that
 moment rather than having its overrun filed as rest. On, the clock keeps the
 rhythm of blocks and breaks itself (`lib/pomodoro.ts`):
 
