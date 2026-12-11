@@ -100,6 +100,12 @@ interface TimerState {
    * next ordinary one; the long one's length lives here.
    */
   cycle: TimerCycle | null;
+  /**
+   * An untimed session the pomodoro was switched on in. It took the pomodoro's
+   * 25 minutes as its block length, and keeps the open screen it was on
+   * rather than jumping to the block frame under the reader.
+   */
+  openScreen?: boolean;
   /** When the whole sitting began. Only the "since 14:20" line reads it. */
   sittingStartedAt: number;
   /** When the current stretch began, pauses included. */
@@ -237,6 +243,8 @@ const PENDING_NOTIFICATION_KEY = 'lums.pendingTimerLogNotification';
 const MAX_TIMER_MS = MAX_SESSION_SECONDS * 1000;
 const RUNNING_CHECKPOINT_MS = 10 * 1000;
 const STALE_RUNNING_MS = 4 * 60 * 60 * 1000;
+/** The pomodoro's block, for a session that had none when it was switched on. */
+const POMODORO_SECONDS = 25 * 60;
 /** What "take a break" means when the reader has breaks switched off. */
 const DEFAULT_BREAK_SECONDS = 5 * 60;
 /**
@@ -559,6 +567,7 @@ function sanitizeActive(value: unknown): TimerState | null {
     segments: sanitizeSegments(state.segments),
     // A sitting from before rounds existed takes none.
     cycle: sanitizeCycle(state.cycle),
+    ...(state.openScreen === true ? { openScreen: true } : {}),
     // Every sitting from before devices could hand one over was started here.
     epoch: Number.isFinite(Number(state.epoch)) && Number(state.epoch) > 0 ? Math.floor(Number(state.epoch)) : 0,
     // A clock held before this was tracked reads its heartbeat as the moment
@@ -1568,7 +1577,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const setPomodoro = useCallback(
     (on: boolean) => {
       updatePreferences({ pomodoro: on });
-      const running = activeRef.current;
+      let running = activeRef.current;
       if (!running) return;
       if (!on) {
         if (!running.cycle) return;
@@ -1579,11 +1588,21 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           const left = running.breakSeconds - stretchSecondsAt(running, Date.now());
           if (left > 0) scheduleChime('back', left);
         }
-        applyActive({ ...running, cycle: null });
+        // A session that was untimed before the pomodoro goes back to untimed.
+        applyActive(
+          running.openScreen
+            ? { ...running, cycle: null, targetSeconds: null, openScreen: false }
+            : { ...running, cycle: null },
+        );
         return;
       }
-      if (running.cycle || running.targetSeconds == null) return;
-      const cycle = preferredCycle(running.targetSeconds, true);
+      if (running.cycle) return;
+      // Untimed: the pomodoro needs a length, so the block becomes its 25.
+      if (running.targetSeconds == null) {
+        running = { ...running, targetSeconds: POMODORO_SECONDS, openScreen: true };
+      }
+      const target = running.targetSeconds ?? POMODORO_SECONDS;
+      const cycle = preferredCycle(target, true);
       if (!cycle) return;
       const now = Date.now();
       breakNoticeRef.current = null;
@@ -1592,7 +1611,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (
         running.phase === 'focus' &&
         !running.isPaused &&
-        stretchSecondsAt(running, now) >= running.targetSeconds
+        stretchSecondsAt(running, now) >= target
       ) {
         const withCycle: TimerState = { ...running, cycle };
         const breakSeconds = breakAfter(cycle, roundsDone(closeStretch(withCycle, now)));
