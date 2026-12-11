@@ -7,6 +7,7 @@ import { HABIT_MIN_BLOCKS, roughMinutes, settled } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
 import { useTimerState } from '@/lib/timer-context';
 import { LENGTHS, nearestLength, readLastLength, writeLastLength } from '@/lib/timer-length';
+import { usePreferences } from '@/lib/preferences';
 
 /**
  * The start popover.
@@ -74,6 +75,9 @@ interface Props {
 export default function StartTimerPopover({ target, onClose, onStarted, stayPut, raised }: Props) {
   const router = useRouter();
   const { start } = useTimerState();
+  /* With rounds on, a timed start is the first of a set, and says so; an
+     untimed one has no end to roll over at and keeps none. */
+  const [{ roundsPerSet }] = usePreferences();
   const { logged } = useProgression();
   const [minutes, setMinutes] = useState<number | null>(45);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -236,6 +240,12 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
 
       <p className="m-0 mt-2 font-serif text-[12.5px] italic text-muted-soft">
         {endsAt(minutes)}
+        {roundsPerSet > 0 && minutes != null && (
+          <>
+            {' · '}round <span className="font-mono text-[11px] not-italic tabular-nums">1</span> of{' '}
+            <span className="font-mono text-[11px] not-italic tabular-nums">{roundsPerSet}</span>
+          </>
+        )}
         {usualMinutes != null && (
           <>
             {' · '}

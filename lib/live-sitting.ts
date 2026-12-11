@@ -1,6 +1,7 @@
 import type { Session, SessionSegment } from './data';
 import { liveSession } from './live-session';
 import { clampSessionSeconds, sanitizeSegments } from './session-safety';
+import { sanitizeCycle, type TimerCycle } from './pomodoro';
 
 /**
  * The sitting on the clock, written to the server so the connector can see it.
@@ -70,6 +71,8 @@ export interface LiveSittingSnapshot {
   break_target_seconds: number | null;
   /** Stretches already finished, oldest first, with any note on a block. */
   segments: SessionSegment[];
+  /** The sitting's rounds (lib/pomodoro.ts), when it keeps them, so a takeover keeps the rhythm. */
+  cycle?: TimerCycle | null;
   /** Only for `stopped`: what the log sheet is holding. */
   focus_seconds?: number;
   break_seconds?: number;
@@ -104,6 +107,7 @@ export interface RunningSittingState {
   targetSeconds: number | null;
   breakSeconds: number | null;
   segments: SessionSegment[];
+  cycle?: TimerCycle | null;
   pausedAt?: number | null;
   epoch?: number;
 }
@@ -141,6 +145,7 @@ export function snapshotRunning(
     target_seconds: state.targetSeconds,
     break_target_seconds: state.breakSeconds,
     segments: state.segments,
+    ...(state.cycle ? { cycle: state.cycle } : {}),
     paused_at: state.isPaused && state.pausedAt != null ? iso(state.pausedAt) : null,
     ...(device ? { device: device.id, device_label: device.label } : {}),
     epoch: state.epoch ?? 0,
@@ -327,6 +332,7 @@ export interface SittingElsewhere {
     lastInputAt: number;
     pausedAt: number | null;
     epoch: number;
+    cycle: TimerCycle | null;
   };
 }
 
@@ -381,6 +387,7 @@ export function sittingFromSnapshot(raw: unknown, now: number, me: string): Sitt
       targetSeconds: target(row.target_seconds),
       breakSeconds: target(row.break_target_seconds),
       segments: sanitizeSegments(row.segments),
+      cycle: sanitizeCycle(row.cycle),
       lastSeenAt: now,
       lastInputAt: now,
       epoch: Number.isFinite(epoch) && epoch >= 0 ? Math.floor(epoch) : 0,
