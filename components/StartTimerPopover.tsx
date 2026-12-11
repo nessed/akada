@@ -8,6 +8,7 @@ import { useProgression } from '@/lib/progression/use-progression';
 import { useTimerState } from '@/lib/timer-context';
 import { LENGTHS, nearestLength, readLastLength, writeLastLength } from '@/lib/timer-length';
 import { usePreferences } from '@/lib/preferences';
+import HandCheck from '@/components/notebook/HandCheck';
 
 /**
  * The start popover.
@@ -75,9 +76,15 @@ interface Props {
 export default function StartTimerPopover({ target, onClose, onStarted, stayPut, raised }: Props) {
   const router = useRouter();
   const { start } = useTimerState();
-  /* With rounds on, a timed start is the first of a set, and says so; an
-     untimed one has no end to roll over at and keeps none. */
-  const [{ roundsPerSet }] = usePreferences();
+  /* The pomodoro's switch, the same one the timer's header carries. A
+     timed start with it on is the first block of a set. Turning it on picks
+     the classic 25, which any other length can still replace. */
+  const [{ pomodoro, roundsPerSet, breakMinutes, longBreakMinutes }, setPrefs] = usePreferences();
+  const togglePomodoro = () => {
+    const on = !pomodoro;
+    setPrefs({ pomodoro: on });
+    if (on) setMinutes(25);
+  };
   const { logged } = useProgression();
   const [minutes, setMinutes] = useState<number | null>(45);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -240,12 +247,6 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
 
       <p className="m-0 mt-2 font-serif text-[12.5px] italic text-muted-soft">
         {endsAt(minutes)}
-        {roundsPerSet > 0 && minutes != null && (
-          <>
-            {' · '}round <span className="font-mono text-[11px] not-italic tabular-nums">1</span> of{' '}
-            <span className="font-mono text-[11px] not-italic tabular-nums">{roundsPerSet}</span>
-          </>
-        )}
         {usualMinutes != null && (
           <>
             {' · '}
@@ -255,6 +256,41 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
           </>
         )}
       </p>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={pomodoro}
+        onClick={togglePomodoro}
+        className="mt-3 flex w-full items-center gap-3 rounded-[10px] border border-line bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-bg-tint"
+      >
+        <span
+          aria-hidden
+          className="scribble-box flex h-[18px] w-[18px] shrink-0 items-center justify-center"
+          style={{ borderColor: pomodoro ? 'var(--ink)' : 'var(--line-strong)' }}
+        >
+          {pomodoro && <HandCheck size={12} color="var(--ink)" strokeWidth={1.7} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-medium text-ink">Pomodoro</span>
+          <span className="mt-0.5 block font-serif text-[12px] italic text-muted">
+            {pomodoro && minutes == null ? (
+              'needs a length: untimed has no end to roll over at'
+            ) : pomodoro ? (
+              <>
+                breaks of{' '}
+                <span className="font-mono text-[11px] not-italic tabular-nums">{breakMinutes > 0 ? breakMinutes : 5}</span>
+                , a{' '}
+                <span className="font-mono text-[11px] not-italic tabular-nums">{longBreakMinutes}</span> min one after
+                every{' '}
+                <span className="font-mono text-[11px] not-italic tabular-nums">{roundsPerSet}</span>
+              </>
+            ) : (
+              'blocks and breaks roll on by themselves'
+            )}
+          </span>
+        </span>
+      </button>
 
       <button
         type="button"

@@ -154,11 +154,11 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   is this device only (`scope: 'local'`).
 - **Timer state and actions** (`pause`, `stop`, `cancel`, breaks) are in
   `lib/timer-context.tsx`; read them with `useTimerState()`.
-- **Rounds** (the pomodoro: a block rolling into its break, the long break,
-  the next block set out) are the arithmetic in `lib/pomodoro.ts`
+- **The pomodoro** (a block rolling into its break, the long break, the
+  next block set out) is the arithmetic in `lib/pomodoro.ts`
   (`advanceCycle`), run forward by `lib/timer-context.tsx`'s tick and on
-  every read of the stored sitting; the setting is
-  `components/settings/RoundsPicker.tsx`.
+  every read of the stored sitting. Its switch (`setPomodoro`) is in the
+  timer's header, the start popover and `components/settings/RoundsPicker.tsx`.
 
 **A new hotkey means three edits in one commit:** the handler, the help sheet
 line, and the keys section in `readmedesign.md` ("Keys for the running

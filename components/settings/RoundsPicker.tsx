@@ -7,34 +7,38 @@ import { LONG_BREAK_LENGTHS, ROUND_COUNTS } from '@/lib/pomodoro';
 const COUNT_WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 
 /** How the choice reads in a sentence. */
-export function roundsLabel(rounds: number, longMinutes: number): string {
-  if (rounds <= 0) return 'by hand';
-  return `${COUNT_WORDS[rounds] ?? rounds} blocks, then ${longMinutes} minutes off`;
+export function pomodoroLabel(on: boolean, rounds: number, longMinutes: number): string {
+  if (!on) return 'off';
+  return `on, ${COUNT_WORDS[rounds] ?? rounds} blocks then ${longMinutes} minutes off`;
 }
 
 /**
- * Rounds, the pomodoro: whether the clock keeps the rhythm of blocks and
- * breaks, and how.
+ * The pomodoro: on or off, and how its sets run.
  *
- * Written as a line, the way `BreakLengthPicker` above it is, and opened the
- * same way. "Off" sits in the row of counts rather than as a separate
- * switch, because turning rounds off and choosing how many make a set are the
- * same decision. The other two lines only appear once there are rounds for
- * them to be about.
+ * The switch is the first row, on its own, the same switch the timer's
+ * header and the start popover carry. What a set looks like (how many
+ * blocks, the long break, whether the next block waits) sits under it and
+ * only once it is on, since none of it means anything otherwise.
  */
 export default function RoundsPicker({
+  on,
   rounds,
   longMinutes,
   autoStart,
   onChange,
 }: {
+  on: boolean;
   rounds: number;
   longMinutes: number;
   autoStart: boolean;
-  onChange: (patch: { roundsPerSet?: number; longBreakMinutes?: number; autoStartBlocks?: boolean }) => void;
+  onChange: (patch: {
+    pomodoro?: boolean;
+    roundsPerSet?: number;
+    longBreakMinutes?: number;
+    autoStartBlocks?: boolean;
+  }) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const on = rounds > 0;
 
   const choice = (key: string | number, label: string, selected: boolean, go: () => void, aria?: string) => (
     <button
@@ -59,22 +63,27 @@ export default function RoundsPicker({
         className="flex w-full items-baseline gap-2 bg-transparent text-left"
       >
         <span className="flex-1 font-serif text-[15px] text-ink">
-          Rounds <span className="hl-swipe text-ink">{roundsLabel(rounds, longMinutes)}</span>
+          Pomodoro <span className="hl-swipe text-ink">{pomodoroLabel(on, rounds, longMinutes)}</span>
         </span>
         <span className="eyebrow">{open ? 'Done' : 'Change'}</span>
       </button>
 
       {open && (
         <div className="animate-fade-in">
-          <p className="eyebrow mt-3.5 mb-0">Blocks before the long break</p>
-          <div className="mt-1.5 flex items-stretch gap-1" role="radiogroup" aria-label="Blocks before the long break">
-            {ROUND_COUNTS.map((n) =>
-              choice(n, n === 0 ? 'Off' : String(n), n === rounds, () => onChange({ roundsPerSet: n }), n === 0 ? 'Rounds off' : `${n} blocks`),
-            )}
+          <div className="mt-3.5 flex items-stretch gap-1" role="radiogroup" aria-label="Pomodoro">
+            {choice('off', 'Off', !on, () => onChange({ pomodoro: false }))}
+            {choice('on', 'On', on, () => onChange({ pomodoro: true }))}
           </div>
 
           {on && (
             <>
+              <p className="eyebrow mt-3.5 mb-0">Blocks before the long break</p>
+              <div className="mt-1.5 flex items-stretch gap-1" role="radiogroup" aria-label="Blocks before the long break">
+                {ROUND_COUNTS.map((n) =>
+                  choice(n, String(n), n === rounds, () => onChange({ roundsPerSet: n }), `${n} blocks`),
+                )}
+              </div>
+
               <p className="eyebrow mt-3.5 mb-0">The long break</p>
               <div className="mt-1.5 flex items-stretch gap-1" role="radiogroup" aria-label="The long break">
                 {LONG_BREAK_LENGTHS.map((n) =>
@@ -92,7 +101,7 @@ export default function RoundsPicker({
 
           <p className="mt-2.5 mb-0 text-right">
             <HandNote size={16} rotate={-1.5} color="var(--muted)">
-              {on ? 'a block is the length you start it at' : 'off, a block runs on till you take a break'}
+              {on ? 'also on the timer, and when you start one' : 'a block rolls into its break, and back'}
             </HandNote>
           </p>
         </div>

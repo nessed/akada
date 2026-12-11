@@ -53,10 +53,12 @@ export interface Preferences {
    */
   breakMinutes: number;
   /**
-   * Rounds, the pomodoro (lib/pomodoro.ts): how many blocks before the long
-   * break, or `0` for rounds off, where a block that ends keeps running and
-   * every break is taken by hand.
+   * The pomodoro (lib/pomodoro.ts), on or off. Its own switch, on the timer
+   * and in the start popover as well as in Settings. Off, a block that ends
+   * keeps running and every break is taken by hand.
    */
+  pomodoro: boolean;
+  /** With the pomodoro on: how many blocks before the long break. */
   roundsPerSet: number;
   /** The long break after a set of rounds, in minutes. */
   longBreakMinutes: number;
@@ -101,7 +103,8 @@ const DEFAULTS: Preferences = {
   uiSounds: true,
   breakMinutes: 5,
   // Off: the clock deciding when a block ends is a choice a reader makes.
-  roundsPerSet: 0,
+  pomodoro: false,
+  roundsPerSet: 4,
   longBreakMinutes: 15,
   autoStartBlocks: false,
   timerDrawing: 'tree',
@@ -150,6 +153,12 @@ function sanitizePreferences(value: unknown): Preferences {
     breakMinutes: BREAK_MINUTE_VALUES.includes(Number(parsed.breakMinutes))
       ? Number(parsed.breakMinutes)
       : DEFAULTS.breakMinutes,
+    // A record written while the count doubled as the switch (0 = off)
+    // reads a count above zero as on.
+    pomodoro:
+      typeof parsed.pomodoro === 'boolean'
+        ? parsed.pomodoro
+        : Number(parsed.roundsPerSet) > 0,
     roundsPerSet: ROUND_COUNT_VALUES.includes(Number(parsed.roundsPerSet))
       ? Number(parsed.roundsPerSet)
       : DEFAULTS.roundsPerSet,
@@ -618,7 +627,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function updatePreferences(patch: Partial<Preferences>) {
+export function updatePreferences(patch: Partial<Preferences>) {
   const next = sanitizePreferences({ ...snapshot(), ...patch });
   current = next;
   try {

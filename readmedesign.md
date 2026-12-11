@@ -241,7 +241,7 @@ Its section list is one flat list of seven, each named for what a reader
 comes looking for: **Goals** (the daily goal, when the day ends, the
 week's goal as a row that goes to Courses, since it is only their sum, and
 whether reaching one is celebrated),
-**Timer** (break length, rounds, what the timer draws, the chime), **Courses**,
+**Timer** (break length, the pomodoro, what the timer draws, the chime), **Courses**,
 **Term**, **Look & feel** (paper, accent, heading font, density, the sounds
 under a finger with their Listen row, and the Stats heatmap's weekends),
 **Claude**, and **Account** (name and photo, the CSV export, sign out, and
@@ -2033,7 +2033,7 @@ develops (`lib/print/`).
 
 ### The break
 A block that runs out keeps running, shown as overrun rather than stopped for
-the reader, unless the reader has turned **rounds** on (below). A **break** is a stretch taken by hand, and the sitting carries on
+the reader, unless the reader has turned **the pomodoro** on (below). A **break** is a stretch taken by hand, and the sitting carries on
 as a chain of blocks and the rests between them. It is taken from anywhere:
 the timer's **Break** button, the cup on the dock, or `B` on any screen. It
 used to be the timer's alone, so a reader resting from Tasks pressed the only
@@ -2095,10 +2095,18 @@ the next block at once, at the same length, running from zero. Pressing it
 is the reader saying they are back, so the clock does not ask for a second
 press. The block's stretch in the chain starts there.
 
-### Rounds (the pomodoro)
+### The pomodoro
 Off by default, because the clock deciding when a block ends is a choice a
-reader makes, not one made for them. Turned on in Settings › Timer, the clock
-keeps the rhythm of blocks and breaks itself (`lib/pomodoro.ts`):
+reader makes, not one made for them. It has **its own switch**, in three
+places that all write the same preference: a ticked box labelled
+**Pomodoro** in the timer's header (with `1/4`, the round, beside it in mono,
+and only on a block), a Pomodoro row under the lengths in the start popover
+(turning it on picks 25), and the first row of its line in Settings › Timer.
+It was first a count hidden in Settings that doubled as the switch (`0` was
+off), which nobody could find from the timer. Flipped mid-session it applies
+to the session on the clock; a block already into overrun rests from that
+moment rather than having its overrun filed as rest. On, the clock keeps the
+rhythm of blocks and breaks itself (`lib/pomodoro.ts`):
 
 - **A block that reaches its length rolls into its break.** No overrun, no
   question; the `break` chime and, on a hidden page, a quiet notification
@@ -2121,17 +2129,17 @@ keeps the rhythm of blocks and breaks itself (`lib/pomodoro.ts`):
 - **The eyebrow says where the set stands.** `CODE · Round 2 of 4` while a
   block runs, `CODE · Break` or `CODE · Long break` while resting, and the
   line under the clock says `of 15:00 long break`. Nothing else is added to
-  the screen: no tomato, no row of dots. The start popover says `round 1 of 4`
-  beside the end time.
+  the screen: no tomato, no row of dots.
 - **A round is a block that ended into a break**, counted off the sitting's
   chain, so a block ended early by hand with Break still counts and the
   break after the last of a set is still the long one. A block is the length
   it was started at; rounds have no length of their own. An untimed session
   has no end to roll over at and keeps no rounds.
 
-Settings writes it as one line under the break length, `Rounds four blocks,
-then 15 minutes off` (or `by hand`), opened the same way: Off and the counts
-in one row, then the long break and "The block waits / It starts itself".
+Settings writes it as one line under the break length, `Pomodoro on, four
+blocks then 15 minutes off` (or `off`), opened the same way: Off / On, then,
+only while on, the blocks before the long break (2 to 6), the long break and
+"The block waits / It starts itself".
 
 ### The pause
 A pause and a break stay two things. Pause is "I have stepped away, count
