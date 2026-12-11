@@ -34,8 +34,8 @@ export interface TimerCycle {
   autoStart: boolean;
 }
 
-/** What Settings offers. Zero is "rounds off". */
-export const ROUND_COUNTS = [0, 2, 3, 4, 5, 6] as const;
+/** What Settings offers: blocks to a set, and the long break's length. */
+export const ROUND_COUNTS = [2, 3, 4, 5, 6] as const;
 export const LONG_BREAK_LENGTHS = [15, 20, 30] as const;
 export const DEFAULT_SHORT_SECONDS = 5 * 60;
 

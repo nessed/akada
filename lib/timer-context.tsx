@@ -18,7 +18,7 @@ import {
   totalBreakSeconds,
 } from './session-safety';
 import type { SessionSegment } from './data';
-import { plannerDate, readPreferences } from './preferences';
+import { plannerDate, readPreferences, updatePreferences } from './preferences';
 import { cancelChime, flushChime, primeChime, scheduleChime, type ChimeKind } from './chime';
 import {
   DEFAULT_SHORT_SECONDS,
@@ -182,6 +182,11 @@ interface TimerContextValue {
   endBreak: () => void;
   /** Re-arm the break length mid-sitting. Null means stop taking them. */
   setBreakLength: (seconds: number | null) => void;
+  /**
+   * The pomodoro switch. Remembered for the next sitting, and applied to
+   * this one if it has a length to keep rounds against.
+   */
+  setPomodoro: (on: boolean) => void;
   /**
    * Write what the block that just ended covered, onto that block.
    *
@@ -619,11 +624,11 @@ function preferredBreakSeconds(): number | null {
  * over at. The ordinary break is the break length from Settings, or five
  * minutes when breaks are switched off there, since rounds need one.
  */
-function preferredCycle(targetSeconds: number | null): TimerCycle | null {
+function preferredCycle(targetSeconds: number | null, evenIfOff = false): TimerCycle | null {
   if (targetSeconds == null) return null;
   try {
     const prefs = readPreferences();
-    if (prefs.roundsPerSet <= 0) return null;
+    if (!prefs.pomodoro && !evenIfOff) return null;
     return sanitizeCycle({
       every: prefs.roundsPerSet,
       longSeconds: prefs.longBreakMinutes * 60,
@@ -1560,6 +1565,54 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     [applyActive],
   );
 
+  const setPomodoro = useCallback(
+    (on: boolean) => {
+      updatePreferences({ pomodoro: on });
+      const running = activeRef.current;
+      if (!running) return;
+      if (!on) {
+        if (!running.cycle) return;
+        cancelNotes();
+        breakNoticeRef.current = null;
+        // Off mid-break: the break runs on to its length, by hand from here.
+        if (running.phase === 'break' && running.breakSeconds != null && soundOn() && !running.isPaused) {
+          const left = running.breakSeconds - stretchSecondsAt(running, Date.now());
+          if (left > 0) scheduleChime('back', left);
+        }
+        applyActive({ ...running, cycle: null });
+        return;
+      }
+      if (running.cycle || running.targetSeconds == null) return;
+      const cycle = preferredCycle(running.targetSeconds, true);
+      if (!cycle) return;
+      const now = Date.now();
+      breakNoticeRef.current = null;
+      // A block already into overrun rests from now. Rolled over where it
+      // was due, the overrun it just worked would be filed as rest.
+      if (
+        running.phase === 'focus' &&
+        !running.isPaused &&
+        stretchSecondsAt(running, now) >= running.targetSeconds
+      ) {
+        const withCycle: TimerState = { ...running, cycle };
+        const breakSeconds = breakAfter(cycle, roundsDone(closeStretch(withCycle, now)));
+        primeChime();
+        announceBreak(breakSeconds);
+        applyActive({ ...toBreakState(withCycle, now, breakSeconds), cycle });
+        return;
+      }
+      const next: TimerState = {
+        ...running,
+        cycle,
+        breakSeconds: running.phase === 'break' ? running.breakSeconds : cycle.shortSeconds,
+      };
+      primeChime();
+      rearmCycle(next);
+      applyActive(next);
+    },
+    [applyActive],
+  );
+
   const recoverStaleRunningTimer = useCallback((state: TimerState, now: number): PendingTimerLog | null => {
     const safeState = sanitizeActive(state);
     if (!safeState || safeState.isPaused || now - safeState.lastSeenAt < STALE_RUNNING_MS) {
@@ -1769,6 +1822,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       startBreak,
       endBreak,
       setBreakLength,
+      setPomodoro,
       noteLastBlock,
       lastBlockNote,
       pause,
@@ -1792,6 +1846,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       startBreak,
       endBreak,
       setBreakLength,
+      setPomodoro,
       noteLastBlock,
       lastBlockNote,
       pause,

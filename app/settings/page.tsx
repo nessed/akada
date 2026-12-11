@@ -67,7 +67,7 @@ const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
   {
     id: 'timer',
     label: 'Timer',
-    standfirst: 'How a sitting runs: the break after a block, rounds, the chime, and what grows while you work.',
+    standfirst: 'How a sitting runs: the break after a block, the pomodoro, the chime, and what grows while you work.',
   },
   {
     id: 'courses',
@@ -392,6 +392,7 @@ export default function SettingsPage() {
                   onChange={(breakMinutes) => setPrefs({ breakMinutes })}
                 />
                 <RoundsPicker
+                  on={prefs.pomodoro}
                   rounds={prefs.roundsPerSet}
                   longMinutes={prefs.longBreakMinutes}
                   autoStart={prefs.autoStartBlocks}

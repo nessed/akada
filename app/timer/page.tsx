@@ -21,6 +21,7 @@ import { useNotice } from '@/components/Notice';
 import StudyFan from '@/components/StudyFan';
 import WoodScene from '@/components/WoodScene';
 import HandNote from '@/components/notebook/HandNote';
+import HandCheck from '@/components/notebook/HandCheck';
 import { successionAt } from '@/lib/wood/succession';
 import dynamic from 'next/dynamic';
 import type { ClearRect, OceanClock } from '@/components/OceanScene';
@@ -126,6 +127,7 @@ export default function TimerPage() {
     startBreak,
     endBreak,
     setBreakLength,
+    setPomodoro,
     noteLastBlock,
     pause,
     resume,
@@ -657,6 +659,44 @@ export default function TimerPage() {
     </div>
   );
 
+  /* The pomodoro's own switch. On, a block that runs out rolls into its
+     break and a break that is up sets out the next block; off, both are by
+     hand. Remembered for the next session too. Only on a block: an untimed
+     session has no end to roll over at. */
+  const pomodoroOn = Boolean(active?.cycle);
+  const pomodoroSwitch = (
+    <button
+      type="button"
+      onClick={() => setPomodoro(!pomodoroOn)}
+      role="switch"
+      aria-checked={pomodoroOn}
+      title={pomodoroOn ? 'Pomodoro on: blocks and breaks roll on by themselves' : 'Turn the pomodoro on'}
+      className="flex h-10 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.97]"
+      style={{ color: pomodoroOn ? ink : inkSoft }}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        e.currentTarget.style.background = hoverBg;
+      }}
+      onPointerLeave={(e) => {
+        e.currentTarget.style.background = 'transparent';
+      }}
+    >
+      <span
+        aria-hidden
+        className="scribble-box flex h-[16px] w-[16px] shrink-0 items-center justify-center"
+        style={{ borderColor: pomodoroOn ? ink : night ? '#4A4438' : 'var(--line-strong)' }}
+      >
+        {pomodoroOn && <HandCheck size={11} color={ink} strokeWidth={1.8} />}
+      </span>
+      <span>Pomodoro</span>
+      {round ? (
+        <span className="font-mono text-[11px] tabular-nums" style={{ color: inkFaint }}>
+          {round.round}/{round.of}
+        </span>
+      ) : null}
+    </button>
+  );
+
   /* The bordered header action from readmedesign.md's button section. The
      solid fill is spent on exactly one control per screen: pause while a
      block runs, "end break" while a break does. */
@@ -820,9 +860,14 @@ export default function TimerPage() {
       {/* A block or an open session is chosen once, in the start popover
           (25 / 45 / 60 / Untimed), so the header no longer offers to switch
           it mid-sitting. It carries the break's lengths while one runs. */}
-      {active && resting ? (
-        <div key="switch-rest" className={`animate-settle ${live ? '' : 'pointer-events-none'}`}>
-          {breakSwitch}
+      {active && (resting || isBlock) ? (
+        <div
+          key={resting ? 'switch-rest' : 'switch-focus'}
+          className={`flex items-center gap-1 animate-settle ${live ? '' : 'pointer-events-none'}`}
+        >
+          {resting ? breakSwitch : null}
+          {resting && isBlock ? <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} /> : null}
+          {isBlock ? pomodoroSwitch : null}
         </div>
       ) : (
         <span aria-hidden />
