@@ -209,7 +209,7 @@ export default function SessionLogModal({
         aria-modal="true"
         aria-labelledby="session-log-heading"
         tabIndex={-1}
-        className="relative max-h-[100dvh] w-full overflow-y-auto overscroll-contain md:mx-auto md:max-w-xl bg-bg rounded-t-3xl px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up outline-none"
+        className="relative max-h-[calc(100vh-12px)] supports-[height:100dvh]:max-h-[calc(100dvh-12px)] w-full overflow-y-auto overscroll-contain md:mx-auto md:max-w-xl bg-bg rounded-t-3xl px-6 pt-3.5 animate-slide-up outline-none"
       >
         <div className="w-9 h-1 rounded-full bg-line-strong mx-auto mb-[18px]" />
 
@@ -516,7 +516,10 @@ export default function SessionLogModal({
           </p>
         )}
 
-        <div className="flex gap-2.5 mt-5">
+        {/* Pinned to the foot of the sheet. With the note open the sheet is
+            taller than a laptop screen, and Save sat below the fold where it
+            read as cut off rather than scrolled. */}
+        <div className="sticky bottom-0 z-10 -mx-6 mt-2 flex gap-2.5 bg-bg px-6 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={saving ? undefined : onCancel}

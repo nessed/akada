@@ -749,6 +749,9 @@ beside it when something is in there while folded. Whether the fold opens is
 remembered (`logNotesOpen` in `lib/preferences.ts`): it is a layout choice,
 not an explanation, so it is a preference rather than a dismissed flag. Save
 says **Save** (it said "Save to journal").
+Discard and Save are pinned to the foot of the sheet. With the note open the
+sheet runs taller than a laptop screen, and it scrolls under them rather than
+pushing them below the fold, where it read as cut off.
 
 The sheet follows the reader to every screen until it is answered, so it
 says why it is there, in the serif italic under the heading: "You stopped a
