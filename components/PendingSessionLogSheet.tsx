@@ -23,12 +23,16 @@ import { useGoalLine } from '@/lib/use-goal-line';
 import { useNotice } from './Notice';
 import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
 import SessionLogModal from './SessionLogModal';
-import SavePicture from './SavePicture';
+import SavePicture, { loadSavePicture } from './SavePicture';
 import { usePreferences } from '@/lib/preferences';
 import { courseKey, oceanKeyFromSegments } from '@/lib/ocean/key';
 
 /* Only fetched for a reader whose timer draws the deep. */
-const DiveRecap = dynamic(() => import('./DiveRecap'), { ssr: false });
+// One loader for the sheet and for the fetch ahead of it: written as two
+// import() calls they can ask for different files, and the one not fetched
+// took the whole page to the error screen when a sitting ended offline.
+const loadDiveRecap = () => import('./DiveRecap');
+const DiveRecap = dynamic(() => loadDiveRecap().catch(() => ({ default: () => null })), { ssr: false });
 
 /* The scene still under the sheet on the timer, for "this moment". */
 const findScene = () => document.querySelector<HTMLElement>('[data-ocean-scene]');
@@ -59,6 +63,13 @@ export default function PendingSessionLogSheet() {
   const sittingLive = Boolean(active || pendingLog);
   const { quizzes } = useQuizzes(sittingLive);
   const { notes } = useNotes(sittingLive);
+  // What the sheet will want when the sitting ends is fetched while it runs,
+  // so it is there even if the network has gone by then.
+  useEffect(() => {
+    if (!sittingLive) return;
+    void loadSavePicture().catch(() => {});
+    void loadDiveRecap().catch(() => {});
+  }, [sittingLive]);
   // The pending sitting is folded into this reading, so `sitting` is what
   // saving it will do to the record, read before the reader decides.
   const { sitting, logged } = useProgression();

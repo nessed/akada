@@ -152,6 +152,13 @@ export async function recordWeakPointsTool(
     const now = new Date().toISOString();
     const recorded: { id: string; summary: string; times_missed: number; outcome: 'new' | 'repeat' | 'reopened' | 'same_as_above' }[] = [];
 
+    // One item is one write, so a failure part way leaves the first ones saved.
+    // Sent again whole, those would each count as missed once more.
+    const rest = () =>
+      recorded.length === 0
+        ? ' None of them were saved.'
+        : ` The first ${recorded.length === 1 ? 'item was' : `${recorded.length} items were`} saved. Send only the rest again, starting at “${items[recorded.length].summary}”: sending a saved one again counts it as missed twice.`;
+
     for (const item of items) {
       const confusion = item.confusion ?? '';
       const same = findSameWeakPoint(pool, { summary: item.summary, confusion });
@@ -174,7 +181,7 @@ export async function recordWeakPointsTool(
           confusion: same.row.confusion || confusion || null,
         };
         const { error } = await supabase.from('weak_points').update(patch).eq('id', same.row.id).eq('user_id', token.userId);
-        if (error) return queryFailed('record_weak_points', 'weak point update', error, 'Akada could not update a weak point.');
+        if (error) return queryFailed('record_weak_points', 'weak point update', error, `Akada could not update a weak point.${rest()}`);
         Object.assign(same.row, patch);
         same.confusion = same.row.confusion ?? '';
         touched.add(same.row.id);
@@ -200,7 +207,7 @@ export async function recordWeakPointsTool(
         })
         .select('*')
         .single();
-      if (error) return queryFailed('record_weak_points', 'weak point insert', error, 'Akada could not save a weak point.');
+      if (error) return queryFailed('record_weak_points', 'weak point insert', error, `Akada could not save a weak point.${rest()}`);
       const row = data as WeakPointRow;
       pool.push({ row, summary: row.summary, confusion: row.confusion ?? '' });
       touched.add(row.id);

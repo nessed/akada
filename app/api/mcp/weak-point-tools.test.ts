@@ -66,6 +66,27 @@ test('record_weak_points inserts, then counts a repeat on the same row', async (
   assert.deepEqual((again.recorded as { outcome: string }[]).map((r) => r.outcome), ['repeat', 'new']);
 });
 
+test('a failure part way says which were saved, so a second try does not count them twice', async () => {
+  const db = base();
+  const supabase = fakeSupabase(db) as unknown as { from(table: string): { insert(row: Row): unknown } };
+  const failing = {
+    from(table: string) {
+      const builder = supabase.from(table);
+      const insert = builder.insert;
+      builder.insert = (row: Row) =>
+        row.summary === 'Third'
+          ? { select: () => ({ single: () => Promise.resolve({ data: null, error: { code: '57014', message: 'canceled' } }) }) }
+          : insert(row);
+      return builder;
+    },
+  };
+  const items = ['First', 'Second', 'Third', 'Fourth'].map((summary) => item(summary));
+  const reply = (await recordWeakPointsTool(token, { course_id: COURSE, items }, failing as never)) as { isError?: boolean; content: { text: string }[] };
+  assert.equal(reply.isError, true);
+  assert.match(reply.content[0].text, /first 2 items were saved.*starting at “Third”/);
+  assert.equal(db.weak_points.length, 2);
+});
+
 test('the same confusion twice in one call counts once', async () => {
   const db = base();
   const reply = read(await recordWeakPointsTool(token, { course_id: COURSE, items: [item('A', 'p vs q'), item('B', 'q vs p')] }, fakeSupabase(db) as never));

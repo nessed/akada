@@ -256,8 +256,8 @@ SQL editor (it's idempotent), then `npm install && npm run dev`.
 
 Never add a `service_role` key.
 
-Before shipping: `npm run typecheck`, `npm run lint` and `npm test`, which is
-what CI runs (the first two) plus the unit tests. `npm run build` fails locally
+Before shipping: `npm run typecheck`, `npm run lint` and `npm test`, which are
+the three things CI runs. `npm run build` fails locally
 without Supabase configured, on purpose; the Vercel preview on each PR is the
 build that counts.
 Deployment details are in `LAUNCH_CHECKLIST.md`.

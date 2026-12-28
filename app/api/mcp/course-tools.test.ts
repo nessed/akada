@@ -178,7 +178,7 @@ test('a term with courses in it takes more, after the ones there, and is never s
 
   const next = await add(db, { term: { label: LATER.label }, courses: [{ code: 'ECON 100' }] });
   assert.equal(next.isError, true);
-  assert.match(text(next), new RegExp(`still in ${current.label}, until ${current.end}.*Settings, Term, Start new semester`));
+  assert.match(text(next), new RegExp(`still in ${current.label}, until ${current.end}.*Settings, Semester, Start new semester`));
   assert.equal(db.tables.courses.length, 2);
   assert.equal(db.tables.semesters.length, 1);
   assert.equal(db.tables.user_settings[0].active_semester_id, 't1');

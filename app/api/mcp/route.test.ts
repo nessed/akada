@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isoDate, startOfWeek } from '@/lib/utils';
-import { weekOf } from '@/lib/student-day';
+import { shiftDate, weekOf } from '@/lib/student-day';
 import {
+  completeTasks,
   createTasks,
   deleteStudySession,
   deleteTasks,
@@ -19,6 +19,7 @@ import {
   reorderTasks,
   taskOrder,
   updateStudySession,
+  updateTasks,
 } from './route';
 
 type Row = Record<string, unknown>;
@@ -35,6 +36,10 @@ const SCHEMA: Record<string, string[]> = {
   tasks: ['id', 'user_id', 'semester_id', 'course_id', 'title', 'due_date', 'priority', 'completed', 'completed_at', 'created_at'],
 };
 
+// A jsonb column is compared against the JSON a filter spells out.
+const holds = (row: Row, col: string, value: unknown) =>
+  row[col] !== null && typeof row[col] === 'object' ? JSON.stringify(row[col]) === value : row[col] === value;
+
 // A minimal PostgREST-alike double: `.from(table)` returns a chainable,
 // awaitable (`.then`) builder over an in-memory row set, and `.select()`
 // rejects with a 42703-shaped error for any column not in SCHEMA, the same
@@ -50,6 +55,7 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
         ? null
         : { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` };
       let pendingUpdate: Row | null = null;
+      const equals: [string, unknown][] = [];
       let pendingDelete = false;
 
       const checkColumns = (cols: string) => {
@@ -62,6 +68,9 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
       const settle = () => {
         if (failure) return { data: null, error: failure };
         if (pendingUpdate) {
+          // Looked at when the write runs, as a database does, not when the
+          // query was put together: another write may have come between.
+          rows = rows.filter((row) => equals.every(([col, value]) => holds(row, col, value)));
           for (const row of rows) Object.assign(row, pendingUpdate);
           pendingUpdate = null;
         }
@@ -97,7 +106,7 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
           const list = Array.isArray(input) ? input : [input];
           checkKeys(list);
           if (!failure) {
-            const stamped = list.map((row, i) => ({ id: `${table}-new-${i}`, created_at: '2026-09-22T00:00:00.000Z', ...withTerm(row) }));
+            const stamped = list.map((row, i) => ({ id: `${table}-new-${i}`, created_at: new Date().toISOString(), ...withTerm(row) }));
             (tables[table] ??= []).push(...stamped);
             rows = stamped;
           }
@@ -138,7 +147,8 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
           return builder;
         },
         eq(col: string, value: unknown) {
-          if (!failure) rows = rows.filter((row) => row[col] === value);
+          if (!failure) rows = rows.filter((row) => holds(row, col, value));
+          equals.push([col, value]);
           return builder;
         },
         gte(col: string, value: unknown) {
@@ -180,7 +190,10 @@ const TOKEN = {
   supabaseAccessToken: 'token-1',
 };
 
-const WEEK_START = isoDate(startOfWeek(new Date()));
+// These fixtures carry no time zone, so the tools date them in UTC and the
+// tests have to as well, whatever zone the machine is in.
+const utcToday = () => new Date().toISOString().slice(0, 10);
+const WEEK_START = weekOf(utcToday()).from;
 
 function fixtures(): Record<string, Row[]> {
   return {
@@ -306,6 +319,34 @@ test('create_tasks says what a task is when asked to, uniformly across the batch
   );
 });
 
+test('create_tasks does not bring back finished work when an outline is sent again', async () => {
+  const tables = fixtures();
+  tables.tasks[0].due_date = '2026-09-20';
+  const outline = [
+    { title: 'Read  Chapter 1', due_date: '2026-09-20', priority: 'normal' as const, kind: 'task' as const },
+    { title: 'Problem set 3', due_date: '2026-09-27', priority: 'normal' as const, kind: 'task' as const },
+  ];
+  const send = async (tasks: typeof outline) =>
+    ((await createTasks(TOKEN, { course_id: 'course-1', tasks }, fakeSupabase(tables))) as Reply).structuredContent as {
+      created: { title: string }[]; skipped: number; already_done?: Row[]; message?: string;
+    };
+
+  const first = await send(outline);
+  assert.deepEqual(first.created.map((task) => task.title), ['Problem set 3']);
+  assert.deepEqual(first.already_done, [{ title: 'Read Chapter 1', due_date: '2026-09-20' }]);
+  assert.match(first.message!, /already finished/);
+
+  // Everything is there now, one done and one open: only the done one is named.
+  const again = await send(outline);
+  assert.deepEqual([again.created, again.skipped, again.already_done?.length], [[], 2, 1]);
+  assert.equal(tables.tasks.length, 2);
+
+  // The same name on another date is next week's, not a copy.
+  const weekly = await send([{ ...outline[0], due_date: '2026-10-04' }]);
+  assert.equal(weekly.created.length, 1);
+  assert.equal(weekly.already_done, undefined);
+});
+
 test('create_tasks says why an exam could not be saved on a project without the column', async () => {
   const output = (await createTasks(
     TOKEN,
@@ -358,6 +399,8 @@ function recallFixtures(): Record<string, Row[]> {
     },
   ];
   base.recall_items = [];
+  // The reading was read on the clock, which is what brings it into recall.
+  base.sessions.push({ id: 'session-read', user_id: 'user-1', semester_id: 'sem-1', course_id: 'course-1', task_id: 'reading-1', date: '2026-09-10', duration_seconds: 2400, note: '' });
   return base;
 }
 
@@ -495,6 +538,33 @@ test('recall reads a finished reading on the student\'s own day, given their off
   assert.equal(await read(300), recallDay(-3), 'the day after, in Lahore');
 });
 
+test('get_recall asks about work that was done, not skipped or only ticked', async () => {
+  const tables = recallFixtures();
+  const [read] = tables.tasks;
+  tables.tasks.push(
+    { ...read, id: 'skipped', title: 'Read Waltz (1979)', completed_via: 'skip' },
+    { ...read, id: 'ticked', title: 'Read Keohane (1984)', completed_via: null },
+    { ...read, id: 'from-the-sheet', title: 'Read Carr (1939)', completed_via: 'session' },
+    { ...read, id: 'read-on-a-note', title: 'Read Gilpin (1981)', completed_via: null },
+  );
+  // Time on a skipped reading does not make it read.
+  tables.sessions.push({ ...tables.sessions.at(-1)!, id: 'session-skip', task_id: 'skipped' });
+  tables.notes = [{ id: 'note-1', user_id: 'user-1', task_id: 'read-on-a-note', reads: [{ seconds: 600, words: 2000, at: '2026-09-10T10:00:00Z' }] }];
+  const output = (await getRecallTool(TOKEN, { include_not_due: true, limit: 20 }, fakeSupabase(tables, { ...WITH_RECALL, notes: ['id', 'user_id', 'task_id', 'reads'] }))) as RecallOutput;
+  const keys = (output.structuredContent as { items: { key: string }[] }).items.map((item) => item.key).sort();
+  assert.deepEqual(keys, ['task:from-the-sheet', 'task:read-on-a-note', 'task:reading-1']);
+});
+
+test('get_weekly_stats leaves a skipped task out of the week', async () => {
+  const tables = fixtures();
+  const [done] = tables.tasks;
+  tables.tasks.push({ ...done, id: 'task-skipped', title: 'Read chapter 2', completed_via: 'skip' });
+  const output = (await getWeeklyStats(TOKEN, { week_offset: 0 }, fakeSupabase(tables))) as Reply;
+  const body = output.structuredContent as { totals: { tasks_completed: number }; tasks_completed: { title: string }[] };
+  assert.equal(body.totals.tasks_completed, 1);
+  assert.deepEqual(body.tasks_completed.map((task) => task.title), ['Read chapter 1']);
+});
+
 test('keep_for_recall brings back a step that was let go, with the answers it had', async () => {
   const tables = recallFixtures();
   tables.recall_items.push({
@@ -532,6 +602,7 @@ test('keep_for_recall treats the second copy of a reading as the reading already
     title: 'Angell (1912) — done with Claude',
     completed_at: '2026-09-12T10:00:00.000Z',
   });
+  tables.sessions.push({ ...tables.sessions.at(-1)!, id: 'session-read-2', task_id: 'reading-2' });
   const output = (await keepForRecallTool(
     TOKEN,
     { course_id: 'course-1', task_id: 'reading-2', ticked_steps: false },
@@ -540,6 +611,12 @@ test('keep_for_recall treats the second copy of a reading as the reading already
   assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
   assert.match((output.structuredContent as { message: string }).message, /already being kept/);
   assert.equal(tables.recall_items.length, 0, 'no second row for the same reading');
+
+  // Skipped, there is nothing to ask for, and saying it was kept would be wrong.
+  tables.tasks.push({ ...tables.tasks[0], id: 'reading-3', title: 'Read Waltz (1979)', completed_via: 'skip' });
+  const skipped = (await keepForRecallTool(TOKEN, { course_id: 'course-1', task_id: 'reading-3', ticked_steps: false }, fakeSupabase(tables, WITH_RECALL))) as RecallOutput;
+  assert.ok(skipped.isError);
+  assert.equal(tables.recall_items.length, 0);
 });
 
 /* ── A sitting with a practice score ─────────────────────────────────── */
@@ -606,6 +683,34 @@ test('log_study_session takes a score written the way people write one', async (
   const output = (await logStudySession(TOKEN, { ...sitting, score: '1,350', score_out_of: '1600' }, fakeSupabase(tables, WITH_SCORES))) as LogOutput;
   assert.ok(!output.isError);
   assert.deepEqual([tables.sessions.at(-1)!.score, tables.sessions.at(-1)!.score_out_of], [1350, 1600]);
+});
+
+test('log_study_session answers a call sent twice with the session already logged', async () => {
+  const tables = fixtures();
+  const db = fakeSupabase(tables, { ...WITH_SCORES, sessions: [...WITH_SCORES.sessions, 'break_seconds'] });
+  const log = async (input: Partial<Parameters<typeof logStudySession>[1]> = {}) =>
+    ((await logStudySession(TOKEN, { ...sitting, ...input }, db)) as LogOutput).structuredContent as unknown as {
+      session: { id: string }; already_logged?: boolean; message?: string;
+    };
+  const before = tables.sessions.length;
+  const first = await log();
+  assert.equal(first.already_logged, undefined);
+  // A real row carries the columns the insert left out.
+  Object.assign(tables.sessions.at(-1)!, { score: null, score_out_of: null, break_seconds: 0 });
+  const again = await log();
+  assert.equal(again.already_logged, true);
+  assert.equal(again.session.id, first.session.id);
+  assert.match(again.message!, /second_session: true/);
+  assert.equal(tables.sessions.length, before + 1);
+
+  // Another note, length, break or score is another session.
+  for (const other of [{ note: 'Discourses' }, { duration_minutes: 51 }, { break_minutes: 5 }, { score: 4, score_out_of: 8 }]) await log(other);
+  assert.equal(tables.sessions.length, before + 5);
+  // So is the same one when the student says so, or once the minutes have passed.
+  assert.equal((await log({ second_session: true })).already_logged, undefined);
+  for (const row of tables.sessions) row.created_at = new Date(Date.now() - 11 * 60_000).toISOString();
+  assert.equal((await log()).already_logged, undefined);
+  assert.equal(tables.sessions.length, before + 7);
 });
 
 /* ── Fixing a logged sitting's note ──────────────────────────────────── */
@@ -728,6 +833,15 @@ test('record_grade refuses a label that matches more than one component', async 
   )) as Reply;
   assert.equal(output.isError, true);
   assert.match(output.content[0].text, /more than one/);
+});
+
+test('record_grade keeps every mark when several calls for one course arrive together', async () => {
+  const db = gradedFixtures();
+  const marks: [string, number][] = [['Quiz 2', 9], ['Quiz 3', 7], ['Midterm', 40], ['Final exam', 81]];
+  const replies = await Promise.all(marks.map(([component, score]) =>
+    recordGrade(TOKEN, { course_id: COURSE_ID, grades: [{ component, score }] }, fakeSupabase(db, GRADED_SCHEMA)) as Promise<Reply>));
+  for (const reply of replies) assert.equal(reply.isError, undefined, reply.content[0].text);
+  assert.deepEqual((db.courses[0].assessments as Row[]).map((row) => row.score), [8, 9, 7, 40, 81]);
 });
 
 test('get_grade_projection solves for the final with the rest at the average so far', async () => {
@@ -967,6 +1081,52 @@ test('get_tasks orders by due date, by what matters, or newest first', () => {
   assert.deepEqual(order('due'), ['soon-normal', 'late-high', 'late-normal', 'undated-high']);
   assert.deepEqual(order('priority'), ['late-high', 'undated-high', 'soon-normal', 'late-normal']);
   assert.deepEqual(order('newest'), ['late-high', 'late-normal', 'soon-normal', 'undated-high']);
+  // Inside one date the Tasks screen has the oldest first, week one's chapter before week two's.
+  const sameDay = [task('second', '2026-10-01', 'normal', '2026-09-02'), task('first', '2026-10-01', 'normal', '2026-09-01')];
+  assert.deepEqual(sameDay.sort(taskOrder('due')).map((t) => t.id), ['first', 'second']);
+  assert.deepEqual([...sameDay].reverse().sort(taskOrder('priority')).map((t) => t.id), ['first', 'second']);
+});
+
+// ---- Ticking ----
+
+const TICK_SCHEMA = { ...GRADED_SCHEMA, tasks: [...GRADED_SCHEMA.tasks, 'completed_via'] };
+
+test('ticking takes a skip off, and leaves work that was already done where it was', async () => {
+  const LAST_WEEK = '2026-09-10T10:00:00.000Z';
+  const board = () => {
+    const db = gradedFixtures();
+    const row = (id: string, extra: Row): Row => ({ id, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: id, due_date: null, priority: 'normal', created_at: LAST_WEEK, completed: true, completed_at: LAST_WEEK, completed_via: null, ...extra });
+    db.tasks = [row(T1, { completed_via: 'skip' }), row(T2, { completed_via: 'session' }), row(T3, { completed: false, completed_at: null })];
+    return db;
+  };
+  const ways: ((db: Record<string, Row[]>, completed: boolean) => Promise<unknown>)[] = [
+    (db, completed) => completeTasks(TOKEN, { task_ids: [T1, T2, T3], completed }, fakeSupabase(db, TICK_SCHEMA)),
+    (db, completed) => updateTasks(TOKEN, { tasks: [T1, T2, T3].map((task_id) => ({ task_id, completed })) }, fakeSupabase(db, TICK_SCHEMA)),
+  ];
+  for (const tick of ways) {
+    const db = board();
+    const reply = (await tick(db, true)) as Reply;
+    assert.equal(reply.isError, undefined, reply.content[0].text);
+    const [skipped, done, open] = db.tasks;
+    assert.deepEqual([skipped.completed, skipped.completed_via], [true, null]);
+    assert.notEqual(skipped.completed_at, LAST_WEEK);
+    assert.deepEqual([done.completed_at, done.completed_via], [LAST_WEEK, 'session']);
+    assert.equal(open.completed, true);
+    // Every task asked about is answered for, changed or not.
+    const body = reply.structuredContent as { tasks?: Row[]; updated?: Row[] };
+    assert.deepEqual((body.tasks ?? body.updated)!.map((task) => [task.id, task.completed]), [[T1, true], [T2, true], [T3, true]]);
+
+    await tick(db, false);
+    assert.ok(db.tasks.every((task) => task.completed === false && task.completed_at === null && task.completed_via === null));
+  }
+});
+
+test('a tick works on a project without completed_via', async () => {
+  const db = gradedFixtures();
+  db.tasks = [{ id: T1, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: 'One', due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-09-01T00:00:00Z' }];
+  const reply = (await completeTasks(TOKEN, { task_ids: [T1], completed: true }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  assert.equal(reply.isError, undefined, reply.content[0].text);
+  assert.equal(db.tasks[0].completed, true);
 });
 
 // ---- Task order ----
@@ -1063,11 +1223,7 @@ test('get_tasks reads "mine" course by course, placed tasks first, the rest by w
 
 // ---- Reading backlog ----
 
-function inDays(n: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return isoDate(d);
-}
+const inDays = (n: number) => shiftDate(utcToday(), n);
 
 function reading(id: string, patch: Row): Row {
   return { id, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: id, due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-09-01T00:00:00.000Z', kind: 'reading', pages: null, weight: null, ...patch };
@@ -1094,6 +1250,20 @@ test('get_reading_backlog times the backlog at the pace the student has shown', 
   assert.deepEqual(body.totals, { readings: 2, pages: 45, hours: 1.5, without_pages: 1 });
   assert.equal(body.days_left, 5);
   assert.deepEqual(body.undated, { readings: 1, pages: 30, hours: 1, without_pages: 0 });
+});
+
+test('get_reading_backlog leaves skipped pages out of the pace', async () => {
+  const db = gradedFixtures();
+  const done = ['one', 'two', 'three'];
+  db.tasks = [
+    ...done.map((id) => reading(id, { completed: true, pages: 30, completed_via: null })),
+    reading('skipped', { completed: true, pages: 300, completed_via: 'skip' }),
+    reading('next', { pages: 30 }),
+  ];
+  db.sessions = [...done, 'skipped'].map((task_id, i) => ({ id: `s${i}`, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, task_id, date: inDays(-3), duration_seconds: 3600, note: '' }));
+  const output = (await getReadingBacklog(TOKEN, {}, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  const pace = output.structuredContent!.pace as { based_on: Row };
+  assert.deepEqual(pace.based_on, { pages_read: 90, hours_logged: 3 });
 });
 
 test('get_reading_backlog does not call the default rate the student’s pace', async () => {

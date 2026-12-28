@@ -178,7 +178,7 @@ export const AddCoursesInput = z.object({
 });
 
 const ADD_COURSES_DESCRIPTION =
-  'Add courses to the student’s term, so tasks, hours and marks have somewhere to go. This is the first step for a student whose Akada is empty, and the step before create_tasks for a course that is not there yet. Codes and names come from the student or their outline. For a LUMS course `name` and `credits` can be left out and are filled from the LUMS course list. A course already in the term is skipped. Courses go into the term the student is in; an empty Akada is set to the term running or coming next. For another university, or another term, give `term` with its dates. While the current term has courses in it, the next one is started in Akada (Settings, Term), not here.';
+  'Add courses to the student’s term, so tasks, hours and marks have somewhere to go. This is the first step for a student whose Akada is empty, and the step before create_tasks for a course that is not there yet. Codes and names come from the student or their outline. For a LUMS course `name` and `credits` can be left out and are filled from the LUMS course list. A course already in the term is skipped. Courses go into the term the student is in; an empty Akada is set to the term running or coming next. For another university, or another term, give `term` with its dates. While the current term has courses in it, the next one is started in Akada (Settings, Semester), not here.';
 
 function toTerm(row: Record<string, unknown>): StoredTerm {
   const createdAt = String(row.created_at ?? '');

@@ -25,13 +25,20 @@ Never ask about the mechanics of shipping.
 
 ## What CI actually runs
 
-`.github/workflows/ci.yml` runs exactly two things, and they're what to run
-locally before pushing:
+`.github/workflows/ci.yml` runs exactly three things, the first two in one
+job and the tests in another beside it, and they're what to run locally before
+pushing:
 
 ```
 npm run typecheck   # next typegen && tsc --noEmit
 npm run lint        # eslint .
+npm test            # the unit tests, a few minutes on a busy machine
 ```
+
+`npm test` runs the files named in the `test` script in `package.json` and no
+others, so a new test file goes in that list or it never runs. A test that
+passes only in one time zone, or only on one day, is broken: fix it, never skip
+it.
 
 **`npm run build` fails locally and that is expected.** It reaches
 `✓ Compiled successfully`, finishes TypeScript, then dies at prerender with
@@ -118,7 +125,8 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **The Sound menu** (speaker button in the timer's header, only in the deep, click plays the tank, hold opens
   its volume) is `components/SoundMenu.tsx`. **Save a picture** (the
   timer's picture button, the finish sheet's link, the mark on a sitting in
-  Stats) is `components/SavePicture.tsx`. "This moment" is
+  Stats) is `components/SavePicture.tsx`, which fetches the sheet itself
+  (`components/SavePictureSheet.tsx`) only when wanted. "This moment" is
   `lib/wallpaper.ts`; any canvas that should be in it registers a layer
   there. "The whole sitting" is `lib/ocean/picture/`. Both go out through
   `lib/print/` (strip rendering, the streaming PNG, the print frame and

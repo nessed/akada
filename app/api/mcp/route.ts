@@ -10,6 +10,7 @@ import {
   TASK_PAGES_MIN,
   TASK_WEIGHT_MAX,
   TASK_WEIGHT_MIN,
+  cleanCompletedVia,
   cleanKind,
   cleanPages,
   cleanRecallKey,
@@ -22,7 +23,7 @@ import {
   sanitizeRecallHistory,
 } from '@/lib/planner-safety';
 import type { Assessment, Course, RecallRecord, RecallSource, RecallVerdict, Task } from '@/lib/data/types';
-import { gradeProjection, gradeStanding, readingBacklog, readingRateDetail } from '@/lib/derive';
+import { gradeProjection, gradeStanding, isSkipped, readingBacklog, readingRateDetail } from '@/lib/derive';
 import {
   applyVerdict,
   looksLikeReading,
@@ -39,7 +40,7 @@ import { readCredit } from '@/lib/progression/credit';
 import { readRuns } from '@/lib/progression/runs';
 import { compareCourseOrder } from '@/lib/data/course-order';
 import { compareTaskOrder } from '@/lib/data/task-order';
-import { checkResource, MCP_SCOPES, mcpSupabase, originFor, readStudentSettings, startRead } from './_shared';
+import { AUTH_OUTAGE, checkResource, isAuthOutage, MCP_SCOPES, mcpSupabase, oauthError, originFor, readStudentSettings, startRead } from './_shared';
 import {
   COURSE_NOT_IN_TERM,
   describeFailure,
@@ -50,6 +51,7 @@ import {
   result,
   toolCrashed,
   toolError,
+  untilWritten,
   type AuthenticatedToken,
   type McpSupabaseClient,
   type QueryFailure,
@@ -59,7 +61,7 @@ import { courseOrderKey, registerCourseTools } from './course-tools';
 import { registerNoteTools } from './notes-tools';
 import { registerQuizTools } from './quiz-tools';
 import { registerWeakPointTools } from './weak-point-tools';
-import { registerBriefingTool } from './briefing-tool';
+import { readNoteTimes, registerBriefingTool, toTask } from './briefing-tool';
 import { readCurrentSession, registerLiveTool } from './live-tool';
 import { SERVER_INSTRUCTIONS } from './instructions';
 import { registerPrompts } from './prompts';
@@ -388,7 +390,8 @@ function readComponents(value: unknown) {
   });
 }
 
-// Due date first with undated tasks last, newest first inside a date. This
+// Due date first with undated tasks last, oldest first inside a date, the
+// order the Tasks screen has them in. This
 // used to be a two-key PostgREST `order` string plus `limit`, which made the
 // MCP request shape diverge from the app's proven task read for no gain.
 // A hundred rows sort in microseconds; keep the query boring.
@@ -399,7 +402,7 @@ function byDueDate(a: TaskRead, b: TaskRead) {
     return a.due_date < b.due_date ? -1 : 1;
   }
   if (a.created_at === b.created_at) return 0;
-  return a.created_at < b.created_at ? 1 : -1;
+  return a.created_at < b.created_at ? -1 : 1;
 }
 
 // Where the student has put things, for `mine`: each course's place in their
@@ -535,6 +538,7 @@ export async function getWeeklyStats(
           priority: 'normal' as const,
           completed: true,
           completedAt: task.completed_at ?? null,
+          completedVia: cleanCompletedVia(task.completed_via),
           createdAt: '',
           pages: task.pages ?? null,
         })),
@@ -543,6 +547,8 @@ export async function getWeeklyStats(
     );
 
     const closed = (tasks ?? []).filter((task) => {
+      // Skipped is off the list without being done, here as in Stats.
+      if (cleanCompletedVia(task.completed_via) === 'skip') return false;
       // The day the tick fell on for the student, not in UTC: a reading
       // finished at 1am on a Monday belongs to the week the app puts it in.
       const at = typeof task.completed_at === 'string' ? new Date(task.completed_at) : null;
@@ -607,7 +613,7 @@ const CreateTasksInput = z.object({
   })).min(1).max(MAX_TASKS_PER_REQUEST),
 });
 
-const CREATE_TASKS_DESCRIPTION = 'Add tasks, readings and exams to one course. Dates, weights and page counts are the ones the student or their outline states; anything not stated is left out, not estimated. `kind` matters: Akada counts down to exams and times readings by `pages`. `subtasks` are the steps of one piece of work. An open task with the same title and date is skipped. Finished work that is already on the list is ticked with complete_tasks instead.';
+const CREATE_TASKS_DESCRIPTION = 'Add tasks, readings and exams to one course. Dates, weights and page counts are the ones the student or their outline states; anything not stated is left out, not estimated. `kind` matters: Akada counts down to exams and times readings by `pages`. `subtasks` are the steps of one piece of work. A task with the same title and date as one already there is skipped, finished or not, and `already_done` lists the finished ones; the same title on another date is a new task. Finished work that is already on the list is ticked with complete_tasks instead.';
 
 // Split out of `create_tasks`'s registration for the same reason
 // getWeeklyStats is: so a test can drive it against an in-memory double of
@@ -635,20 +641,31 @@ export async function createTasks(
 
     const { data: existing, error: existingError } = await supabase
       .from('tasks')
-      .select('title, due_date')
+      .select('title, due_date, completed')
       .eq('course_id', course.id)
-      .eq('user_id', token.userId)
-      .eq('completed', false);
+      .eq('user_id', token.userId);
     if (existingError) return queryFailed('create_tasks', 'duplicate check', existingError, 'Akada could not check your existing tasks.');
 
-    const existingKeys = new Set((existing ?? []).map((task) => `${normalize(task.title)}|${task.due_date ?? ''}`));
+    // Finished ones count too: an outline sent again mid-term must not bring
+    // back everything already ticked. Same title, same date, so next week's
+    // quiz of the same name is still a new task.
+    const existingKeys = new Map<string, boolean>();
+    for (const task of existing ?? []) {
+      const key = `${normalize(task.title)}|${task.due_date ?? ''}`;
+      existingKeys.set(key, Boolean(task.completed) && existingKeys.get(key) !== false);
+    }
+    const alreadyDone: { title: string; due_date: string | null }[] = [];
     const seen = new Set<string>();
     const toInsert = tasks.flatMap((task) => {
       const title = task.title.trim().replace(/\s+/g, ' ');
       const dueDate = task.due_date ?? null;
       const taskKey = `${normalize(title)}|${dueDate ?? ''}`;
-      if (existingKeys.has(taskKey) || seen.has(taskKey)) return [];
+      if (seen.has(taskKey)) return [];
       seen.add(taskKey);
+      if (existingKeys.has(taskKey)) {
+        if (existingKeys.get(taskKey)) alreadyDone.push({ title, due_date: dueDate });
+        return [];
+      }
       return [{
         user_id: token.userId,
         course_id: course.id,
@@ -662,6 +679,9 @@ export async function createTasks(
         pages: task.pages ?? null,
       }];
     });
+    const doneNote = alreadyDone.length === 0
+      ? null
+      : `${alreadyDone.length === 1 ? 'One is' : `${alreadyDone.length} are`} already finished or skipped in Akada (see already_done), so ${alreadyDone.length === 1 ? 'it was' : 'they were'} not added again. If the student has it to do again, add it with its new date, or put the finished one back with complete_tasks and completed: false.`;
     // `description`, `subtasks`, `kind`, `weight` and `pages` are all
     // additive columns, so naming one is what would break an insert on a
     // project whose schema.sql predates it. Drop a key from every row
@@ -672,7 +692,13 @@ export async function createTasks(
     // PostgREST writes NULL for a key some rows omit, and `description`,
     // `subtasks` and `kind` are all `not null`.
     if (toInsert.length === 0) {
-      return result({ course: { id: course.id, code: course.code, name: course.name }, created: [], skipped: tasks.length, message: 'Every task already exists in Akada.' });
+      return result({
+        course: { id: course.id, code: course.code, name: course.name },
+        created: [],
+        skipped: tasks.length,
+        ...(doneNote ? { already_done: alreadyDone } : {}),
+        message: ['Every task already exists in Akada.', doneNote].filter(Boolean).join(' '),
+      });
     }
     const withNotes = toInsert.some((row) => row.description.length > 0);
     const withSubtasks = toInsert.some((row) => row.subtasks.length > 0);
@@ -713,9 +739,167 @@ export async function createTasks(
         ...readTaskMeasure(task),
       })),
       skipped: tasks.length - toInsert.length,
+      ...(doneNote ? { already_done: alreadyDone, message: doneNote } : {}),
     });
   } catch (cause) {
     return toolCrashed('create_tasks', cause);
+  }
+}
+
+const UpdateTasksInput = z.object({
+  tasks: z.array(z.object({
+    task_id: idParam(),
+    title: z.string().trim().min(1).max(160).optional(),
+    due_date: z.string().regex(DATE, 'Use YYYY-MM-DD.').nullable().optional(),
+    priority: z.enum(['high', 'normal']).optional(),
+    description: z.string().trim().max(MAX_DESCRIPTION).optional(),
+    subtasks: z.array(z.object({
+      title: z.string().trim().min(1).max(MAX_SUBTASK_TITLE),
+      completed: z.boolean().default(false),
+    })).max(MAX_SUBTASKS_PER_TASK).optional(),
+    completed: z.boolean().optional(),
+    kind: z.enum(TASK_KINDS).optional().describe(KIND_HELP),
+    weight: z.number().min(TASK_WEIGHT_MIN).max(TASK_WEIGHT_MAX).nullable().optional(),
+    pages: z.number().int().min(TASK_PAGES_MIN).max(TASK_PAGES_MAX).nullable().optional(),
+  })).min(1).max(MAX_TASKS_PER_REQUEST),
+});
+
+const CompleteTasksInput = z.object({
+  task_ids: z.array(idParam()).min(1).max(MAX_TASKS_PER_REQUEST),
+  completed: z.boolean().default(true),
+});
+
+/**
+ * What a tick or an untick writes to a row, or nothing when the row already
+ * says so: ticking last week's reading a second time must not move it into
+ * this week. A skipped task was never done, so ticking it is a real change,
+ * and it takes the skip off. `completed_via` is named only where the project
+ * has the column, which a row read with `*` shows.
+ */
+function tickPatch(row: Record<string, unknown>, completed: boolean): Record<string, unknown> {
+  const skipped = cleanCompletedVia(row.completed_via) === 'skip';
+  if (Boolean(row.completed) === completed && !(completed && skipped)) return {};
+  return {
+    completed,
+    completed_at: completed ? new Date().toISOString() : null,
+    ...('completed_via' in row ? { completed_via: null } : {}),
+  };
+}
+
+// Split out like createTasks, so a test can drive them against a double.
+export async function updateTasks(
+  token: AuthenticatedToken,
+  { tasks }: z.infer<typeof UpdateTasksInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  try {
+    const ids = [...new Set(tasks.map((task) => task.task_id))];
+    const owned = await loadOwnTasks('update_tasks', token, ids, supabase);
+    if (!owned.ok) return owned.error;
+    const rows = new Map(owned.tasks.map((task) => [String(task.id), task]));
+
+    // One statement per task, because each carries a different patch, and
+    // in request order so a reply reads the way the request was written.
+    // Twenty round-trips at worst, which is the same ceiling create_tasks
+    // already accepts for a syllabus.
+    const updated: Record<string, unknown>[] = [];
+    for (const task of tasks) {
+      const patch: Record<string, unknown> = {};
+      if (task.title !== undefined) patch.title = task.title.trim().replace(/\s+/g, ' ');
+      if (task.due_date !== undefined) patch.due_date = task.due_date;
+      if (task.priority !== undefined) patch.priority = task.priority;
+      if (task.description !== undefined) patch.description = task.description;
+      if (task.subtasks !== undefined) patch.subtasks = buildSubtasks(task.subtasks);
+      // Written here rather than left to the app, so a task ticked off
+      // through the connector still lands on the right day in Stats.
+      const row = rows.get(task.task_id)!;
+      if (task.completed !== undefined) Object.assign(patch, tickPatch(row, task.completed));
+      // Only ever named when asked for, so a request that changes a due
+      // date still runs against a project that has not added these.
+      if (task.kind !== undefined) patch.kind = task.kind;
+      if (task.weight !== undefined) patch.weight = task.weight;
+      if (task.pages !== undefined) patch.pages = task.pages;
+      if (Object.keys(patch).length === 0) {
+        // Asked for a tick that is already there: nothing to write, and done.
+        if (task.completed !== undefined) updated.push(row);
+        continue;
+      }
+      const { data, error } = await owned.supabase
+        .from('tasks')
+        .update(patch)
+        .eq('id', task.task_id)
+        .eq('user_id', token.userId)
+        .select('*')
+        .maybeSingle();
+      if (error) return queryFailed('update_tasks', 'task update', error, 'Akada could not change that task.');
+      if (data) {
+        updated.push(data as Record<string, unknown>);
+        rows.set(task.task_id, data as Record<string, unknown>);
+      }
+    }
+    if (updated.length === 0) return toolError('That request named no change to make. Include at least one field to change on a task.');
+    return result({
+      updated: updated.map((task) => {
+        const course = owned.courses.get(task.course_id as string);
+        return {
+          id: String(task.id),
+          title: String(task.title ?? ''),
+          due_date: (task.due_date as string | null) ?? null,
+          priority: task.priority === 'high' ? ('high' as const) : ('normal' as const),
+          description: typeof task.description === 'string' ? task.description : '',
+          subtasks: readSubtasks(task.subtasks),
+          completed: Boolean(task.completed),
+          ...readTaskMeasure(task),
+          course: course ? { id: course.id, code: course.code, name: course.name } : null,
+        };
+      }),
+    });
+  } catch (cause) {
+    return toolCrashed('update_tasks', cause);
+  }
+}
+
+export async function completeTasks(
+  token: AuthenticatedToken,
+  { task_ids, completed }: z.infer<typeof CompleteTasksInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  try {
+    const ids = [...new Set(task_ids)];
+    const owned = await loadOwnTasks('complete_tasks', token, ids, supabase);
+    if (!owned.ok) return owned.error;
+    const rows = new Map(owned.tasks.map((task) => [String(task.id), task]));
+    // Only the rows this changes, and they all take the same patch.
+    const changing = ids.filter((id) => Object.keys(tickPatch(rows.get(id)!, completed)).length > 0);
+    if (changing.length > 0) {
+      const { data, error } = await owned.supabase
+        .from('tasks')
+        .update(tickPatch(rows.get(changing[0])!, completed))
+        .in('id', changing)
+        .eq('user_id', token.userId)
+        .select('*');
+      if (error) return queryFailed('complete_tasks', 'tasks update', error, 'Akada could not change those tasks.');
+      for (const row of (data ?? []) as Record<string, unknown>[]) rows.set(String(row.id), row);
+    }
+    const same = ids.length - changing.length;
+    return result({
+      completed,
+      tasks: ids.map((id) => {
+        const task = rows.get(id)!;
+        const course = owned.courses.get(task.course_id as string);
+        return {
+          id: String(task.id),
+          title: String(task.title ?? ''),
+          due_date: (task.due_date as string | null) ?? null,
+          completed: Boolean(task.completed),
+          completed_at: (task.completed_at as string | null) ?? null,
+          course: course ? { id: course.id, code: course.code, name: course.name } : null,
+        };
+      }),
+      ...(same > 0 ? { message: `${same} of them ${same === 1 ? 'was' : 'were'} already ${completed ? 'done' : 'open'} and ${same === 1 ? 'was' : 'were'} left as ${same === 1 ? 'it was' : 'they were'}.` } : {}),
+    });
+  } catch (cause) {
+    return toolCrashed('complete_tasks', cause);
   }
 }
 
@@ -799,13 +983,16 @@ async function loadRecall(
   dayOf?: (instant: Date) => string,
 ) {
   if (!semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
-  const [coursesRead, tasksRead, recallRead] = await Promise.all([
+  const [coursesRead, tasksRead, recallRead, sessionsRead, notes] = await Promise.all([
     supabase.from('courses').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
     supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
     supabase.from('recall_items').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
+    supabase.from('sessions').select('task_id, duration_seconds').eq('user_id', token.userId).eq('semester_id', semesterId),
+    readNoteTimes(supabase, token.userId, tool),
   ]);
   if (coursesRead.error) return { ok: false, error: queryFailed(tool, 'courses read', coursesRead.error, 'Akada could not load courses.') } as const;
   if (tasksRead.error) return { ok: false, error: queryFailed(tool, 'tasks read', tasksRead.error, 'Akada could not load tasks.') } as const;
+  if (sessionsRead.error) return { ok: false, error: queryFailed(tool, 'sessions read', sessionsRead.error, 'Akada could not load study sessions.') } as const;
   const available = !recallRead.error;
   if (recallRead.error && !isMissingRecallTable(recallRead.error)) {
     return { ok: false, error: queryFailed(tool, 'recall read', recallRead.error, 'Akada could not load recall.') } as const;
@@ -820,24 +1007,7 @@ async function loadRecall(
     weeklyGoalHours: Number(row.weekly_goal_hours ?? 0),
     createdAt: String(row.created_at ?? ''),
   }));
-  const tasks: Task[] = ((tasksRead.data ?? []) as Record<string, unknown>[]).map((row) => {
-    const measure = readTaskMeasure(row);
-    return {
-      id: String(row.id),
-      courseId: String(row.course_id ?? ''),
-      title: String(row.title ?? ''),
-      description: typeof row.description === 'string' ? row.description : '',
-      subtasks: readSubtasks(row.subtasks),
-      dueDate: (row.due_date as string | null) ?? null,
-      priority: row.priority === 'high' ? 'high' : 'normal',
-      completed: Boolean(row.completed),
-      completedAt: (row.completed_at as string | null) ?? null,
-      createdAt: String(row.created_at ?? ''),
-      kind: measure.kind,
-      weight: measure.weight,
-      pages: measure.pages,
-    };
-  });
+  const tasks: Task[] = ((tasksRead.data ?? []) as Record<string, unknown>[]).map(toTask);
   const records: RecallRecord[] = available
     ? ((recallRead.data ?? []) as Record<string, unknown>[]).map((row) => ({
         id: String(row.id),
@@ -852,6 +1022,9 @@ async function loadRecall(
       }))
     : [];
 
+  // What a finished reading was worked by: a reading only ticked, or skipped,
+  // is not asked about, the same as in the app.
+  const sessions = ((sessionsRead.data ?? []) as Record<string, unknown>[]).map(taskTime);
   const byId = new Map<string, RecallCourse>(courses.map((c) => [c.id, { id: c.id, code: c.code, name: c.name }]));
   return {
     ok: true,
@@ -859,8 +1032,13 @@ async function loadRecall(
     courses: byId,
     tasks,
     records,
-    reading: readRecall({ courses, tasks, records, today, dayOf }),
+    reading: readRecall({ courses, tasks, records, today, dayOf, sessions, notes }),
   } as const;
+}
+
+/** The time a session put on a task, which is all a pace or recall reads of it. */
+function taskTime(row: Record<string, unknown>) {
+  return { taskId: (row.task_id as string | null) ?? null, durationSeconds: Number(row.duration_seconds ?? 0) };
 }
 
 /** One kept thing as the connector states it: what, where, how it has gone, and when it is next. */
@@ -894,7 +1072,7 @@ const GetRecallInput = z.object({
 });
 
 const GET_RECALL_DESCRIPTION =
-  'Read what the student is keeping in Akada to be asked about from memory: finished readings (which come in on their own), concepts and steps they chose to keep, and lines they wrote down after a sitting. Each comes with how the last few recalls went and when it is next due. Use this to quiz the student on what is actually due, most urgent first, rather than on whatever comes to mind: one thing at a time, wait for their attempt before saying anything about it, never show the answer or a worked example first, and afterwards record how each attempt went with record_recall. `include_not_due` adds everything else being kept, for questions like "what am I shaky on in MATH". ' +
+  'Read what the student is keeping in Akada to be asked about from memory: readings finished with time logged on them (which come in on their own), concepts and steps they chose to keep, and lines they wrote down after a sitting. Each comes with how the last few recalls went and when it is next due. Use this to quiz the student on what is actually due, most urgent first, rather than on whatever comes to mind: one thing at a time, wait for their attempt before saying anything about it, never show the answer or a worked example first, and afterwards record how each attempt went with record_recall. `include_not_due` adds everything else being kept, for questions like "what am I shaky on in MATH". ' +
   RECALL_DAY_WORDS +
   ' This tool never changes Akada data.';
 
@@ -1072,7 +1250,7 @@ const KeepForRecallInput = z.object({
 });
 
 const KEEP_FOR_RECALL_DESCRIPTION =
-  'Keep things in Akada for the student to be asked about from memory, at widening gaps and pulled forward before an exam in that course. Each item is one short line phrased as what the student should be able to produce with the book shut, e.g. "the three conditions for continuity at a point" or "Thucydides: what the Athenians argue at Melos", not a bare topic like "continuity". Use find_course first. Finished readings come into recall on their own and need nothing here. Pass `task_id` with `ticked_steps: true` to keep the ticked steps of a task that lists concepts the student has marked as ones they can do fresh; pass `task_id` alone to keep a whole finished task. Keep only what the student asked for or agreed to: recall asks about everything kept, and a list padded with trivia is a list they stop answering. Things already kept on the course are skipped, and a thing the student had let go comes back with the answers it already had.';
+  'Keep things in Akada for the student to be asked about from memory, at widening gaps and pulled forward before an exam in that course. Each item is one short line phrased as what the student should be able to produce with the book shut, e.g. "the three conditions for continuity at a point" or "Thucydides: what the Athenians argue at Melos", not a bare topic like "continuity". Use find_course first. A reading finished with time logged on it comes into recall on its own and needs nothing here; one that was only ticked off is kept with its `task_id`. Pass `task_id` with `ticked_steps: true` to keep the ticked steps of a task that lists concepts the student has marked as ones they can do fresh; pass `task_id` alone to keep a whole finished task. Keep only what the student asked for or agreed to: recall asks about everything kept, and a list padded with trivia is a list they stop answering. Things already kept on the course are skipped, and a thing the student had let go comes back with the answers it already had.';
 
 export async function keepForRecallTool(
   token: AuthenticatedToken,
@@ -1129,6 +1307,8 @@ export async function keepForRecallTool(
         }
       } else if (!task.completed) {
         return toolError('That task is not finished yet, so there is nothing to recall from it. Keep its ticked steps with ticked_steps: true, or keep it once it is done.');
+      } else if (isSkipped(task)) {
+        return toolError('That task was skipped, not done, so Akada will not ask about it. If the student did do it, tick it with complete_tasks first.');
       } else {
         // A reading written down twice is kept under one of its copies, which
         // may not be this one.
@@ -1206,17 +1386,37 @@ const LogStudySessionInput = z.object({
   // not add up costs the score and never the sitting it came with.
   score: z.union([z.number(), z.string().max(20)]).optional(),
   score_out_of: z.union([z.number(), z.string().max(20)]).optional(),
+  second_session: z.boolean().optional().describe('true only when the student did two sessions that are the same in every detail.'),
 });
 
+/** How long after a session is logged the same one again is read as the same call sent twice. */
+const REPEAT_LOG_MS = 10 * 60 * 1000;
+
 const LOG_STUDY_SESSION_DESCRIPTION =
-  'Record study time that did not run on Akada’s timer. `duration_minutes` is focus only, as the student reports it, with breaks in `break_minutes`. `date` defaults to the student’s today. `score` and `score_out_of` are for a practice paper they marked. A sitting on the timer (current_session in get_briefing) is logged by the app itself.';
+  'Record study time that did not run on Akada’s timer. `duration_minutes` is focus only, as the student reports it, with breaks in `break_minutes`. `date` defaults to the student’s today. `score` and `score_out_of` are for a practice paper they marked. A sitting on the timer (current_session in get_briefing) is logged by the app itself. The same session sent again within ten minutes is not logged twice, unless `second_session` says the student really did two.';
+
+/** A logged session as the tools that write one answer with it. */
+function sessionOut(row: Record<string, unknown>, course: { id: string; code: string; name: string }) {
+  const practice = cleanScore(row.score, row.score_out_of);
+  return {
+    id: String(row.id ?? ''),
+    date: (row.date as string | null) ?? null,
+    duration_minutes: Math.round(Number(row.duration_seconds ?? 0) / 60),
+    duration_seconds: Number(row.duration_seconds ?? 0),
+    break_minutes: Math.round(Number(row.break_seconds ?? 0) / 60),
+    ...(practice ? { score: practice.score, score_out_of: practice.outOf } : {}),
+    note: typeof row.note === 'string' ? row.note : '',
+    task_id: (row.task_id as string | null) ?? null,
+    course: { id: course.id, code: course.code, name: course.name },
+  };
+}
 
 // Split out like createTasks, so a test can drive it against a double: this
 // is the one write whose whole job is not to lose the hours, whatever comes
 // with them.
 export async function logStudySession(
   token: AuthenticatedToken,
-  { course_id, duration_minutes, date, task_id, note, break_minutes, score, score_out_of }: z.infer<typeof LogStudySessionInput>,
+  { course_id, duration_minutes, date, task_id, note, break_minutes, score, score_out_of, second_session }: z.infer<typeof LogStudySessionInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   try {
@@ -1264,6 +1464,38 @@ export async function logStudySession(
       // the run both read that column and would inflate together.
       ...(break_minutes ? { break_seconds: break_minutes * 60 } : {}),
     };
+    // A call sent again because its answer never arrived would log the hours
+    // twice. The same session in every detail, minutes after the first, is
+    // answered with the one already there, and the answer says how to log a
+    // second that really happened. A check that cannot be made never costs
+    // the hours: they are logged.
+    if (!second_session) {
+      const { data: recent, error: recentError } = await supabase
+        .from('sessions')
+        .select('*')
+        .eq('user_id', token.userId)
+        .eq('course_id', course.id)
+        .eq('date', row.date)
+        .eq('duration_seconds', row.duration_seconds)
+        .gte('created_at', new Date(Date.now() - REPEAT_LOG_MS).toISOString());
+      if (recentError) console.error('[mcp:log_study_session] repeat check failed', { code: recentError.code, message: recentError.message });
+      const twin = ((recent ?? []) as Record<string, unknown>[]).find((held) => {
+        const heldScore = cleanScore(held.score, held.score_out_of);
+        // A project with no score columns kept the session without its score.
+        const sameScore = 'score' in held
+          ? heldScore?.score === practice?.score && heldScore?.outOf === practice?.outOf
+          : true;
+        return (held.task_id ?? null) === row.task_id && (held.note ?? '') === row.note &&
+          Number(held.break_seconds ?? 0) === (break_minutes ?? 0) * 60 && sameScore;
+      });
+      if (twin) {
+        return result({
+          session: sessionOut(twin, course),
+          already_logged: true,
+          message: 'This same session was logged a few minutes ago, so it was not logged again. If the student really did a second one just like it, send it again with second_session: true.',
+        });
+      }
+    }
     // The semester_id column is filled by schema.sql's
     // sessions_set_semester_id trigger, exactly as the app's own
     // addSession relies on. `*` for the same reason as everywhere else
@@ -1286,17 +1518,7 @@ export async function logStudySession(
     if (insertError) return queryFailed('log_study_session', 'insert', insertError, 'Akada could not save that study session.');
     const saved = ((session ?? []) as Record<string, unknown>[])[0] ?? {};
     return result({
-      session: {
-        id: String(saved.id ?? ''),
-        date: (saved.date as string | null) ?? null,
-        duration_minutes: Math.round(Number(saved.duration_seconds ?? 0) / 60),
-        duration_seconds: Number(saved.duration_seconds ?? 0),
-        break_minutes: Math.round(Number(saved.break_seconds ?? 0) / 60),
-        ...(practice && !scoreDropped ? { score: practice.score, score_out_of: practice.outOf } : {}),
-        note: typeof saved.note === 'string' ? saved.note : '',
-        task_id: (saved.task_id as string | null) ?? null,
-        course: { id: course.id, code: course.code, name: course.name },
-      },
+      session: sessionOut(saved, course),
       ...(scoreRefused
         ? { message: `The sitting is logged, but its score was not kept: a score needs both halves, \`score\` and \`score_out_of\`, as numbers, out of more than 0 and at most ${MAX_SCORE_OUT_OF}, and cannot be more than it was out of.` }
         : scoreDropped
@@ -1365,19 +1587,8 @@ export async function updateStudySession(
     // success.
     if (!saved) return notFound;
     const row = saved as Record<string, unknown>;
-    const practice = cleanScore(row.score, row.score_out_of);
     return result({
-      session: {
-        id: String(row.id ?? ''),
-        date: (row.date as string | null) ?? null,
-        duration_minutes: Math.round(Number(row.duration_seconds ?? 0) / 60),
-        duration_seconds: Number(row.duration_seconds ?? 0),
-        break_minutes: Math.round(Number(row.break_seconds ?? 0) / 60),
-        ...(practice ? { score: practice.score, score_out_of: practice.outOf } : {}),
-        note: typeof row.note === 'string' ? row.note : '',
-        task_id: (row.task_id as string | null) ?? null,
-        course: { id: course.id, code: course.code, name: course.name },
-      },
+      session: sessionOut(row, course),
       message: note ? 'The session’s note is changed.' : 'The session’s note is cleared.',
     });
   } catch (cause) {
@@ -1465,8 +1676,28 @@ const RECORD_GRADE_DESCRIPTION =
 // Split out like logStudySession, so a test can drive it against a double.
 export async function recordGrade(
   token: AuthenticatedToken,
-  { course_id, grades }: z.infer<typeof RecordGradeInput>,
+  input: z.infer<typeof RecordGradeInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  return untilWritten(
+    () => writeGrades(token, input, supabase),
+    'The marks on that course kept changing while these were being saved, so none of these were written. Send them again, all in one call.',
+  );
+}
+
+/**
+ * The longest the marks as read may be, encoded, to go in the write's own
+ * filter. They travel in the URL, which starts being refused around 8,000
+ * characters. About thirty components fit; a longer scheme is written without
+ * the check, as every scheme used to be.
+ */
+const MAX_GUARD_LENGTH = 7000;
+
+/** One try at record_grade: null when the scheme was written to in between. */
+async function writeGrades(
+  token: AuthenticatedToken,
+  { course_id, grades }: z.infer<typeof RecordGradeInput>,
+  supabase: McpSupabaseClient,
 ) {
   try {
     const owned = await loadOwnCourse('record_grade', token, course_id, supabase);
@@ -1503,12 +1734,20 @@ export async function recordGrade(
       const mark = row && typeof row === 'object' ? marks.get(String(row.id ?? '')) : undefined;
       return mark ? { ...row, score: mark.score, outOf: mark.outOf } : row;
     });
-    const { error } = await supabase
+    let write = supabase
       .from('courses')
       .update({ assessments })
       .eq('id', course.id)
       .eq('user_id', token.userId);
+    // Every mark in the course is one column, so two calls at once would each
+    // write back the other's as unmarked. A course has no "last changed" to
+    // check, so the marks themselves are: written only if they are still the
+    // ones read above.
+    const before = JSON.stringify(course.assessments);
+    if (encodeURIComponent(before).length <= MAX_GUARD_LENGTH) write = write.eq('assessments', before);
+    const { data: written, error } = await write.select('id');
     if (error) return queryFailed('record_grade', 'assessments write', error, 'Akada could not save those marks.');
+    if (!written?.length) return null;
 
     const standing = gradeStanding({ assessments: sanitizeAssessments(assessments), grading: sanitizeGrading(course.grading) });
     const summary = standingSummary(standing);
@@ -2059,12 +2298,13 @@ export async function getReadingBacklog(
     const today = day.today;
     if (by_date && by_date < today) return toolError(`${by_date} has already passed. Give a date from today on.`);
 
-    const [{ data: courses, error: coursesError }, { data: taskRows, error: tasksError }, { data: sessionRows, error: sessionsError }] = await Promise.all([
+    const [{ data: courses, error: coursesError }, { data: taskRows, error: tasksError }, { data: sessionRows, error: sessionsError }, notes] = await Promise.all([
       supabase.from('courses').select('id, code, name').eq('user_id', token.userId).eq('semester_id', semesterId),
       // `*` so a project without the kind/pages columns reads every row as a
       // plain task, which simply means no backlog, instead of failing.
       supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('sessions').select('task_id, duration_seconds').eq('user_id', token.userId).eq('semester_id', semesterId),
+      readNoteTimes(supabase, token.userId, 'get_reading_backlog'),
     ]);
     const readError = coursesError ?? tasksError ?? sessionsError;
     if (readError) {
@@ -2076,25 +2316,13 @@ export async function getReadingBacklog(
 
     const tasks: Task[] = ((taskRows ?? []) as Record<string, unknown>[])
       .filter((row) => byId.has(row.course_id as string))
-      .map((row) => ({
-        id: String(row.id),
-        courseId: String(row.course_id),
-        title: String(row.title ?? ''),
-        dueDate: (row.due_date as string | null) ?? null,
-        priority: row.priority === 'high' ? 'high' : 'normal',
-        completed: Boolean(row.completed),
-        completedAt: (row.completed_at as string | null) ?? null,
-        createdAt: String(row.created_at ?? ''),
-        ...readTaskMeasure(row),
-      }));
+      .map(toTask);
     // Pace is the student's across every course, the way the app reads it:
     // one course rarely has enough finished reading to say anything alone.
     const pace = readingRateDetail(
       tasks,
-      ((sessionRows ?? []) as Record<string, unknown>[]).map((row) => ({
-        taskId: (row.task_id as string | null) ?? null,
-        durationSeconds: Number(row.duration_seconds ?? 0),
-      })),
+      ((sessionRows ?? []) as Record<string, unknown>[]).map(taskTime),
+      notes,
     );
 
     const backlog = readingBacklog(tasks).filter((task) => !course_id || task.courseId === course_id);
@@ -2385,86 +2613,10 @@ export function createServer(token: AuthenticatedToken) {
     {
       title: 'Change study tasks in Akada',
       description: 'Change tasks already in Akada: title, date, kind, weight, pages, priority, notes or steps. Only the fields given change; null clears a date, weight or page count. `description` and `subtasks` replace what is there, so carry over what stays.',
-      inputSchema: z.object({
-        tasks: z.array(z.object({
-          task_id: idParam(),
-          title: z.string().trim().min(1).max(160).optional(),
-          due_date: z.string().regex(DATE, 'Use YYYY-MM-DD.').nullable().optional(),
-          priority: z.enum(['high', 'normal']).optional(),
-          description: z.string().trim().max(MAX_DESCRIPTION).optional(),
-          subtasks: z.array(z.object({
-            title: z.string().trim().min(1).max(MAX_SUBTASK_TITLE),
-            completed: z.boolean().default(false),
-          })).max(MAX_SUBTASKS_PER_TASK).optional(),
-          completed: z.boolean().optional(),
-          kind: z.enum(TASK_KINDS).optional().describe(KIND_HELP),
-          weight: z.number().min(TASK_WEIGHT_MIN).max(TASK_WEIGHT_MAX).nullable().optional(),
-          pages: z.number().int().min(TASK_PAGES_MIN).max(TASK_PAGES_MAX).nullable().optional(),
-        })).min(1).max(MAX_TASKS_PER_REQUEST),
-      }),
+      inputSchema: UpdateTasksInput,
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ tasks }) => {
-      try {
-        const ids = [...new Set(tasks.map((task) => task.task_id))];
-        const owned = await loadOwnTasks('update_tasks', token, ids);
-        if (!owned.ok) return owned.error;
-
-        // One statement per task, because each carries a different patch, and
-        // in request order so a reply reads the way the request was written.
-        // Twenty round-trips at worst, which is the same ceiling create_tasks
-        // already accepts for a syllabus.
-        const updated: Record<string, unknown>[] = [];
-        for (const task of tasks) {
-          const patch: Record<string, unknown> = {};
-          if (task.title !== undefined) patch.title = task.title.trim().replace(/\s+/g, ' ');
-          if (task.due_date !== undefined) patch.due_date = task.due_date;
-          if (task.priority !== undefined) patch.priority = task.priority;
-          if (task.description !== undefined) patch.description = task.description;
-          if (task.subtasks !== undefined) patch.subtasks = buildSubtasks(task.subtasks);
-          if (task.completed !== undefined) {
-            patch.completed = task.completed;
-            // Written here rather than left to the app, so a task ticked off
-            // through the connector still lands on the right day in Stats.
-            patch.completed_at = task.completed ? new Date().toISOString() : null;
-          }
-          // Only ever named when asked for, so a request that changes a due
-          // date still runs against a project that has not added these.
-          if (task.kind !== undefined) patch.kind = task.kind;
-          if (task.weight !== undefined) patch.weight = task.weight;
-          if (task.pages !== undefined) patch.pages = task.pages;
-          if (Object.keys(patch).length === 0) continue;
-          const { data, error } = await owned.supabase
-            .from('tasks')
-            .update(patch)
-            .eq('id', task.task_id)
-            .eq('user_id', token.userId)
-            .select('*')
-            .maybeSingle();
-          if (error) return queryFailed('update_tasks', 'task update', error, 'Akada could not change that task.');
-          if (data) updated.push(data as Record<string, unknown>);
-        }
-        if (updated.length === 0) return toolError('That request named no change to make. Include at least one field to change on a task.');
-        return result({
-          updated: updated.map((task) => {
-            const course = owned.courses.get(task.course_id as string);
-            return {
-              id: String(task.id),
-              title: String(task.title ?? ''),
-              due_date: (task.due_date as string | null) ?? null,
-              priority: task.priority === 'high' ? ('high' as const) : ('normal' as const),
-              description: typeof task.description === 'string' ? task.description : '',
-              subtasks: readSubtasks(task.subtasks),
-              completed: Boolean(task.completed),
-              ...readTaskMeasure(task),
-              course: course ? { id: course.id, code: course.code, name: course.name } : null,
-            };
-          }),
-        });
-      } catch (cause) {
-        return toolCrashed('update_tasks', cause);
-      }
-    },
+    async (input) => updateTasks(token, input),
   );
 
   server.registerTool(
@@ -2472,42 +2624,10 @@ export function createServer(token: AuthenticatedToken) {
     {
       title: 'Tick Akada tasks off',
       description: 'Tick tasks off as done, or put them back with `completed: false`. For work the student says is finished.',
-      inputSchema: z.object({
-        task_ids: z.array(idParam()).min(1).max(MAX_TASKS_PER_REQUEST),
-        completed: z.boolean().default(true),
-      }),
+      inputSchema: CompleteTasksInput,
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ task_ids, completed }) => {
-      try {
-        const ids = [...new Set(task_ids)];
-        const owned = await loadOwnTasks('complete_tasks', token, ids);
-        if (!owned.ok) return owned.error;
-        const { data, error } = await owned.supabase
-          .from('tasks')
-          .update({ completed, completed_at: completed ? new Date().toISOString() : null })
-          .in('id', ids)
-          .eq('user_id', token.userId)
-          .select('*');
-        if (error) return queryFailed('complete_tasks', 'tasks update', error, 'Akada could not change those tasks.');
-        return result({
-          completed,
-          tasks: ((data ?? []) as Record<string, unknown>[]).map((task) => {
-            const course = owned.courses.get(task.course_id as string);
-            return {
-              id: String(task.id),
-              title: String(task.title ?? ''),
-              due_date: (task.due_date as string | null) ?? null,
-              completed: Boolean(task.completed),
-              completed_at: (task.completed_at as string | null) ?? null,
-              course: course ? { id: course.id, code: course.code, name: course.name } : null,
-            };
-          }),
-        });
-      } catch (cause) {
-        return toolCrashed('complete_tasks', cause);
-      }
-    },
+    async (input) => completeTasks(token, input),
   );
 
   server.registerTool(
@@ -3163,6 +3283,10 @@ async function authenticate(request: NextRequest) {
     // A 401 from here is indistinguishable from a malformed bearer token
     // once it reaches the client, so say which one it was in the log. No ids
     // or token material, only the reason.
+    if (error && isAuthOutage(error)) {
+      console.error('[mcp:auth] supabase could not check the session', error.status, error.message);
+      return 'outage' as const;
+    }
     if (error) {
       console.error('[mcp:auth] supabase session rejected', error.message);
       return null;
@@ -3200,6 +3324,7 @@ function unauthorized(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await authenticate(request);
   if (!auth) return unauthorized(request);
+  if (auth === 'outage') return oauthError('temporarily_unavailable', AUTH_OUTAGE, 503);
   const listenId = await listenRequestId(request);
   const response = await handler.fetch(request, {
     authInfo: {

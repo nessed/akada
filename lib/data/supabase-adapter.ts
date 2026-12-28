@@ -394,6 +394,10 @@ const CLOCK_KEY = 'akada.clock.v1';
 
 const SEGMENT_PAGE = 1000;
 const SEGMENT_PAGES = 10;
+const SEGMENTS_SETTLED_MS = 60 * 60 * 1000;
+
+/** A large column already read, by row id, as of the row's updated_at. */
+type Bodies = Map<string, { at: string; value: unknown }>;
 
 /**
  * Postgres 42703 is "column does not exist". The only optional column the app
@@ -509,6 +513,12 @@ export class SupabaseAdapter implements DataProvider {
   private cachedSemesterId: Promise<string> | null = null;
   private cachedSemesterFor: string | null = null;
 
+  // Rows already read, by row id. Kept until sign-out: a row is only ever
+  // used when the server has just listed its id for whoever is signed in.
+  private segmentRows = new Map<string, unknown[]>();
+  private noteBodies: Bodies = new Map();
+  private quizBodies: Bodies = new Map();
+
   constructor() {
     // A user id that outlived its session would read one account's rows
     // under another's, so any change in who is signed in throws both away.
@@ -516,7 +526,12 @@ export class SupabaseAdapter implements DataProvider {
     this.supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'TOKEN_REFRESHED') this.forget();
       if (session?.user) claimDeviceStorage(session.user.id);
-      if (event === 'SIGNED_OUT') sendToSignIn();
+      if (event === 'SIGNED_OUT') {
+        this.segmentRows.clear();
+        this.noteBodies.clear();
+        this.quizBodies.clear();
+        sendToSignIn();
+      }
     });
   }
 
@@ -789,6 +804,11 @@ export class SupabaseAdapter implements DataProvider {
    * down with it. Failing here costs the chains and nothing else; the hours
    * are already in hand and are returned as they are.
    *
+   * Segments are written once, straight after their sitting, and never
+   * changed, so they are held for the life of the page and only sittings not
+   * yet held are asked about: the sessions list is re-read on every screen and
+   * every return to the tab, and a term of chains was coming with it each time.
+   *
    * Paged, because PostgREST hands back at most its max-rows setting (1000 on
    * a new Supabase project) whatever the query asks for, and a term of daily
    * continuous sittings can pass that. The first page asks for the total so
@@ -796,8 +816,10 @@ export class SupabaseAdapter implements DataProvider {
    * one chain the cut went through is dropped rather than read half-finished.
    */
   private async withSegments(uid: string, sessions: Session[]): Promise<Session[]> {
-    const from = segmentWindowStart(sessions);
-    if (!from) return sessions;
+    const unread = sessions.filter((s) => !this.segmentRows.has(s.id));
+    const held = () => attachSegments(sessions, sessions.flatMap((s) => this.segmentRows.get(s.id) ?? []));
+    const from = segmentWindowStart(unread);
+    if (!from) return held();
     const rows: unknown[] = [];
     let total = Infinity;
     for (let page = 0; page < SEGMENT_PAGES && rows.length < total; page += 1) {
@@ -811,14 +833,30 @@ export class SupabaseAdapter implements DataProvider {
         .range(rows.length, rows.length + SEGMENT_PAGE - 1);
       if (error) {
         console.warn('Sessions loaded without their shape:', error.message);
-        return sessions;
+        return held();
       }
       const got = (data as unknown[] | null) ?? [];
       if (page === 0) total = count ?? (got.length < SEGMENT_PAGE ? got.length : Infinity);
       if (got.length === 0) break;
       rows.push(...got);
     }
-    return attachSegments(sessions, rows.length >= total ? rows : dropCutChain(rows));
+    const whole = rows.length >= total;
+    const chains = new Map<string, unknown[]>();
+    for (const row of whole ? rows : dropCutChain(rows)) {
+      const id = (row as { session_id: string }).session_id;
+      chains.set(id, [...(chains.get(id) ?? []), row]);
+    }
+    for (const session of unread) {
+      const chain = chains.get(session.id);
+      // No rows is only settled once the sitting is old enough that they are
+      // not still on their way from the device that logged it.
+      const settled = whole && Date.now() - Date.parse(session.createdAt) > SEGMENTS_SETTLED_MS;
+      if (chain || settled) this.segmentRows.set(session.id, chain ?? []);
+    }
+    return attachSegments(sessions, [
+      ...sessions.flatMap((s) => this.segmentRows.get(s.id) ?? []),
+      ...unread.filter((s) => !this.segmentRows.has(s.id)).flatMap((s) => chains.get(s.id) ?? []),
+    ]);
   }
 
   async getSessionsForSemester(semesterId: string): Promise<Session[]> {
@@ -1356,6 +1394,55 @@ export class SupabaseAdapter implements DataProvider {
     if (error) throw error;
   }
 
+  /**
+   * A list whose rows each carry one large column, without fetching that
+   * column again for rows that have not changed. Every writer of it moves
+   * updated_at (the app, and the connector's update_note; a quiz's questions
+   * are never rewritten), so id and updated_at say whether the copy held is
+   * still the row's. The small columns are read fresh every time.
+   *
+   * The first read of a page takes everything at once, as does a database
+   * too old to have one of the columns named here.
+   */
+  private async listWithBodies<Row extends { id: string; updated_at: string }>(
+    table: 'notes' | 'quizzes',
+    uid: string,
+    order: 'created_at' | 'updated_at',
+    body: keyof Row & string,
+    light: string,
+    held: Bodies,
+  ): Promise<{ data: Row[]; error: null } | { data: null; error: { code?: string; message?: string } }> {
+    const list = (columns: string) =>
+      this.supabase.from(table).select(columns).eq('user_id', uid).order(order, { ascending: false });
+
+    if (held.size > 0) {
+      const slim = await list(light);
+      if (!slim.error) {
+        const rows = slim.data as unknown as Row[];
+        const changed = rows.filter((r) => held.get(r.id)?.at !== r.updated_at).map((r) => r.id);
+        // In slices, so a shelf that changed all at once does not make an
+        // address too long to send.
+        for (let i = 0; i < changed.length; i += 100) {
+          const read = await this.supabase
+            .from(table)
+            .select(`id, updated_at, ${body}`)
+            .eq('user_id', uid)
+            .in('id', changed.slice(i, i + 100));
+          if (read.error) return { data: null, error: read.error };
+          for (const row of read.data as unknown as Row[]) held.set(row.id, { at: row.updated_at, value: row[body] });
+        }
+        // A row deleted between the two reads has no body, and is left out.
+        return { data: rows.flatMap((r) => (held.has(r.id) ? [{ ...r, [body]: held.get(r.id)!.value }] : [])), error: null };
+      }
+    }
+
+    const full = await list('*');
+    if (full.error) return { data: null, error: full.error };
+    const rows = full.data as unknown as Row[];
+    for (const row of rows) held.set(row.id, { at: row.updated_at, value: row[body] });
+    return { data: rows, error: null };
+  }
+
   // ---- User settings ----
 
   async getUserSettings(): Promise<UserSettings | null> {
@@ -1473,16 +1560,16 @@ export class SupabaseAdapter implements DataProvider {
 
   async getNotes(): Promise<StudyNotes> {
     const uid = await this.userId();
-    const { data, error } = await this.supabase
-      .from('notes')
-      .select('*')
-      .eq('user_id', uid)
-      .order('updated_at', { ascending: false });
+    const { data, error } = await this.listWithBodies<NoteRow>(
+      'notes', uid, 'updated_at', 'markdown',
+      'id, course_id, title, checks, source, task_id, reads, created_at, updated_at',
+      this.noteBodies,
+    );
     if (error) {
       if (isMissingRecall(error)) return { notes: [], available: false };
       throw error;
     }
-    return { notes: (data as NoteRow[]).map(rowToNote), available: true };
+    return { notes: data.map(rowToNote), available: true };
   }
 
   async saveNote(input: StudyNoteInput): Promise<StudyNote> {
@@ -1559,16 +1646,16 @@ export class SupabaseAdapter implements DataProvider {
 
   async getQuizzes(): Promise<Quizzes> {
     const uid = await this.userId();
-    const { data, error } = await this.supabase
-      .from('quizzes')
-      .select('*')
-      .eq('user_id', uid)
-      .order('created_at', { ascending: false });
+    const { data, error } = await this.listWithBodies<QuizRow>(
+      'quizzes', uid, 'created_at', 'questions',
+      'id, course_id, task_id, note_id, title, context, attempts, timer_minutes, created_at, updated_at',
+      this.quizBodies,
+    );
     if (error) {
       if (isMissingRecall(error)) return { quizzes: [], available: false };
       throw error;
     }
-    return { quizzes: (data as QuizRow[]).map(rowToQuiz), available: true };
+    return { quizzes: data.map(rowToQuiz), available: true };
   }
 
   async addQuizAttempt(id: string, attempt: QuizAttempt): Promise<QuizAttempt[]> {
