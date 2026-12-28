@@ -95,6 +95,9 @@ const caveat = localFont({
   variable: '--font-hand',
   display: 'swap',
   adjustFontFallback: false,
+  // A word or two on a few screens and none on the public pages, so it loads
+  // where it is used.
+  preload: false,
 });
 
 export const metadata: Metadata = {

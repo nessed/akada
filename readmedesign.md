@@ -91,7 +91,7 @@ Typography in Akada blends modern readability with classic literary elegance.
 - **Sans-Serif (`Inter`)**: Used for the majority of the UI, providing clean, highly legible structure.
 - **Serif (`Fraunces`)**: Applied to headings, quotes, or focal points to give the application an elegant, editorial, and sophisticated character. It is the default; **Cormorant Garamond**, **Lora** and **Merriweather** are selectable in Look & feel and swap in through `--font-serif`, so no component names a family.
 - **Monospace (`IBM Plex Mono`)**: Digits only, the timer face, hour counts, grades and anything tabular. It replaced JetBrains Mono, which is a code editor typeface and read like one on paper; Plex carries the same `0.600em` character advance, so the swap moved nothing. Its x-height is lower (`0.516em` against `0.550em`), which is why the handful of labels under 11px are set half a pixel larger than the face they replaced. Mono never sets prose.
-- **Handwriting (`Caveat`)**: Reserved for marginalia, the `HandNote` primitive and the `.font-hand` utility. At most one note a page, and only where it points at something. Never for UI text.
+- **Handwriting (`Caveat`)**: Reserved for marginalia, the `HandNote` primitive and the `.font-hand` utility. At most one note a page, and only where it points at something. Never for UI text. It is not preloaded: it is 75 KB, and the public pages have no hand notes.
 
 ### The Eyebrow
 One caption spec, `.eyebrow` in `globals.css`: 12px, 600 weight, sentence
