@@ -953,7 +953,6 @@ export default function TimerPage() {
               progress={progress}
               seed={drawingSeed}
               color={heroColor}
-              species="ocean"
               body={heroBody}
               light
               padTop={96}
@@ -967,13 +966,9 @@ export default function TimerPage() {
             progress={progress}
             seed={fanSeed}
             color={color}
-            species="ocean"
             light
-            depth={10}
-            tripleP={0.3}
-            trunkWidth={15}
-            // The fan reaches up under the header; the jelly's bell hangs
-            // from the top, so it is given the header's height to hang below.
+            // The bell hangs from the top, so it is given the header's
+            // height to hang below.
             padTop={96}
             widthFill={0.94}
             resting={pausedFocus}
@@ -1186,7 +1181,6 @@ export default function TimerPage() {
               className="!absolute inset-0 h-full w-full"
             >
               <StudyFan
-                species="ocean"
                 body={heroBody}
                 progress={progress}
                 seed={drawingSeed}
@@ -1202,13 +1196,10 @@ export default function TimerPage() {
             </OceanScene>
           ) : (
             <StudyFan
-              species="ocean"
               body={heroBody}
               progress={progress}
               seed={drawingSeed}
               color={heroColor}
-              depth={7}
-              trunkWidth={12}
               padTop={46}
               baseOffset={24}
               sketch

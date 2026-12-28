@@ -864,37 +864,19 @@ chose to keep them. Records to beat, the One sitting stamp and every habit
 median leave it out, because a length the reader did not end is not a fact
 about how they study.
 
-### The study fan
-The fan is no longer the timer's drawing on its own (the deep is). It draws a fan rather than a ring. One stem from the bottom edge
-splitting two or three ways at each step, in the course colour, round tips.
-Every segment is born at a depth and the session's progress unlocks depths,
-so it extends and branches the longer the reader sits. A ring says what
+### The drawing on the timer
+A drawing that grows rather than a ring that empties. A ring says what
 fraction is gone, which is the one thing a reader in the middle of a chapter
-has no use for; the fan only ever grows.
+has no use for; the drawing only ever grows. It is the jellyfish, in the
+course's colour, drawn by `StudyFan` (the file keeps the name of the tree it
+once drew) with the sea around it. It shows the shape, never a number.
 
-It is drawn, not ruled. Every branch is a shallow curve, bowed to one side by
-its own seed (`bow`, from a second generator so adding it moved no branch and
-old sessions still grow the shape they always grew), and the thick ones taper
-from the width they leave their parent at to the width their own branches
-leave them at, so the joins are seamless. The colour runs smoothly from the
-dark stem to the pale tips rather than in three bands.
-
-- **Leaves** sit on the growing edge, one per tip, turned off the branch to
-  alternate sides, coming in small and opening as the branch lengthens. They
-  are the course colour mixed toward the paper, edged in a darker shade.
-- **Flowers.** When a block is done, one in three of the outermost tips
-  flowers instead. That is the moment the fan touches the top, and it is the
-  only thing on the screen that says so.
 - **The pencil sketch.** In the block frame the part of the shape still to
   come is dotted in `line-strong` pencil, and the ink fills it as the reader
-  sits. It is an underdrawing, not a gauge: faint, no number, and it shows
-  the shape rather than a fraction. Open mode has no top, so nothing to
-  sketch; it is off there.
-- **The ground.** The block frame's stem stands on a drawn pencil line with a
-  few strokes of grass, and the stem's foot is flat on it.
+  sits. Open mode has no end, so nothing to sketch; it is off there.
+- **The ground.** The block frame has a drawn pencil line for its floor.
 
-All four are options on `StudyFan` (`leaves`, on by default; `sketch` and
-`ground`, off), drawn by `drawFan` in `lib/fan.ts`.
+Both are options on `StudyFan` (`sketch` and `ground`, off).
 
 The block frame is a page from the notebook: `line-soft` rules every 32px, a
 `line` margin 64px in, a folded corner, and one warm shadow under the sheet.
@@ -910,61 +892,37 @@ until Pause, Break and Finish fit under it. On a phone turned on its side
 (`turned:` in Tailwind, landscape and under 500px high) the frame takes the
 left half and the clock with its buttons the right.
 
-The geometry is in `lib/fan.ts` and is deterministic per seed, so a session
-that is paused, reloaded or restored comes back as the same shape.
-`StudyFan` eases toward its target rather than snapping, and parks the
-animation frame once it arrives. Block mode sizes the fan to fill its frame
-exactly at the target, which is what makes touching the top edge the
-completion; open mode sizes it to the screen and keeps going. `trunkWidth`
-and `padTop` are CSS pixels and are scaled by the device ratio internally.
+The geometry is deterministic per seed, so a session that is paused, reloaded
+or restored comes back as the same shape. `StudyFan` eases toward its target
+rather than snapping. Block mode sizes the drawing to fill its frame exactly
+at the target; open mode sizes it to the screen and keeps going. `padTop` is
+CSS pixels and is scaled by the device ratio internally.
 
-The fan can be taken hold of and pulled. A drag bends it and letting go
-springs it back, overshooting once and settling inside a couple of seconds,
-and the bend reaches the outer branches a few frames after the stem so the
-pull travels out through the tree rather than turning all of it at once.
-Sideways is the lean, up and down is the give in the branches. It is a hand
-on a branch and nothing else: **the pull never touches progress**, so the fan
-comes to rest in exactly the shape it was in before it was touched, and the
-clock, the block and the record are untouched by it. The weights live in
-`StudyFan` (`SWAY_MAX`, `STIFFNESS`, `DAMPING`), the bending itself in
-`drawFan`'s `bends` and `slack`, and a reader who has asked for reduced
-motion gets a fan that does not answer a hand at all.
-
-A held clock closes the fan (`resting` on `StudyFan`). Every split draws in
-toward the branch it grows from by about a third and the whole of it comes a
-few percent shorter, the stem first and the tips a few frames after it, on a
-spring slower and more damped than the hand's (`FOLD_REST`, `FOLD_SLACK`,
-`FOLD_STIFFNESS`, `FOLD_DAMPING`): closing is a settling, not a swing. Letting
-go opens it back out with a small overshoot, the tree waking up rather than
-being switched on. Like the pull, it never touches progress, and reduced
-motion gets a fan that only loses its colour.
-
-Early in a block there is barely any tree to pull, so the lean is shared out
-over the depths that have actually grown. A stem and one split give more than
-a full crown does, which is also true of saplings.
+It can be taken hold of and pulled, and **the pull never touches progress**:
+it comes to rest in exactly the shape it was in before it was touched, and
+the clock and the block are untouched by it. A held clock closes the bell
+(`resting`), on a spring slower and more damped than the hand's (`FOLD_REST`,
+`FOLD_STIFFNESS`, `FOLD_DAMPING`): closing is a settling, not a swing. A
+reader who has asked for reduced motion gets a drawing that does not answer a
+hand at all.
 
 Open mode is the **one screen in the app that inverts**, and it does so with
 literal values rather than the paper tokens, because on the night ground
-`text-ink` is still the daylight ink. Its chrome floats over the fan and only
-the chrome takes the pointer: the empty middle of that screen is left to the
-tree, so a hand that reaches into it lands on a branch rather than on a sheet
-of glass laid over one. In the deep the whole screen is the
+`text-ink` is still the daylight ink. Its chrome floats over the drawing and
+only the chrome takes the pointer: the empty middle of that screen is left to
+the jelly. In the deep the whole screen is the
 ocean, and still only the jelly and the chrome take a hand: the water and
 the animals in it are drawn under and over the jelly on canvases that let the
 pointer through.
 
 ### The jellyfish
-Not offered on the timer since December 2026: the timer draws only the deep.
-
-The fan's alternative. Same progress, same
-pull, same pause, same seed; only the drawing changes, so every rule above
-about the fan holds for it too. It is a moon jelly drawn the way an old
-natural-history plate draws one, in the course colour, never a cartoon.
+The deep's hero, and every rule above holds for it. It is a moon jelly drawn
+the way an old natural-history plate draws one, in the course colour, never a
+cartoon.
 
 - **Growth.** The bell comes first and is full size by 40% of the block, then
   the trails hang out of it and lengthen. The longest tentacle touches the
-  frame's floor exactly at the target, the same promise the fan makes about
-  the top edge.
+  frame's floor exactly at the target.
 - **The bell.** Washed from pale at the crown to deeper at the rim, shaded
   down its right side with engraved hatching that follows the dome, a lick of
   white on the crown's left where the light catches it. Inside: the inner
@@ -1005,16 +963,14 @@ natural-history plate draws one, in the course colour, never a cartoon.
   paper the sense organs flicker unevenly and the glow swells with the beat. It is the one drawing in
   the app that moves on its own, so its loop never parks while it is open;
   reduced motion gets a still jelly with no wave, no beat and no bubbles.
-- **Done.** Every other tentacle tip lights with a bead, the jelly's version
-  of the fan's flowers, and the pencil goes.
+- **Done.** Every other tentacle tip lights with a bead, and the pencil goes.
 - **The pencil sketch** is the whole jelly at full length, dotted, and it
   beats with the bell so the ink never slides off its own underdrawing. Taken
   hold of, it goes with the bell and fades to a third as the jelly leaves its
   place, so a dragged jelly never leaves a full-size ghost standing where it
   hung, and it comes back as the jelly settles. **The
   floor** is a pencil line with a few grains of sand in place of grass.
-- **The hand.** The jelly is not the tree, and it is not pulled the tree's
-  way. It is a thing in the water: a finger only takes hold where the jelly
+- **The hand.** The jelly is a thing in the water: a finger only takes hold where the jelly
   is (the bell and the column of trails, with a little slop for a fingertip),
   and empty water lets it through. Taken, the bell goes where the finger
   goes, close to one for one and any direction, easing off only at the edge
@@ -1026,8 +982,7 @@ natural-history plate draws one, in the course colour, never a cartoon.
   stretches: a lifted bell brings its tips up with it rather than drawing
   them out, and a pushed-down one bunches them with the tips held, while a
   full jelly at rest still touches the floor. Let go and it bobs back past
-  where it started once, on a softer spring than
-  the fan's, and keeps the speed of the hand, so a flick is thrown.
+  where it started once, on a soft spring, and keeps the speed of the hand, so a flick is thrown.
   Touching it makes it clench, the same squeeze as the beat, laid over it. A
   poke (down and up inside 350ms and 6px) is the clench and then a jet, up
   and away from the side that was touched. A cursor going by with no button
@@ -1045,104 +1000,12 @@ natural-history plate draws one, in the course colour, never a cartoon.
   little marine snow drifting slowly up the whole screen.
 
 Geometry and drawing are in `lib/jelly.ts` (`buildJelly`, `drawJelly`,
-`jellyBeat`); `StudyFan` draws it when `species="jelly"`. The Settings row
-shows every choice as the real drawing, grown most of the way.
-
-### The wood
-Not offered on the timer since December 2026: the timer draws only the deep.
-
-The fourth drawing made for the timer.
-Where the deep sinks, the wood stays put and grows up round the reader. It is the
-tree, exactly the tree, standing in a land that ages as the reader sits:
-grass comes up round its foot in the first minutes, the meadow flowers over
-the first quarter hour, bushes come with the scrub, young trees rise behind
-it, and a long sitting ends in old growth with a fallen log, fungi and a
-trunk too wide for the page. Every rule above about the fan holds for the
-tree in the middle of it; the wood is what stands around it. Code in
-`lib/wood/` (pure, node-tested in `lib/wood/wood.test.ts`) and
-`components/WoodScene.tsx`.
-
-- **Succession runs on focus.** The land ages on the sitting's focus time,
-  pauses and breaks left out, and never goes back: meadow from 0, scrub from
-  15 minutes, young wood from 50, high wood from 110, old growth from 180
-  (`lib/wood/succession.ts`). A line under the clock says where it has got
-  to, "young wood · 46 years", the digits in mono and the words in the
-  serif, the same division the "in this session" line makes. When it turns
-  a stage the wind gusts through and a note in the hand appears in the
-  margin for a few seconds ("scrub, year 5"), and then the margin is clear.
-- **The page stays a page.** In the block frame the wood is pencil and pale
-  wash over the reader's own paper tone, with the rules showing through: a
-  pencil horizon, a far treeline washed in, grass as a few strokes, the
-  wood's trees drawn as fans (the same drawing as the tree, grown on the same
-  rule, faded by how far back they stand). Nothing is painted edge to edge.
-  On the open screen it is the night paper and the wood is drawn in light on
-  dark, with stars and a moon off to one side of the crown, never behind it.
-  On the page the tall trees stop short of the top edge, which is the
-  reader's own tree's to reach; on the open screen the land fades softly
-  behind the clock and the buttons, so the chrome is never read against a
-  log or a thicket. Anything standing on the ground casts a faint shadow.
-- **Everything is rolled from a key.** Each sitting's wood is named by its
-  course and its start (`woodKey`), and everything in it (the weather, the
-  wind, the season's leaf, the layout of the land, who lives there) is
-  rolled from that name, so a reload, the still frame behind the log sheet
-  and the line on it all rebuild the same wood rather than remembering one.
-  Half of each stage's species are rolled from the course alone, so a course
-  grows the same regulars sitting after sitting.
-- **Who lives there.** Animals are rolled from a grammar the way the
-  Creature Lab rolls sea life: songbirds, a hawk, owls, bats, butterflies,
-  moths, dragonflies, bees, fireflies, deer, foxes, hares, hedgehogs, each a
-  body plan whose parts the dice move, drawn as one outline with its
-  markings clipped inside it, like a natural-history plate, never a cartoon.
-  Each has a Latin name that the same animal always keeps. They keep hours:
-  the block frame is a day wood, the open screen a night wood (owls, bats,
-  moths, and fireflies low in the grass flashing on their own species'
-  rhythm); deer and foxes come at dusk, which is either. Within a stage a
-  few species turn up all the time and most rarely, on a long tail. Nothing
-  says which is rare.
-- **Arrivals, not a simulation.** Focus time is cut into seconds and a hash
-  of the key decides whether anything arrives in each, more often as the land
-  matures; each visit is a pure function of time since it came. Nothing new
-  comes during a break, and whoever was there drifts on slowly and leaves.
-  A small screen shows fewer of the same animals, never different ones, and
-  big walkers are capped so a herd never walls off the page.
-- **Birds land on the tree.** A bird can fly in and sit on one of the tree's
-  real branches, riding it as the wind moves it, drawn on the tree's own
-  canvas in the same frame. Take hold of the tree and every bird on it goes.
-  When a new block's tree is younger than the branch a bird chose, it leaves
-  from where it sat.
-- **A family.** Each sitting's first tree rolls a habit of its own (how it
-  splits, how hard it reaches up, its leaf and its flower), and every later
-  block grows the child of the block before (`treeForBlock`). The fan with
-  no habit is drawn to the digit as it always was, which a checksum test
-  holds. A finished block's tree steps back into the wood behind the one on
-  the clock and stays there for the sitting, so a long afternoon leaves a
-  small grove of relatives. They stay in leaf; only the reader's own tree
-  flowers, because only it says a block is done.
-- **Rare, and unannounced.** Some old growth grows a fairy ring. About once
-  in two hours of focus a stag comes out on the far side, stops, and stands.
-  Nothing marks either.
-- **Pause, break, stillness.** A held clock lets the wood come to rest over
-  a moment (the scene clock is eased, not cut) and the whole scene takes the
-  same `quiet` loss of colour the tree always has. A break is a rest: the
-  land waits, nobody new comes, and the wind and whoever is there move at
-  under a third of the pace. Reduced motion gets a still wood, redrawn every
-  thirty seconds as it grows, with no wind and no birds moving.
-- **The log sheet.** Under the sitting's figures, one line in the serif, lower
-  case: "grew into young wood · 50 years · met *Sylviapis pratensis*", with
-  a small ink sketch of that animal. It names the rarest thing that came
-  and was visible on any size of screen. No counts, no score, nothing to
-  beat; a sitting the app closed for the reader gets no line, and nor does
-  any drawing but the wood.
-- **Cost.** The standing land is drawn once per step of growth into its own
-  canvas, trees are cached sprites, the scene runs at thirty frames a second
-  on at most one and a half device pixels, and the tree only puts its ink
-  down two dozen times a second while nothing but the wind is moving it. A
-  governor thins the flowers and fireflies if frames run long.
+`jellyBeat`); `StudyFan` draws it.
 
 ### The deep
 The one drawing the timer has. There is no picker. The jellyfish is still the drawing that grows and
 answers a hand; around it is an ocean the reader sinks through as they sit,
-generated for the sitting. Every rule of the fan and the jellyfish holds: it
+generated for the sitting. Every rule of the jellyfish holds: it
 only ever grows, it never runs backwards, and none of it touches progress.
 
 - **Depth is focus time.** Breaks and pauses do not sink you and nothing
@@ -1533,7 +1396,7 @@ only ever grows, it never runs backwards, and none of it touches progress.
   goes grey, the way the rest of the screen does; the jelly closes as it
   always has. A break is a rest on a ledge: nobody new arrives and you do not
   sink, but the water keeps breathing at a third of its pace, and whoever was
-  in it swims on at that pace and leaves, the wood's scene clock
+  in it swims on at that pace and leaves, the scene clock
   (`lib/wood/clock.ts`). Arrivals are focus seconds; where an animal or a
   sighting has got to is read on the scene clock, so nothing hangs mid-stroke
   for five minutes.
@@ -2118,10 +1981,10 @@ The break does not bring a screen of its own. It borrows the timer's: the same
 frame, the same deckle, the same two-line clock. Three things change and
 nothing else does.
 
-- **The fan holds.** It does not grow during a break and it never runs
-  backwards. Rest is not progress, and a fan that shrank back would be telling
+- **The drawing holds.** It does not grow during a break and it never runs
+  backwards. Rest is not progress, and a drawing that shrank back would be telling
   a reader they had lost the block they just finished. Each *new* block grows
-  its own fan from a seed of `sessionId-blockIndex`, so the second block is not
+  its own jelly from a seed of `sessionId-blockIndex`, so the second block is not
   a replay of the first and a completed block is still a completed block.
 - **The eyebrow says so.** `CODE · Break`, in the same 10px uppercase the
   open-mode screen uses for `CODE · Open`. That line is the whole announcement.
@@ -3835,7 +3698,7 @@ Movement in the app is soft and deliberate:
 - **`fade-in`**: Subtle opacity transitions for dynamic content.
 - **`tick`**: A slow, `2.4s` pulsing animation used during active study timers to indicate progression without frantic or stressful ticking.
 - **`settle`**: `0.34s` on the same curve, a 4px rise and fade. Whatever swaps in place on the timer screen (focus controls for break controls, the clock face going from block to rest, the "· paused" note) settles in with it rather than cutting.
-- **Pause** is the timer screen going quiet, not a switch: the clock lets its ink down to half over `480ms` and then breathes, slowly dimming and coming back on a `4.2s` cycle (`.held-breath`, dim to dimmer, never bright), the fan loses colour over `700ms` and closes its branches in like a flower at dusk, and the pause button crosses its glyph and word over (both are always rendered, stacked, so the button never changes width). Resume runs the same way back, the fan opening out with a small overshoot.
+- **Pause** is the timer screen going quiet, not a switch: the clock lets its ink down to half over `480ms` and then breathes, slowly dimming and coming back on a `4.2s` cycle (`.held-breath`, dim to dimmer, never bright), the drawing loses colour over `700ms` and its bell closes, and the pause button crosses its glyph and word over (both are always rendered, stacked, so the button never changes width). Resume runs the same way back, the bell opening out with a small overshoot.
 - **Presses** on the timer's buttons give a `0.97` scale on `:active`. Small enough to feel, never enough to read as a bounce.
 - **Up next changing.** What is up when Today opens is just there. The body is keyed on the candidate, so whenever it changes (Done, Not now, an Or row put up next, or the record moving) the new one settles in and its course rule draws left to right (`.rule-draw`, `0.5s`). Done, Not now and a tapped Or row first let the old one go with `.lift-away`, a `0.22s` fade and 6px lift, so the next comes up into a space instead of replacing it in the same frame. Each Or row settles in as it arrives, and so do the "set aside today" note, the timer line and the Session figure when its minutes change. The minute moves nothing else, and none of it has keyframes of its own.
 - **Up next is live.** While a timer runs on the pick, **Session** becomes **On the clock**: a dot in the course colour pulsing on `tick` beside the figure, which counts up with the sitting, and Not now steps aside. While any timer runs, Start is **Back to the timer**.
