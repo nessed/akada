@@ -18,11 +18,11 @@ import Shelf from '@/components/notes/Shelf';
 import QuizShelf from '@/components/notes/QuizShelf';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import {
-  DOCS_KEY, READER_KEY, checksKey, dateLabel, downloadNote, draftKey, loadChecks, loadNotes,
+  DOCS_KEY, READER_KEY, checksKey, dateLabel, downloadNote, dropDraft, keepDraft, loadChecks, loadNotes, noteToPutBack, readDraft,
   readProgress, readSection, readStore, rememberReading, removeStore, sampleNote, scrollKey, titleFromMarkdown, unwrapFence, wordCount,
   writeStore, type CheckResult, type Note,
 } from '@/lib/notes/store';
-import { useCourses, useNotes, saveNote, deleteNoteOptimistic, deleteQuizOptimistic, setNoteChecksOptimistic, addNoteReadOptimistic } from '@/lib/data-hooks';
+import { useCourses, useNotes, saveNote, deleteNoteOptimistic, deleteQuizOptimistic, setNoteChecksOptimistic, setNoteStudyOptimistic, addNoteReadOptimistic } from '@/lib/data-hooks';
 import type { NoteRead, NoteSource, StudyNote } from '@/lib/data';
 import { minutesForNote, readingPace } from '@/lib/notes/reads';
 import { useReadThrough } from '@/lib/notes/use-read-through';
@@ -375,16 +375,9 @@ function NotesContent() {
   // Seed the editor whenever the URL puts us in it.
   useEffect(() => {
     if (!ready || mode !== 'edit') return;
-    let pending: { target: string; text: string } | null = null;
-    try {
-      pending = JSON.parse(readStore(draftKey) || 'null');
-    } catch {
-      pending = null;
-    }
-    const target = writingNew ? 'new' : openId;
     const base = writingNew ? '' : active?.markdown ?? '';
     originalDraft.current = base;
-    const restored = pending && pending.target === target && pending.text.trim() ? pending.text : null;
+    const restored = readDraft(writingNew ? 'new' : openId);
     const frame = requestAnimationFrame(() => {
       setDraft(restored ?? base);
       if (restored) say('Picked up the draft you left open.');
@@ -396,10 +389,11 @@ function NotesContent() {
 
   useEffect(() => {
     if (!ready || mode !== 'edit') return;
+    const target = writingNew ? 'new' : openId;
     const timer = window.setTimeout(() => {
       if (draft.trim() && draft !== originalDraft.current)
-        writeStore(draftKey, JSON.stringify({ target: writingNew ? 'new' : openId, text: draft }));
-      else removeStore(draftKey);
+        keepDraft(target, draft);
+      else dropDraft(target);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [draft, mode, ready, writingNew, openId]);
@@ -416,7 +410,7 @@ function NotesContent() {
         markdown: text,
         source: writingNew || !active ? 'app' : undefined,
       });
-      removeStore(draftKey);
+      dropDraft(writingNew ? 'new' : openId);
       if (writingNew) writeStore(scrollKey(saved.id), '0');
       router.replace(`/notes?n=${encodeURIComponent(saved.id)}`);
     } catch (cause) {
@@ -424,19 +418,19 @@ function NotesContent() {
     } finally {
       setSaving(false);
     }
-  }, [active, draft, writingNew, router, saving, say]);
+  }, [active, draft, writingNew, openId, router, saving, say]);
 
   const cancelEdit = useCallback(() => {
     const kept = draft;
     const wasNew = writingNew;
     const from = openId;
-    removeStore(draftKey);
+    dropDraft(wasNew ? 'new' : from);
     router.replace(from && !wasNew ? `/notes?n=${encodeURIComponent(from)}` : '/notes');
     if (kept.trim() && kept !== originalDraft.current) {
       say('Changes set aside.', {
         label: 'Bring back',
         run: () => {
-          writeStore(draftKey, JSON.stringify({ target: wasNew ? 'new' : from, text: kept }));
+          keepDraft(wasNew ? 'new' : from, kept);
           router.push(wasNew ? '/notes?new=1' : `/notes?n=${encodeURIComponent(from)}&edit=1`);
         },
       });
@@ -488,15 +482,7 @@ function NotesContent() {
     say(`Deleted “${gone.title}”.`, {
       label: 'Undo',
       run: () => {
-        saveNote({
-          id: gone.id,
-          title: gone.title,
-          markdown: gone.markdown,
-          courseId: gone.courseId,
-          checks: gone.checks,
-          source: gone.source,
-          createdAt: gone.createdAt,
-        }).catch(() => say('It couldn’t be put back.'));
+        saveNote(noteToPutBack(gone)).catch(() => say('It couldn’t be put back.'));
       },
     });
   }, [notes, openId, router, say]);
@@ -514,7 +500,9 @@ function NotesContent() {
 
   const linkCourse = (courseId: string | null) => {
     if (!active) return;
-    saveNote({ id: active.id, title: active.title, markdown: active.markdown, courseId }).catch(() =>
+    // The course alone: the whole note from this screen's copy put back words
+    // that had been changed since it was read.
+    setNoteStudyOptimistic(active.id, { courseId }).catch(() =>
       say('The course didn’t save. Try again in a moment.'),
     );
   };
