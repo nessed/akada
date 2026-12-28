@@ -84,7 +84,7 @@ function pencilRect(x: number, y: number, w: number, h: number, seed: number): s
  * point. On a phone it then goes to the share sheet, from a fresh tap, since
  * a share needs one; elsewhere it downloads.
  */
-export default function SavePicture({ open, onClose, initial = 'moment', momentRoot, sitting, night, name }: Props) {
+export default function SavePictureSheet({ open, onClose, initial = 'moment', momentRoot, sitting, night, name }: Props) {
   const [shown, leaving] = useLeaving(open);
   const [subject, setSubject] = useState<PictureSubject>(initial);
   const [paper, setPaper] = useState<PaperName>(night ? 'night' : 'cream');
