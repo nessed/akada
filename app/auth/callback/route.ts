@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { cleanDisplayName } from '@/lib/planner-safety';
+import { safeNextPath } from '@/lib/safe-next-path';
 
 const OTP_TYPES: readonly EmailOtpType[] = [
   'signup',
@@ -15,17 +16,6 @@ const OTP_TYPES: readonly EmailOtpType[] = [
 
 function isOtpType(value: string | null): value is EmailOtpType {
   return value !== null && (OTP_TYPES as readonly string[]).includes(value);
-}
-
-/**
- * Only same-origin relative paths are allowed as a post-auth destination.
- * Anything protocol-relative ("//evil.com"), backslash-smuggled ("/\evil.com")
- * or absolute is rejected, so `?next=` can never become an open redirect.
- */
-function safeNextPath(raw: string | null): string | null {
-  if (!raw || !raw.startsWith('/')) return null;
-  if (raw.startsWith('//') || raw.startsWith('/\\')) return null;
-  return raw;
 }
 
 /**
