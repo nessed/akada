@@ -890,7 +890,14 @@ All four are options on `StudyFan` (`leaves`, on by default; `sketch` and
 The block frame is a page from the notebook: `line-soft` rules every 32px, a
 `line` margin 64px in, a folded corner, and one warm shadow under the sheet.
 The course code at its head is a short course-colour rule with the code in
-`ink-soft` beside it; a pastel is never the text itself.
+`ink-soft` beside it; a pastel is never the text itself. The words over the
+drawing wear `.ink-halo`, a soft edge of paper round each letter.
+
+**The clock and its buttons are on the screen without scrolling.** The frame
+is `min(50vh, 450px)`, and on an upright phone it gives way (`.timer-frame`)
+until Pause, Break and Finish fit under it. On a phone turned on its side
+(`turned:` in Tailwind, landscape and under 500px high) the frame takes the
+left half and the clock with its buttons the right.
 
 The geometry is in `lib/fan.ts` and is deterministic per seed, so a session
 that is paused, reloaded or restored comes back as the same shape.
@@ -2106,7 +2113,8 @@ nothing else does.
 - **The eyebrow says so.** `CODE · Break`, in the same 10px uppercase the
   open-mode screen uses for `CODE · Open`. That line is the whole announcement.
 - **The two swap slots take the break's version.** The header, empty while a
-  block runs, carries the break's `5m / 10m / 15m`, and `NextMarkLine` under
+  block runs, carries the break's `5m / 10m / 15m` (on an upright phone they
+  sit over the break's buttons, since the header has no room), and `NextMarkLine` under
   the controls becomes the sitting's chain. The header used to carry a
   `Block / Open` switch as well; that choice is made once, in the start
   popover (25 / 45 / 60 / Untimed), and the controls under the clock are
