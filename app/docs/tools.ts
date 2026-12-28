@@ -13,6 +13,7 @@ export const GROUPS: { id: string; title: string; tools: Tool[] }[] = [
       { name: 'get_briefing', access: 'Reads', does: 'Where you stand today in one read: what is up next, why, and for how long, what is due, how ready each course is for what is coming, your week against your goals, and the loose ends worth sorting first.' },
       { name: 'find_course', access: 'Reads', does: 'Finds one of your courses in the current term by its code or name.' },
       { name: 'add_courses', access: 'Changes', does: 'Adds courses to your term, and sets the term up if Akada is empty. LUMS names and credits are filled in from the code; for another university, give the name and the term’s dates.' },
+      { name: 'update_course', access: 'Changes', does: 'Changes a course’s weekly goal, name, code or credits.' },
       { name: 'get_overview', access: 'Reads', does: 'Your courses in dashboard order, how many tasks are open in each, your recent study sessions, and the one on your timer.' },
       { name: 'get_tasks', access: 'Reads', does: 'The term’s tasks, narrowed to a course, a date range, a priority or a kind if asked, and sorted by due date, priority, newest or your own order.' },
       { name: 'get_reading_backlog', access: 'Reads', does: 'The reading you have not finished and how many hours it comes to at your pace.' },

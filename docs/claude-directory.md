@@ -24,7 +24,7 @@ Akada is a study planner for university students: what is due in each course, th
 
 With Akada connected, Claude can:
 
-- Add your courses and set up your term, so an empty account is ready in one message.
+- Add your courses and set up your term, so an empty account is ready in one message, and change a course's weekly goal later.
 - Read a course outline you attach and add every assignment, reading, quiz and exam with its date and weight. Nothing is guessed: what the outline leaves out, Claude tells you.
 - Read off how a course is graded and propose it. It counts only once you accept it in Akada.
 - Tell you what to do next, how the week stands against your goals, and what you need on the final.
@@ -58,7 +58,7 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 
 **Data handling.** The API is Akada's own. No health data, no sponsored content, no payments, no image, video or audio generation.
 
-**Test & launch.** The connector has 44 tools. 43 were run against a full local copy (real schema, real OAuth) in December 2026 and answered; wrong ids and dates came back as explained errors. `add_courses` came after that and has only its own tests behind it, so run it on a full copy too. The form asks you to confirm you have run them yourself, so use Akada in Claude on the live site first.
+**Test & launch.** The connector has 45 tools. 43 were run against a full local copy (real schema, real OAuth) in December 2026 and answered; wrong ids and dates came back as explained errors. `add_courses` and `update_course` came after that and have only their own tests behind them, so run them on a full copy too. The form asks you to confirm you have run them yourself, so use Akada in Claude on the live site first.
 
 **Compliance.** Seven acknowledgments, for the owner to read and tick.
 

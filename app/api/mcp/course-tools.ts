@@ -22,6 +22,8 @@ import { isElsewhere, planTerm, type StoredTerm } from '@/lib/term-plan';
 import { PASTEL_PALETTE, seasonLabel } from '@/lib/utils';
 import { mcpSupabase, readStudentSettings } from './_shared';
 import {
+  COURSE_NOT_IN_TERM,
+  NO_TERM,
   queryFailed,
   result,
   toolCrashed,
@@ -323,6 +325,73 @@ async function accountName(supabase: McpSupabaseClient): Promise<string> {
   }
 }
 
+/* ── Changing a course ────────────────────────────────────────────────── */
+
+export const UpdateCourseInput = z.object({
+  course_id: z.string().uuid(),
+  code: CourseCode.optional(),
+  name: CourseName.optional(),
+  credits: Credits.optional(),
+  weekly_goal_hours: WeeklyGoal.optional(),
+});
+
+const UPDATE_COURSE_DESCRIPTION =
+  'Change a course’s code, name, credits or weekly hour goal. Only the fields given change.';
+
+/** Every course in the term Akada is on, or why there are none to read. */
+async function termCourses(tool: string, token: AuthenticatedToken, supabase: McpSupabaseClient) {
+  const settings = await readStudentSettings(token, supabase);
+  if (!settings.semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
+  const { data, error } = await supabase
+    .from('courses')
+    .select('*')
+    .eq('user_id', token.userId)
+    .eq('semester_id', settings.semesterId);
+  if (error) return { ok: false, error: queryFailed(tool, 'courses read', error, 'Akada could not load courses.') } as const;
+  return { ok: true, settings, courses: (data ?? []) as CourseRow[] } as const;
+}
+
+export async function updateCourseTool(
+  token: AuthenticatedToken,
+  { course_id, code, name, credits, weekly_goal_hours }: z.infer<typeof UpdateCourseInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  try {
+    const patch: Record<string, unknown> = {};
+    if (code !== undefined) patch.code = cleanCourseCode(code);
+    if (name !== undefined) patch.name = cleanCourseName(name);
+    if (credits !== undefined) patch.credits = cleanCredits(credits);
+    if (weekly_goal_hours !== undefined) patch.weekly_goal_hours = clampWeeklyGoalHours(weekly_goal_hours);
+    if (Object.keys(patch).length === 0) {
+      return toolError('Nothing to change. Send at least one of code, name, credits or weekly_goal_hours.');
+    }
+
+    const term = await termCourses('update_course', token, supabase);
+    if (!term.ok) return term.error;
+    if (!term.courses.some((row) => row.id === course_id)) return toolError(COURSE_NOT_IN_TERM);
+    const taken = (held: string) => toolError(`The student already has ${held} this term. Nothing was changed.`);
+    const twin = code && term.courses.find((row) => row.id !== course_id && keyOf(row) === normalizeCode(code));
+    if (twin) return taken(String(twin.code));
+
+    const { data, error } = await supabase
+      .from('courses')
+      .update(patch)
+      .eq('id', course_id)
+      .eq('user_id', token.userId)
+      .select('*')
+      .maybeSingle();
+    if (error?.code === DUPLICATE) return taken(String(patch.code));
+    if (error) return queryFailed('update_course', 'course update', error, 'Akada could not change that course.');
+    // Row security hides a row this student may not write, so an update that
+    // touched nothing is the same refusal, never a quiet success.
+    if (!data) return toolError(COURSE_NOT_IN_TERM);
+    const course = courseOut(data as CourseRow);
+    return result({ course, message: `Changed ${course.code}.` });
+  } catch (cause) {
+    return toolCrashed('update_course', cause);
+  }
+}
+
 /* ── Registration ─────────────────────────────────────────────────────── */
 
 export function registerCourseTools(server: McpServer, token: AuthenticatedToken) {
@@ -335,5 +404,15 @@ export function registerCourseTools(server: McpServer, token: AuthenticatedToken
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     async (input) => addCoursesTool(token, input),
+  );
+  server.registerTool(
+    'update_course',
+    {
+      title: 'Change an Akada course',
+      description: UPDATE_COURSE_DESCRIPTION,
+      inputSchema: UpdateCourseInput,
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (input) => updateCourseTool(token, input),
   );
 }

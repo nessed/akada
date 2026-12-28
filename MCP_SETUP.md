@@ -78,6 +78,7 @@ normally does not disconnect Claude, but revoking all sessions does.
 The connector provides tools for interacting with courses and tasks in your active semester:
 - `find_course`: Look up courses by code or title.
 - `add_courses`: Add courses to the term, setting the term up first when Akada is empty.
+- `update_course`: Change a course's weekly goal, name, code or credits.
 - `get_tasks`: Read the active semester's tasks, optionally narrowed to one course, a due-date range, a priority or a kind, and sorted by due date, priority, newest, or the order the student arranged.
 - `delete_tasks`: Permanently delete tasks, for duplicates and mistakes.
 - `get_overview`: Read a snapshot of courses (in dashboard order), open-task counts, recent study sessions (with their ids), and the sitting on the timer as `current_session`.
@@ -119,7 +120,7 @@ The connector provides tools for interacting with courses and tasks in your acti
 - `resolve_weak_point` / `reopen_weak_point`: Mark one fixed after a retest, or put it back.
 - `delete_weak_points`: Permanently delete ones that should never have been logged.
 
-In Claude's connector permissions, you can set `add_courses`, `create_tasks`, `update_tasks`, `complete_tasks`, `log_study_session`, `update_study_session`, `set_grading_scheme`, `record_grade`, `reorder_courses`, `reorder_tasks`, `delete_course`, `delete_tasks`, `delete_study_session`, `record_recall`, `keep_for_recall`, `save_note`, `update_note`, `record_note_checks`, `delete_note`, `send_quiz`, `grade_quiz`, `delete_quiz`, `record_weak_points`, `resolve_weak_point`, `reopen_weak_point` and `delete_weak_points` to **Needs approval** if you want to review each change before it is executed.
+In Claude's connector permissions, you can set `add_courses`, `update_course`, `create_tasks`, `update_tasks`, `complete_tasks`, `log_study_session`, `update_study_session`, `set_grading_scheme`, `record_grade`, `reorder_courses`, `reorder_tasks`, `delete_course`, `delete_tasks`, `delete_study_session`, `record_recall`, `keep_for_recall`, `save_note`, `update_note`, `record_note_checks`, `delete_note`, `send_quiz`, `grade_quiz`, `delete_quiz`, `record_weak_points`, `resolve_weak_point`, `reopen_weak_point` and `delete_weak_points` to **Needs approval** if you want to review each change before it is executed.
 
 ---
 
@@ -272,6 +273,12 @@ Codes are compared without spaces, dashes or case, so sending the same courses
 again adds nothing. Names are checked before anything is written. Every read
 and write is on the student's own token, so row security applies as it does
 to the other tools.
+
+### 1b. `update_course`
+- **Title**: Change an Akada course
+- **Annotations**: `destructiveHint: false`, `idempotentHint: true`
+- **Parameters**: `course_id` (UUID), then any of `code`, `name`, `credits` and `weekly_goal_hours`, with the limits `add_courses` has. Only the fields given change: new credits do not move the goal.
+- **Output**: the `course` as it now stands, and a `message`. A code another course in the term has, however it is spaced, is refused.
 
 ### 2. `create_tasks`
 - **Title**: Add study tasks to Akada

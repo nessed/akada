@@ -17,6 +17,10 @@ import { siteUrl, type mcpSupabase } from './_shared';
 export const NO_TERM =
   `This student has not set up a term in Akada yet, so there are no courses to read or write. That is done in the app, not here: ask them to open ${SITE_URL}, pick their courses and check the term dates (about two minutes), then say when it is done and try again.`;
 
+/** A course_id that is not a course in the term Akada is on. */
+export const COURSE_NOT_IN_TERM =
+  'That course is not in the student’s term. find_course lists the ones that are; add_courses adds a new one.';
+
 export type AuthenticatedToken = ReturnType<typeof readAccessToken>;
 export type McpSupabaseClient = ReturnType<typeof mcpSupabase>;
 

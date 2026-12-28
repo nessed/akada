@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shiftDate } from '@/lib/student-day';
 import { nextTerm, upcomingTerms } from '@/lib/terms';
-import { AddCoursesInput, addCoursesTool } from './course-tools';
+import { AddCoursesInput, UpdateCourseInput, addCoursesTool, updateCourseTool } from './course-tools';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -281,4 +281,41 @@ test('lengths, counts and dates are checked', async () => {
   await refused({ label: 'Semester 2', start: shiftDate(today, 50), end: shiftDate(today, 5) }, /before it starts/);
   await refused({ label: 'Semester 2', start: shiftDate(today, -200), end: shiftDate(today, -80) }, /ended on .*Check the year/);
   await refused({ label: 'Semester 2', start: shiftDate(today, 5), end: shiftDate(today, 900) }, /too long/);
+});
+
+/* update_course */
+
+// The tools take ids as the database writes them.
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+function withIds(tables: Tables) {
+  tables.courses.forEach((course, i) => { course.id = id(i); });
+  return tables;
+}
+const update = async (db: unknown, input: unknown) => (await updateCourseTool(token, UpdateCourseInput.parse(input), db as never)) as Reply;
+
+test('update_course changes what it is given and nothing else', async () => {
+  const db = fakeDb(withIds(onTerm(current.label, current)));
+  const was = { ...db.tables.courses[0] };
+  const reply = await update(db, { course_id: id(0), weekly_goal_hours: 8 });
+  assert.deepEqual(db.tables.courses[0], { ...was, weekly_goal_hours: 8 });
+  assert.equal(reply.structuredContent?.course.weekly_study_goal_hours, 8);
+
+  await update(db, { course_id: id(0), code: 'math 102', name: 'Calculus II', credits: 4 });
+  assert.deepEqual(db.tables.courses[0], { ...was, code: 'MATH 102', name: 'Calculus II', credits: 4, weekly_goal_hours: 8 });
+});
+
+test('update_course refuses no change, a code already there, and a course that is not theirs', async () => {
+  const db = fakeDb(withIds(onTerm(current.label, current, ['MATH 101', 'CS 200'])));
+  assert.match(text(await update(db, { course_id: id(0) })), /Nothing to change/);
+  assert.match(text(await update(db, { course_id: id(0), code: 'CS200' })), /already has CS 200 this term/);
+  assert.match(text(await update(db, { course_id: id(7), name: 'X' })), /add_courses adds a new one/);
+  db.tables.courses[1].semester_id = 'old-term';
+  assert.equal((await update(db, { course_id: id(1), name: 'X' })).isError, true);
+  db.tables.courses[0].user_id = 'user-2';
+  assert.equal((await update(db, { course_id: id(0), name: 'X' })).isError, true);
+  assert.deepEqual(db.writes, []);
+  // The code a course already has, spaced another way, is not a clash.
+  db.tables.courses[0].user_id = ME;
+  await update(db, { course_id: id(0), code: 'MATH101' });
+  assert.equal(db.tables.courses[0].code, 'MATH101');
 });
