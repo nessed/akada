@@ -53,15 +53,37 @@ export function mcpUrl() {
   return `${siteUrl()}/api/mcp`;
 }
 
+// The two addresses production answers on. A connection is bound to the one
+// the student added, so moving NEXT_PUBLIC_SITE_URL between them must not
+// stop the other working. A preview, a fork or a local run is not in the list
+// and answers on its own address alone.
+const PRODUCTION_ORIGINS = ['https://www.akada.study', 'https://akada.vercel.app'];
+
+function connectorOrigins() {
+  const site = siteUrl();
+  return PRODUCTION_ORIGINS.includes(site) ? PRODUCTION_ORIGINS : [site];
+}
+
+/**
+ * The origin a request came in on, when it is one of ours, else the canonical
+ * one. Claude refuses discovery metadata whose `resource` is not the exact
+ * address it was given.
+ */
+export function originFor(requestUrl?: string) {
+  const origin = requestUrl ? new URL(requestUrl).origin : '';
+  return connectorOrigins().includes(origin) ? origin : siteUrl();
+}
+
 // RFC 8707: a client names the server it wants a token for. Akada has one
-// MCP server, so the only acceptable answer is its URL (a trailing slash is
-// tolerated). No `resource` at all is allowed for clients that predate it.
+// MCP server, so the only acceptable answers are its URL on each address it
+// is served at (a trailing slash is tolerated). No `resource` at all is allowed for clients that predate it.
 export function checkResource(value: string | null | undefined) {
   if (value === null || value === undefined) return true;
   try {
     const url = new URL(value);
     if (url.hash) return false;
-    return url.href.replace(/\/$/, '') === mcpUrl();
+    const href = url.href.replace(/\/$/, '');
+    return connectorOrigins().some((origin) => href === `${origin}/api/mcp`);
   } catch {
     return false;
   }
