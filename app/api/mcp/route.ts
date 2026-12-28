@@ -39,7 +39,7 @@ import { readCredit } from '@/lib/progression/credit';
 import { readRuns } from '@/lib/progression/runs';
 import { compareCourseOrder } from '@/lib/data/course-order';
 import { compareTaskOrder } from '@/lib/data/task-order';
-import { checkResource, MCP_SCOPES, mcpSupabase, mcpUrl, readStudentSettings, siteUrl, startRead } from './_shared';
+import { checkResource, MCP_SCOPES, mcpSupabase, originFor, readStudentSettings, startRead } from './_shared';
 import {
   describeFailure,
   isMissingTable,
@@ -3285,14 +3285,14 @@ async function authenticate(request: NextRequest) {
   }
 }
 
-function unauthorized() {
+function unauthorized(request: NextRequest) {
   return Response.json(
     { error: 'Unauthorized' },
     {
       status: 401,
       headers: {
         'Cache-Control': 'no-store',
-        'WWW-Authenticate': `Bearer resource_metadata="${siteUrl()}/.well-known/oauth-protected-resource/mcp", scope="${MCP_SCOPES.join(' ')}"`,
+        'WWW-Authenticate': `Bearer resource_metadata="${originFor(request.url)}/.well-known/oauth-protected-resource/mcp", scope="${MCP_SCOPES.join(' ')}"`,
       },
     },
   );
@@ -3300,7 +3300,7 @@ function unauthorized() {
 
 export async function POST(request: NextRequest) {
   const auth = await authenticate(request);
-  if (!auth) return unauthorized();
+  if (!auth) return unauthorized(request);
   const listenId = await listenRequestId(request);
   const response = await handler.fetch(request, {
     authInfo: {
@@ -3308,7 +3308,7 @@ export async function POST(request: NextRequest) {
       clientId: auth.payload.clientId,
       scopes: auth.payload.scope.split(/\s+/).filter(Boolean),
       expiresAt: auth.payload.exp,
-      resource: new URL(mcpUrl()),
+      resource: new URL(`${originFor(request.url)}/api/mcp`),
       extra: { payload: auth.payload },
     },
   });
