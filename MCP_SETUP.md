@@ -268,7 +268,7 @@ simply has no clock and keeps dating in UTC, as it always did.
 - **Output**: `term`, `added` and `skipped` courses (each `id`, `code`, `name`, `credits`, `weekly_study_goal_hours`), `filled_from_lums_list` (codes whose name or credits came from the list), and a `message`.
 
 Which term the courses go into is `lib/term-plan.ts`:
-- A term with courses in it stays the term, always. Naming another one is refused, and the reply says it is started in Settings, Term.
+- A term with courses in it stays the term, always. Naming another one is refused, and the reply says it is started in Settings, Semester.
 - An Akada with no courses is set to the term named, or the one running or coming next. The blank term the app makes on its own, or an empty one that has ended, is filled in rather than left beside a second one.
 - No term at all: one is made and opened the way onboarding does.
 

@@ -114,7 +114,7 @@ export function planTerm({
         termPhase(active, today) === 'after' ? `, which ended on ${active.endDate}` : active.endDate ? `, until ${active.endDate}` : '';
       return {
         kind: 'refuse',
-        message: `The student is still in ${active.label}${until}, with courses in it. Nothing was added. They start the next term in Akada: Settings, Term, Start new semester. Then send this again. If these courses belong in ${active.label}, send it without \`term\`.`,
+        message: `The student is still in ${active.label}${until}, with courses in it. Nothing was added. They start the next term in Akada: Settings, Semester, Start new semester. Then send this again. If these courses belong in ${active.label}, send it without \`term\`.`,
       };
     }
     // A term that never got dates takes the ones given. Dates it has are kept.

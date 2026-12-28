@@ -328,7 +328,7 @@ export function briefingSuggestions(b: Briefing, term: BriefingTerm | null = nul
     // add_courses moves one that has ended on by itself.
     out.push(EMPTY_AKADA);
   } else if (term && between) {
-    out.push(`${term.label} ended on ${term.end_date}, so nothing in it is owed: do not plan study, chase a weekly goal or raise its open tasks as overdue. ${term.next.label} runs ${term.next.start_date} to ${term.next.end_date}; the student starts it in Akada under Settings, Term, and picks their courses there.`);
+    out.push(`${term.label} ended on ${term.end_date}, so nothing in it is owed: do not plan study, chase a weekly goal or raise its open tasks as overdue. ${term.next.label} runs ${term.next.start_date} to ${term.next.end_date}; the student starts it in Akada under Settings, Semester, and picks their courses there.`);
   } else if (term?.standing === 'before') {
     out.push(`${term.label} starts on ${term.start_date}. Getting outlines in is useful now; hours are not owed yet.`);
   }
