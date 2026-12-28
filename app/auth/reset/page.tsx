@@ -121,7 +121,7 @@ export default function ResetPasswordPage() {
           At least {MIN_PASSWORD_LENGTH} characters. You will stay signed in on this device.
         </p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
+        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
           <div>
             <label
               htmlFor="new-password"
