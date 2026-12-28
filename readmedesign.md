@@ -3015,7 +3015,10 @@ back button walks out the way you came in.
   screen title and the fold under it. Callouts (`> [!DEF]`, `[!EXAM]`,
   `[!TRAP]`, `[!CHECK]` and the rest) are a `.course-rule` tab and an
   eyebrow on a faint wash of their pastel, not a bordered box. Tables are
-  ruled top and bottom with `line-strong` and hairlines between rows.
+  ruled top and bottom with `line-strong` and hairlines between rows. A picture
+  is a link reading "Picture: its name", never loaded: opening a note must not
+  tell another site it was opened, or anything the note's text put in the
+  address.
 - **The contents column** (from 1280px, a sheet below it) follows the section
   being read with a highlighter swipe and dims the ones behind it. How long is left is a line of small sans, never a bar.
 - **Checks** hide their answer until asked, then take "Got it" or "Not yet".
