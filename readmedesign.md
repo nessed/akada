@@ -3651,8 +3651,9 @@ and is about to meet a warning. Its words are drawn once, by `ConnectBrief` in
 `components/claude/ConnectSteps.tsx`, used by the sheet, `/claude` and `/docs`.
 In this order, all of it before the button: the key sentence ("Claude can open
 your Akada. Akada can't open your Claude."), the warning Claude will show and
-the name and address to check, the buttons to press there, then three facts
-(what Claude can do, what stays private, how to undo it). The button says
+the name and address to check, signing in to Claude or making a free account,
+then the buttons to press there. Three facts (what Claude can do, what stays
+private, how to undo it) are folded under those; the permission page says them again. The button says
 **Open Claude** and lands on Claude's own form with Akada filled in. What to do
 when it goes wrong, with the name and address as `CopyField`s, is `ConnectHelp`,
 closed until asked for. Only button names that can be supported are written:
@@ -3675,11 +3676,15 @@ faces and shows one at a time, each with one filled button:
   with **Open Claude** pinned under it. There is no message and nothing to copy
   here. At 390x844 the whole brief fits above the button; on a smaller phone it
   scrolls and the button stays. Under the button, "It didn't work" opens the
-  help and "I've already done this" goes on.
+  help and "I've already done this" goes on. Once Claude has been opened the
+  filled button is **I allowed it, go to step 2**, because two students came
+  back and pressed Open Claude a second time.
 - **Step 2 of 2**: the message in a serif block, **Copy it and open Claude**, a
   note to press Allow once, and what to do if Claude does not know Akada, with
   the way back to step 1. An outline adds where to check the dates and accept
-  the grading. The status line says copied, never sent.
+  the grading. The status line says copied, never sent. When the tasks arrive
+  while the reader is away, the sheet says so instead ("15 things added to
+  ECON 100") with **See them**, which goes to the course.
 
 An account that has let Claude in opens on step 2. One that does it while the
 sheet is open is moved there when the reader comes back. Which it is comes off

@@ -723,7 +723,6 @@ function DashboardPageContent() {
             ) : tasks.length === 0 ? (
               <GettingStarted
                 course={courses[0]}
-                hasSessions={rawSessions.length > 0}
                 onAddTask={() => openAddTaskFor(courses[0].id)}
                 onStart={(el) => openStartFor(null, el, courses[0])}
               />
@@ -1255,12 +1254,10 @@ function shortDay(iso: string): string {
  */
 function GettingStarted({
   course,
-  hasSessions,
   onAddTask,
   onStart,
 }: {
   course: Course;
-  hasSessions: boolean;
   onAddTask: () => void;
   onStart: (anchor: HTMLElement) => void;
 }) {
@@ -1298,18 +1295,16 @@ function GettingStarted({
           Add a deadline
         </button>
       </div>
-      {!hasSessions && (
-        <p className="m-0 mt-5 flex flex-wrap items-center gap-x-1.5 font-serif text-[14px] text-ink-soft">
-          Studying right now?
-          <button
-            type="button"
-            onClick={(event) => onStart(event.currentTarget)}
-            className="hand-underline bg-transparent px-0.5 text-ink"
-          >
-            Start a timer on {course.code}
-          </button>
-        </p>
-      )}
+      <p className="m-0 mt-5 flex flex-wrap items-center gap-x-1.5 font-serif text-[14px] text-ink-soft">
+        Studying right now?
+        <button
+          type="button"
+          onClick={(event) => onStart(event.currentTarget)}
+          className="hand-underline bg-transparent px-0.5 text-ink"
+        >
+          Start a timer on {course.code}
+        </button>
+      </p>
     </section>
   );
 }

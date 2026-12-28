@@ -6,7 +6,8 @@ import { ConnectBrief, ConnectHelp, OpenClaudeLink } from '@/components/claude/C
 import { useLeaving } from '@/components/Leaving';
 import LoadingIndicator from '@/components/LoadingIndicator';
 import { isOutlinePrompt } from '@/lib/claude-asks';
-import { CLAUDE_NEW_CHAT } from '@/lib/claude-page';
+import { ADD_TO_CLAUDE_URL, CLAUDE_NEW_CHAT } from '@/lib/claude-page';
+import { useCourses, useTasks } from '@/lib/data-hooks';
 import { useClaudeConnected } from '@/lib/use-claude-connected';
 
 /**
@@ -63,13 +64,15 @@ const QUIET_LINK = 'inline-flex min-h-[44px] items-center bg-transparent text-le
 function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose: () => void }) {
   const [shown, leaving] = useLeaving(request);
   const view = request ?? shown;
-  const connected = useClaudeConnected(Boolean(view));
   /* Which face, once the reader or the account has settled it. Held here so a
      lost network on the way back from Claude cannot turn step 2 into step 1. */
   const [face, setFace] = useState<'connect' | 'send' | null>(null);
   /** Step 1 was on screen, so step 2 is said to be step 2. */
   const [came, setCame] = useState(false);
   const [opened, setOpened] = useState(false);
+  const connected = useClaudeConnected(Boolean(view), opened);
+  /** What Claude has put in since the message was copied. */
+  const [arrived, setArrived] = useState<Arrival | null>(null);
   const [help, setHelp] = useState(false);
   const [copied, setCopied] = useState<'yes' | 'blocked' | 'failed' | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -83,6 +86,7 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
   useEffect(() => {
     if (!request) return;
     setCopied(null);
+    setArrived(null);
     setHelp(false);
     setOpened(false);
     setCame(false);
@@ -110,9 +114,10 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
     };
   }, [open]);
 
+  const done = arrived !== null;
   useEffect(() => {
     if (open) headingRef.current?.focus({ preventScroll: true });
-  }, [open, step]);
+  }, [open, step, done]);
 
   useEffect(() => {
     if (help) helpRef.current?.focus();
@@ -172,14 +177,17 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
     setCopied(tab ? 'yes' : 'blocked');
   }
 
+  const landed = step === 'send' ? arrived : null;
   const title =
     step !== 'send'
       ? 'Let Claude into your Akada'
-      : !outline
-        ? view.does
-        : connected && came
-          ? 'Claude is in. Now give it an outline.'
-          : `Give Claude ${view.course ? `your ${view.course}` : 'a course'} outline`;
+      : landed
+        ? `${landed.count} ${landed.count === 1 ? 'thing' : 'things'} added${landed.code ? ` to ${landed.code}` : ''}`
+        : !outline
+          ? view.does
+          : connected && came
+            ? 'Claude is in. Now give it an outline.'
+            : `Give Claude ${view.course ? `your ${view.course}` : 'a course'} outline`;
 
   return (
     <div className={`sheet-lift fixed inset-0 z-[90] flex items-end ${leaving ? 'sheet-leaving' : 'animate-fade-in'}`}>
@@ -230,11 +238,19 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
               )}
             </div>
             <div className="shrink-0 border-t border-line pt-3">
-              <OpenClaudeLink onOpen={() => setOpened(true)} />
+              {opened ? (
+                <button
+                  type="button"
+                  onClick={() => setFace('send')}
+                  className="min-h-[48px] w-full rounded-[10px] bg-primary px-6 text-[15px] font-medium text-primary-contrast"
+                >
+                  I allowed it, go to step 2
+                </button>
+              ) : (
+                <OpenClaudeLink onOpen={() => setOpened(true)} />
+              )}
               <p role="status" className="m-0 mt-2 text-center text-[13px] leading-[1.45] text-ink-soft">
-                {opened
-                  ? 'Finished in Claude? Come back here. Step 2 opens by itself.'
-                  : 'Then come back to this page for step 2.'}
+                {opened ? 'Finish in Claude first, then come back here.' : 'Then come back to this page for step 2.'}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-5">
                 <button
@@ -246,15 +262,49 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
                 >
                   <span className="hand-underline">It didn&apos;t work</span>
                 </button>
-                <button type="button" onClick={() => setFace('send')} className={QUIET_LINK}>
-                  <span className="hand-underline">I&apos;ve already done this</span>
-                </button>
+                {opened ? (
+                  <a href={ADD_TO_CLAUDE_URL} target="_blank" rel="noreferrer" className={QUIET_LINK}>
+                    <span className="hand-underline">Open Claude again</span>
+                  </a>
+                ) : (
+                  <button type="button" onClick={() => setFace('send')} className={QUIET_LINK}>
+                    <span className="hand-underline">I&apos;ve already done this</span>
+                  </button>
+                )}
               </div>
             </div>
           </>
         )}
 
-        {step === 'send' && (
+        {step === 'send' && outline && copied && <WatchOutline onArrive={setArrived} />}
+
+        {landed && (
+          <>
+            <p className="m-0 font-serif text-[15px] leading-[1.5] text-ink-soft">
+              Check the dates against your outline. If the course page shows how the course is graded,
+              check that too and press Accept.
+            </p>
+            <Link
+              href={landed.courseId ? `/courses/${landed.courseId}` : '/tasks'}
+              onClick={onClose}
+              className="mt-5 flex min-h-[48px] items-center justify-center rounded-[10px] bg-primary px-6 text-[15px] font-medium text-primary-contrast"
+            >
+              {landed.count === 1 ? 'See it' : 'See them'}
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setArrived(null);
+                setCopied(null);
+              }}
+              className={`${QUIET_LINK} self-center`}
+            >
+              <span className="hand-underline">Add another outline</span>
+            </button>
+          </>
+        )}
+
+        {step === 'send' && !landed && (
           <>
             <div className="app-scroll -mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-3">
               <p className="m-0 font-serif text-[15px] leading-[1.5] text-ink-soft">
@@ -345,6 +395,46 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
       </section>
     </div>
   );
+}
+
+interface Arrival {
+  count: number;
+  /** The course, when everything went into one. */
+  courseId: string | null;
+  code: string | null;
+}
+
+/**
+ * Up while the reader is away in Claude with the outline message. Whatever is
+ * on the task list now and was not when they left is what Claude added, so
+ * they come back to that rather than to the instructions they have followed.
+ */
+function WatchOutline({ onArrive }: { onArrive: (arrival: Arrival) => void }) {
+  const { tasks, isLoading, revalidate } = useTasks();
+  const { courses } = useCourses();
+  const before = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!before.current) {
+      before.current = new Set(tasks.map((task) => task.id));
+      return;
+    }
+    const fresh = tasks.filter((task) => !before.current?.has(task.id));
+    if (fresh.length === 0) return;
+    const ids = new Set(fresh.map((task) => task.courseId));
+    const only = ids.size === 1 ? courses.find((course) => ids.has(course.id)) : undefined;
+    onArrive({ count: fresh.length, courseId: only?.id ?? null, code: only?.code ?? null });
+  }, [courses, isLoading, onArrive, tasks]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void revalidate();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [revalidate]);
+
+  return null;
 }
 
 /** A thing Claude may do that would otherwise be a surprise. */

@@ -12,9 +12,11 @@ import { createClient } from './supabase';
  * tells Akada nothing, so whatever reads this keeps a way back to the steps.
  * `undefined` while it is being asked, and `null` when it never has, or
  * there is no account to ask. Asked again whenever the reader comes back to the tab, which is how
- * the connect sheet moves on by itself.
+ * the connect sheet moves on by itself. A phone does not always say that it
+ * has come back, so while the reader is `waiting` on Claude it is also asked
+ * every few seconds the page is in view.
  */
-export function useClaudeConnected(enabled = true): string | null | undefined {
+export function useClaudeConnected(enabled = true, waiting = false): string | null | undefined {
   const { data, isLoading } = useSWR(enabled ? 'claude-connected' : null, async () => {
     try {
       // getUser rather than the session: the browser's own token was issued
@@ -25,6 +27,6 @@ export function useClaudeConnected(enabled = true): string | null | undefined {
     } catch {
       return null;
     }
-  });
+  }, { refreshInterval: waiting ? 5000 : 0 });
   return data === undefined && isLoading ? undefined : data ?? null;
 }

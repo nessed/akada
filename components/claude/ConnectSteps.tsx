@@ -15,8 +15,9 @@ import {
  * Eight students were walked through the version before this one and three
  * connected. Two left on Claude's warning page, because the line about it sat
  * under the button that opens it. So everything here comes before the button:
- * what a connector is, the warning, what to press, what it opens and how to
- * take it back.
+ * what a connector is, the warning, and what to press. What Claude can see and
+ * how to take it back are folded under that, because a student in a hurry read
+ * none of it when it was all open, and Akada's permission page says it again.
  *
  * Set in `p` and `strong` so the same markup takes the document type inside
  * `.legal-prose` and the smaller sizes here on the sheet.
@@ -43,8 +44,12 @@ export function ConnectBrief() {
         </div>
       )}
 
+      <p className="!mb-0 !mt-3.5 font-serif text-[15px] leading-[1.45] text-ink">
+        First, sign in to Claude or make a free account there. It may ask for your phone number.
+      </p>
+
       <p className="eyebrow !mb-1.5 !mt-3.5 !font-sans !text-[12px] !leading-[1.5] !text-ink-soft">
-        What to press there, in order
+        Then press these, in order
       </p>
       <ol className="!m-0 flex list-none flex-wrap gap-x-4 gap-y-1 !p-0">
         {CONNECT_PRESSES.map((press, i) => (
@@ -58,17 +63,22 @@ export function ConnectBrief() {
         ))}
       </ol>
 
-      <dl className="mb-0 mt-3.5 border-t border-line pt-3 text-[13px] leading-[1.45] text-ink-soft">
-        <Fact term="Claude can">
-          read, add, change and delete your courses, tasks, study hours, notes, quizzes and grades.
-        </Fact>
-        <Fact term="Stays private">
-          Akada can&apos;t see your Claude chats. Claude can&apos;t see your Akada password.
-        </Fact>
-        <Fact term="To undo it">
-          in Claude, open Connectors, then Akada, press the three dots, then Remove.
-        </Fact>
-      </dl>
+      <details className="mt-3.5 border-t border-line pt-1">
+        <summary className="cursor-pointer py-2.5 font-sans text-[14px] text-ink-soft">
+          What Claude can see, and how to undo it
+        </summary>
+        <dl className="mb-0 mt-1 text-[14px] leading-[1.45] text-ink-soft">
+          <Fact term="Claude can">
+            read, add, change and delete your courses, tasks, study hours, notes, quizzes and grades.
+          </Fact>
+          <Fact term="Stays private">
+            Akada can&apos;t see your Claude chats. Claude can&apos;t see your Akada password.
+          </Fact>
+          <Fact term="To undo it">
+            in Claude, open Connectors, then Akada, press the three dots, then Remove.
+          </Fact>
+        </dl>
+      </details>
     </>
   );
 }
