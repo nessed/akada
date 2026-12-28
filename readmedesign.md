@@ -241,7 +241,7 @@ Its section list is one flat list of seven, each named for what a reader
 comes looking for: **Goals** (the daily goal, when the day ends, the
 week's goal as a row that goes to Courses, since it is only their sum, and
 whether reaching one is celebrated),
-**Timer** (break length, the pomodoro, what the timer draws, the chime), **Courses**,
+**Timer** (break length, the pomodoro, the chime), **Courses**,
 **Term**, **Look & feel** (paper, accent, heading font, density, the sounds
 under a finger with their Listen row, and the Stats heatmap's weekends),
 **Claude**, and **Account** (name and photo, the CSV export, sign out, and
@@ -805,7 +805,7 @@ median leave it out, because a length the reader did not end is not a fact
 about how they study.
 
 ### The study fan
-The timer draws a fan rather than a ring. One stem from the bottom edge
+The fan is no longer the timer's drawing on its own (the deep is). It draws a fan rather than a ring. One stem from the bottom edge
 splitting two or three ways at each step, in the course colour, round tips.
 Every segment is born at a depth and the session's progress unlocks depths,
 so it extends and branches the longer the reader sits. A ring says what
@@ -885,8 +885,9 @@ the animals in it are drawn under and over the jelly on canvases that let the
 pointer through.
 
 ### The jellyfish
-The fan's alternative, picked in Settings › Timer ("The timer draws a tree /
-a jellyfish", `timerDrawing` in `lib/preferences.ts`). Same progress, same
+Not offered on the timer since December 2026: the timer draws only the deep.
+
+The fan's alternative. Same progress, same
 pull, same pause, same seed; only the drawing changes, so every rule above
 about the fan holds for it too. It is a moon jelly drawn the way an old
 natural-history plate draws one, in the course colour, never a cartoon.
@@ -979,8 +980,9 @@ Geometry and drawing are in `lib/jelly.ts` (`buildJelly`, `drawJelly`,
 shows every choice as the real drawing, grown most of the way.
 
 ### The wood
-The fourth drawing, picked in Settings › Timer beside the tree, the
-jellyfish and the deep ("The timer draws a wood", `timerDrawing: 'wood'`).
+Not offered on the timer since December 2026: the timer draws only the deep.
+
+The fourth drawing made for the timer.
 Where the deep sinks, the wood stays put and grows up round the reader. It is the
 tree, exactly the tree, standing in a land that ages as the reader sits:
 grass comes up round its foot in the first minutes, the meadow flowers over
@@ -1069,8 +1071,7 @@ tree in the middle of it; the wood is what stands around it. Code in
   governor thins the flowers and fireflies if frames run long.
 
 ### The deep
-The third drawing in Settings › Timer ("The timer draws the deep",
-`timerDrawing: 'ocean'`). The jellyfish is still the drawing that grows and
+The one drawing the timer has. There is no picker. The jellyfish is still the drawing that grows and
 answers a hand; around it is an ocean the reader sinks through as they sit,
 generated for the sitting. Every rule of the fan and the jellyfish holds: it
 only ever grows, it never runs backwards, and none of it touches progress.

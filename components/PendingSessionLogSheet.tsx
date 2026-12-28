@@ -25,11 +25,9 @@ import SessionLogModal from './SessionLogModal';
 import SavePicture from './SavePicture';
 import { usePreferences } from '@/lib/preferences';
 import { courseKey, oceanKeyFromSegments } from '@/lib/ocean/key';
-import { woodKeyFromSegments } from '@/lib/wood/clock';
 
-/* Only fetched for a reader whose timer draws the deep, or the wood. */
+/* Only fetched for a reader whose timer draws the deep. */
 const DiveRecap = dynamic(() => import('./DiveRecap'), { ssr: false });
-const WoodRecap = dynamic(() => import('./WoodRecap'), { ssr: false });
 
 /* The scene still under the sheet on the timer, for "this moment". */
 const findScene = () => document.querySelector<HTMLElement>('[data-ocean-scene]');
@@ -62,7 +60,7 @@ export default function PendingSessionLogSheet() {
   // The pending sitting is folded into this reading, so `sitting` is what
   // saving it will do to the record, read before the reader decides.
   const { sitting, logged } = useProgression();
-  const [{ timerDrawing, darkMode }] = usePreferences();
+  const [{ darkMode }] = usePreferences();
   // Closed for the reader in a way that puts the hours in doubt. A sitting
   // closed for sitting held too long is not one of them: a held clock counted
   // nothing, so what it logs is exactly what was worked.
@@ -73,13 +71,8 @@ export default function PendingSessionLogSheet() {
   // ran on without the reader, and the ocean would be telling them about a
   // dive they did not take.
   const diveKey =
-    pendingLog && timerDrawing === 'ocean' && !doubtful
+    pendingLog && !doubtful
       ? oceanKeyFromSegments(pendingLog.courseId, pendingLog.segments)
-      : null;
-  // The wood's, under the same rule.
-  const woodKey =
-    pendingLog && timerDrawing === 'wood' && !doubtful
-      ? woodKeyFromSegments(pendingLog.courseId, pendingLog.segments)
       : null;
   // The reader's usual sitting on this course, from the record without this
   // one in it, so the figure is what "usually" meant before today.
@@ -284,14 +277,6 @@ export default function PendingSessionLogSheet() {
                 keep the picture of this sitting
               </button>
             </>
-          ) : woodKey && pendingLog ? (
-            <WoodRecap
-              woodKey={woodKey}
-              courseId={pendingLog.courseId}
-              focusSeconds={chosen?.durationSeconds ?? 0}
-              night={pendingLog.segments.some((s) => s.kind === 'focus' && s.targetSeconds == null)}
-              className="mt-3"
-            />
           ) : null
         }
         suggestions={suggestions}

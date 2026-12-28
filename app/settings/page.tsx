@@ -11,7 +11,6 @@ import AppearanceEditor from '@/components/settings/AppearanceEditor';
 import CoursesEditor from '@/components/settings/CoursesEditor';
 import BreakLengthPicker from '@/components/settings/BreakLengthPicker';
 import RoundsPicker from '@/components/settings/RoundsPicker';
-import TimerDrawingPicker from '@/components/settings/TimerDrawingPicker';
 import DayEndPicker from '@/components/settings/DayEndPicker';
 import SoundSampler from '@/components/settings/SoundSampler';
 import SemesterManager from '@/components/SemesterManager';
@@ -397,10 +396,6 @@ export default function SettingsPage() {
                   longMinutes={prefs.longBreakMinutes}
                   autoStart={prefs.autoStartBlocks}
                   onChange={(patch) => setPrefs(patch)}
-                />
-                <TimerDrawingPicker
-                  value={prefs.timerDrawing}
-                  onChange={(timerDrawing) => setPrefs({ timerDrawing })}
                 />
                 <SettingToggleRow
                   label="Chime on a block and a break"

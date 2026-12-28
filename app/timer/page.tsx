@@ -19,10 +19,8 @@ import { announceEnded } from '@/lib/timer-ended';
 import LoadingIndicator from '@/components/LoadingIndicator';
 import { useNotice } from '@/components/Notice';
 import StudyFan from '@/components/StudyFan';
-import WoodScene from '@/components/WoodScene';
 import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
-import { successionAt } from '@/lib/wood/succession';
 import dynamic from 'next/dynamic';
 import type { ClearRect, OceanClock } from '@/components/OceanScene';
 import { mixHex } from '@/lib/fan';
@@ -113,7 +111,7 @@ function hhmm(ms: number): string {
 
 export default function TimerPage() {
   const router = useRouter();
-  const [{ timerDrawing, darkMode }] = usePreferences();
+  const [{ darkMode }] = usePreferences();
   const {
     hydrated,
     active: liveActive,
@@ -190,13 +188,10 @@ export default function TimerPage() {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     };
   }, []);
-  /* The wood's margin note when the land turns a stage: "scrub, year 5",
-     in the hand, for a few seconds, and then the margin is clear again. */
-  const [stageNote, setStageNote] = useState<{ text: string; at: number } | null>(null);
+  const chromeRef = useRef<HTMLDivElement | null>(null);
+
   /* The Keep the picture sheet, from the picture button in the header. */
   const [pictureOpen, setPictureOpen] = useState(false);
-  const lastStageRef = useRef<number | null>(null);
-  const chromeRef = useRef<HTMLDivElement | null>(null);
 
   /* The screen as it stood the moment Finish was pressed. Stopping empties
      the timer, and with no target left a block screen read as an open one:
@@ -215,7 +210,7 @@ export default function TimerPage() {
   const focusSeconds = liveActive ? liveFocus : held?.focus ?? 0;
   // In the deep, the tank darkens as the water does. Stepped, so the
   // filter is only touched a few dozen times over a whole descent.
-  const tankDepth = timerDrawing === 'ocean' ? Math.round(depthAt(focusSeconds).z * 50) / 50 : null;
+  const tankDepth = Math.round(depthAt(focusSeconds).z * 50) / 50;
   const setAquariumDepth = aquarium.setDepth;
   useEffect(() => setAquariumDepth(tankDepth), [setAquariumDepth, tankDepth]);
   const onBreak = liveActive ? liveOnBreak : held?.onBreak ?? false;
@@ -229,7 +224,7 @@ export default function TimerPage() {
   // The tank hears the place and the moment too: a seep, a vent field, a
   // slide of silt. (The sitting's sea, keyed as the scene's is below.)
   const tankKey =
-    timerDrawing === 'ocean' && timerCourseId
+    timerCourseId
       ? active?.sittingStartedAt != null && Number.isFinite(active.sittingStartedAt)
         ? oceanKey(timerCourseId, active.sittingStartedAt)
         : oceanKeyFromSegments(timerCourseId, pendingLog?.segments)
@@ -355,27 +350,6 @@ export default function TimerPage() {
   const breakWord = round?.long ? 'long break' : 'break';
   const showTotal = active != null && hasEarlierBlock(active.segments);
 
-  /* The wood reads the sitting's focus, not the stretch's: the land ages on
-     every block, and waits through the breaks. */
-  const woodFocus = liveActive ? liveFocus : held ? held.focus : pendingLog?.durationSeconds ?? 0;
-  const wood = timerDrawing === 'wood' ? successionAt(woodFocus) : null;
-  const woodStage = wood?.index ?? null;
-  useEffect(() => {
-    if (woodStage == null || !live) {
-      lastStageRef.current = woodStage;
-      return;
-    }
-    const before = lastStageRef.current;
-    lastStageRef.current = woodStage;
-    if (before != null && woodStage > before) {
-      const s = successionAt(woodFocus);
-      setStageNote({ text: `${s.name}, year ${s.years}`, at: Date.now() });
-      const id = window.setTimeout(() => setStageNote(null), 6500);
-      return () => window.clearTimeout(id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [woodStage, live]);
-
   /* Space pauses, F finishes, Escape goes back. Typed into a field they mean
      what the field means, so the handler stands down for one. B is not here:
      it takes a break from every screen, so it lives in TimerHotkeys. */
@@ -461,10 +435,9 @@ export default function TimerPage() {
      finds its own sea under the sheet. Each block's jelly is the child of
      the last (lib/ocean/lineage); the ones already finished hang back in the
      water as a bloom. */
-  const ocean = timerDrawing === 'ocean';
   const blockIndex = resting ? Math.max(0, blocksDone - 1) : blocksDone;
   const sittingKey =
-    ocean && timerCourseId
+    timerCourseId
       ? active?.sittingStartedAt != null && Number.isFinite(active.sittingStartedAt)
         ? oceanKey(timerCourseId, active.sittingStartedAt)
         : oceanKeyFromSegments(timerCourseId, pendingLog?.segments)
@@ -491,7 +464,7 @@ export default function TimerPage() {
           rest: (pendingLog?.segments ?? segments).reduce((sum, s) => (s.kind === 'break' ? sum + s.seconds : sum), 0),
           segments: pendingLog?.segments ?? segments,
         };
-  const oceanDepth = ocean ? depthAt(focusSeconds) : null;
+  const oceanDepth = depthAt(focusSeconds);
   /* The water as a picture: this moment drawn again at full size
      (lib/wallpaper), or the whole sitting painted as one (lib/ocean/picture),
      for a wallpaper or a print (lib/print). The sheet does the drawing. */
@@ -500,7 +473,7 @@ export default function TimerPage() {
      is night water from the start, on a daylight paper a wash that goes dark
      by the midnight zone, where the jelly's ink turns light with it. */
   const frameGround = darkMode ? 'night' : 'paper';
-  const frameLight = frameGround === 'night' || (oceanDepth?.z ?? 0) >= 0.42;
+  const frameLight = frameGround === 'night' || oceanDepth.z >= 0.42;
 
   /* The chain with the rest currently being taken drawn on the end of it, so
      the first break of a sitting has two marks to show rather than one. A
@@ -522,7 +495,7 @@ export default function TimerPage() {
 
   /* What the sheet paints as "the whole sitting": the stretches so far, the
      rest being taken included, and the focus on the clock now. */
-  const pictureSheet = ocean && timerCourseId ? (
+  const pictureSheet = timerCourseId ? (
     <SavePicture
       open={pictureOpen}
       onClose={() => setPictureOpen(false)}
@@ -535,7 +508,7 @@ export default function TimerPage() {
         tzOffset: new Date().getTimezoneOffset(),
       }}
       night={darkMode || !isBlock}
-      name={`akada-deep-${oceanDepth?.meters ?? 0}m`}
+      name={`akada-deep-${oceanDepth.meters}m`}
     />
   ) : null;
 
@@ -589,28 +562,6 @@ export default function TimerPage() {
   /* Whether Break, pressed now, files the hold as the rest it was. Named on
      the button when it does, since it is a different thing to press. */
   const breakFromPause = live && active != null && !resting && breakStartsAt(active, wallNow) < wallNow;
-
-  /* The wood's line: the stage it has reached and how many years of growth,
-     the digits in mono and the words in the serif, the same division the
-     "in this session" line makes. */
-  const woodLine = (tone: { words: string; digits: string } | null) =>
-    wood ? (
-      <p className="m-0 mt-1.5 text-[12.5px]" style={tone ? { color: tone.words } : undefined}>
-        <span className={`font-serif italic ${tone ? '' : 'text-muted'}`}>{wood.name} · </span>
-        <span className={`font-mono tabular-nums ${tone ? '' : 'text-ink-soft'}`} style={tone ? { color: tone.digits } : undefined}>
-          {wood.years}
-        </span>{' '}
-        <span className={`font-serif italic ${tone ? '' : 'text-muted'}`}>{wood.years === 1 ? 'year' : 'years'}</span>
-      </p>
-    ) : null;
-  const stageMark = (ink: string) =>
-    stageNote ? (
-      <span key={stageNote.at} className="stage-note pointer-events-none">
-        <HandNote size={18} rotate={-2} color={ink}>
-          {stageNote.text}
-        </HandNote>
-      </span>
-    ) : null;
 
   /* Open mode is the one screen in the app that inverts, so the chrome takes
      its ink as a value rather than a token: on the night paper `text-ink` is
@@ -877,25 +828,23 @@ export default function TimerPage() {
       )}
 
       <div className="flex items-center gap-0.5">
-        {timerDrawing === 'ocean' && (
-          <button
-            type="button"
-            onClick={() => setPictureOpen(true)}
-            aria-label="Keep the picture"
-            title="Keep the picture"
-            style={{ color: inkSoft }}
-            className="grid h-10 w-10 place-items-center rounded-[10px] transition-colors"
-          >
-            <svg aria-hidden width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="4" y="3.5" width="16" height="17" rx="2" />
-              <path d="M4 15.5l4.5-4 3.5 3 3-2.5 5 4.5" />
-            </svg>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setPictureOpen(true)}
+          aria-label="Keep the picture"
+          title="Keep the picture"
+          style={{ color: inkSoft }}
+          className="grid h-10 w-10 place-items-center rounded-[10px] transition-colors"
+        >
+          <svg aria-hidden width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4" y="3.5" width="16" height="17" rx="2" />
+            <path d="M4 15.5l4.5-4 3.5 3 3-2.5 5 4.5" />
+          </svg>
+        </button>
         <SoundMenu
           night={night}
           accent={color}
-          tank={timerDrawing === 'ocean' ? aquarium : undefined}
+          tank={aquarium}
         />
         <button
           type="button"
@@ -978,7 +927,7 @@ export default function TimerPage() {
           color: '#EFE9DC',
         }}
       >
-        {ocean && sittingKey && timerCourseId ? (
+        {sittingKey && timerCourseId ? (
           <OceanScene
             sittingKey={sittingKey}
             courseKey={courseKey(timerCourseId)}
@@ -1005,32 +954,19 @@ export default function TimerPage() {
               className={`absolute inset-0 h-full w-full ${quiet}`}
             />
           </OceanScene>
-        ) : timerDrawing === 'wood' ? (
-          <WoodScene
-            mode="open"
-            courseId={course?.id ?? pendingLog?.courseId ?? 'course'}
-            color={color}
-            sitting={active}
-            ended={!active ? pendingLog?.segments ?? null : null}
-            still={!live}
-            sessionId={active?.sessionId ?? null}
-            clearRef={chromeRef}
-            hero={{ progress, seed: fanSeed, depth: 10, tripleP: 0.3, trunkWidth: 15, padTop: 20, widthFill: 0.94, light: true, resting: pausedFocus }}
-            className={quiet}
-          />
         ) : (
           <StudyFan
             progress={progress}
             seed={fanSeed}
             color={color}
-            species={timerDrawing}
+            species="ocean"
             light
             depth={10}
             tripleP={0.3}
             trunkWidth={15}
             // The fan reaches up under the header; the jelly's bell hangs
             // from the top, so it is given the header's height to hang below.
-            padTop={timerDrawing === 'tree' ? 20 : 96}
+            padTop={96}
             widthFill={0.94}
             resting={pausedFocus}
             className={`absolute inset-0 h-full w-full ${quiet}`}
@@ -1044,7 +980,6 @@ export default function TimerPage() {
         <div className="pointer-events-none relative flex min-h-[100dvh] flex-col">
           <div className="pointer-events-auto">{immersive ? exitChip : header}</div>
           <div className="flex-1" />
-          {stageNote ? <div className="absolute right-6 top-20 md:right-12">{stageMark('#C8C0B0')}</div> : null}
           <div
             ref={chromeRef}
             className="pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
@@ -1117,7 +1052,6 @@ export default function TimerPage() {
                   <span className="font-serif italic">in this session</span>
                 </p>
               ) : null}
-              {woodLine({ words: '#958D7E', digits: '#C8C0B0' })}
               {/* The course's page, the same one the block frame carries in
                   its margin. It fills as the reader sits and a mark that
                   lands inks itself in where they can see it. The empty marks
@@ -1228,7 +1162,7 @@ export default function TimerPage() {
           )}
           {/* Standing on a drawn ground, with the rest of its shape sketched
               in pencil above it for the ink to fill. */}
-          {ocean && sittingKey && timerCourseId ? (
+          {sittingKey && timerCourseId ? (
             <OceanScene
               sittingKey={sittingKey}
               courseKey={courseKey(timerCourseId)}
@@ -1259,21 +1193,9 @@ export default function TimerPage() {
                 className={`absolute inset-0 h-full w-full ${quiet}`}
               />
             </OceanScene>
-          ) : timerDrawing === 'wood' ? (
-            <WoodScene
-              mode="frame"
-              courseId={course?.id ?? pendingLog?.courseId ?? 'course'}
-              color={color}
-              sitting={active}
-              ended={!active ? pendingLog?.segments ?? null : null}
-              still={!live}
-              sessionId={active?.sessionId ?? null}
-              hero={{ progress, seed: fanSeed, depth: 7, trunkWidth: 12, padTop: 46, baseOffset: 24, sketch: true, ground: true, resting: pausedFocus }}
-              className={quiet}
-            />
           ) : (
             <StudyFan
-              species={timerDrawing}
+              species="ocean"
               body={heroBody}
               progress={progress}
               seed={drawingSeed}
@@ -1288,7 +1210,6 @@ export default function TimerPage() {
               className={`absolute inset-0 h-full w-full ${quiet}`}
             />
           )}
-          {stageNote ? <div className="absolute right-9 top-10 z-10">{stageMark('var(--ink-soft)')}</div> : null}
         </div>
 
         <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle text-center">
@@ -1327,7 +1248,6 @@ export default function TimerPage() {
               <span className="font-serif italic">in this session</span>
             </p>
           ) : null}
-          {woodLine(null)}
         </div>
 
         {controls}

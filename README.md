@@ -1,5 +1,7 @@
 # Akada
 
+**Live at [akada.study](https://www.akada.study)**
+
 Akada is a study planner for university. It holds your courses, the work due in
 them, and the hours you actually sit down and put in, on a small set of screens
 that are meant to be read rather than operated.
@@ -63,12 +65,12 @@ is a plain task, so nothing changed meaning when they arrived.
 
 **The timer** runs in two modes over one clock. A block has a target of 25, 45
 or 60 minutes and counts down inside a frame. Open has no target and just runs.
-Either way the screen draws a study fan, a single stem that branches as the
-session goes on, seeded off the session id so a saved session redraws the same
-shape it grew. It replaced a countdown ring, which told you what fraction of
-your session was gone, which is the one thing nobody in the middle of a chapter
-wants to be told. In the deep there is a tank to listen to if you want it, and the session logs with
-a note when you stop.
+Either way the screen draws the deep: a jellyfish sinking through a generated
+ocean that fills with animals the longer you sit, seeded off the sitting so it
+finds the same sea again. It replaced a countdown ring, which told you what
+fraction of your session was gone, which is the one thing nobody in the middle
+of a chapter wants to be told. There is a tank to listen to if you want it, and
+the session logs with a note when you stop.
 
 **Courses** hold the weekly goal, the colour, and how the course is marked. The
 grading panel is read and edit in the same place, and the number it leads with
