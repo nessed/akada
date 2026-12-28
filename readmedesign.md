@@ -3219,6 +3219,8 @@ tapping the link again picks the clock back up from that point. Time running
 low is a warm shift on the digits themselves (the paper tone's peach), never
 a flashing or shaking indicator: the app has no alarmist ones. Running out
 hands the paper in exactly as **Hand it in** would, whatever is filled in.
+A paper with nothing filled in is not handed in: it was only looked at, so
+the timer goes back to off, and the next visit opens it fresh.
 A quiz the assistant sent with no time on it shows no timer at all, and nothing changes.
 
 A written question has no options. It carries its marks in italic after the
