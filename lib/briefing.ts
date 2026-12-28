@@ -8,6 +8,7 @@ import { readUpNext, type UpNextCandidate, type UpNextQuiet } from '@/lib/up-nex
 import { orLine, pickLine, plain, quietCopy, whyOf, type UpNextWhy } from '@/lib/up-next-copy';
 import { sizeSession } from '@/lib/up-next-session';
 import type { TermStanding } from '@/lib/terms';
+import { LONG_SITTING_SECONDS } from '@/lib/timer-idle';
 import { daysBetween } from '@/lib/utils';
 
 /**
@@ -274,14 +275,18 @@ export function readBriefing({ today, courses, tasks, sessions, live, notes = []
     if (s.date === today) todaySeconds += s.durationSeconds;
   }
   const courseWeeks: CourseWeek[] = courses.map((course) => {
-    const hours = hoursOf(weekSeconds.get(course.id) ?? 0);
+    const seconds = weekSeconds.get(course.id) ?? 0;
     const goalHours = standing === 'on' ? Number(course.weeklyGoalHours) || 0 : 0;
+    // Off the seconds, not the rounded hours: 9h 57m of 10 is not a week
+    // done, and neither figure may round it into one.
+    const short = goalHours * 3600 - seconds;
+    const hours = short > 0 && hoursOf(seconds) >= goalHours ? Math.floor(seconds / 360) / 10 : hoursOf(seconds);
     const last = lastStudied.get(course.id) ?? null;
     return {
       course,
       hours,
       goalHours,
-      shortBy: Math.max(0, Math.round((goalHours - hours) * 10) / 10),
+      shortBy: short > 0 ? Math.max(0.1, hoursOf(short)) : 0,
       lastStudied: last,
       daysSinceStudied: last ? daysBetween(last, today) : null,
       openTasks: open.filter((t) => t.courseId === course.id).length,
@@ -296,7 +301,13 @@ export function readBriefing({ today, courses, tasks, sessions, live, notes = []
   // student actually work" rests on.
   const since28 = shiftDate(today, -27);
   const recent = logged.filter((s) => s.date >= since28 && s.date <= today);
-  const lengths = recent.map((s) => s.durationSeconds).sort((a, b) => a - b);
+  // Their hours count; their length does not. A timer closed for the reader,
+  // or left on past four hours, is not how long they sit (readHabits leaves
+  // out the same ones).
+  const lengths = recent
+    .filter((s) => !s.recovery && s.durationSeconds <= LONG_SITTING_SECONDS)
+    .map((s) => s.durationSeconds)
+    .sort((a, b) => a - b);
   const mid = Math.floor(lengths.length / 2);
   const median = lengths.length === 0 ? null : lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
   const weeklyHours = [-4, -3, -2, -1].map((offset) => {

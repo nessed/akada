@@ -168,6 +168,25 @@ test('get_briefing counts neither a skipped nor a merely ticked reading as due f
   assert.equal(await due(), before);
 });
 
+test('get_briefing does not round a week into done, or call a forgotten timer a usual length', async () => {
+  const today = utcToday();
+  const tables = term(today);
+  const session = (id: string, minutes: number, extra: Row = {}): Row => ({ id, user_id: 'user-1', semester_id: TERM, course_id: MATH, task_id: null, date: today, duration_seconds: minutes * 60, created_at: `${today}T10:00:00Z`, ...extra });
+  // MATH's goal is 8 hours: 7h 57m of it, in three sessions.
+  tables.sessions = [session('a', 159), session('b', 159), session('c', 159)];
+  const math = async () => read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
+  const row = (out: any) => out.week.courses.find((c: any) => c.course.code === 'MATH 101');
+  let out = await math();
+  assert.deepEqual([row(out).hours_logged, row(out).short_by_hours], [7.9, 0.1]);
+  assert.equal(out.about_the_student.last_28_days.median_sitting_minutes, 159);
+
+  // Two that ran on their own: the hours count, the length says nothing.
+  tables.sessions.push(session('d', 180, { recovery: 'idle' }), session('e', 600), session('f', 700));
+  out = await math();
+  assert.equal(row(out).short_by_hours, 0);
+  assert.equal(out.about_the_student.last_28_days.median_sitting_minutes, 159);
+});
+
 test('get_briefing still answers on a project without recall, weak points or quizzes', async () => {
   const today = utcToday();
   const tables = term(today);

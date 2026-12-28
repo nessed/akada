@@ -390,7 +390,8 @@ function readComponents(value: unknown) {
   });
 }
 
-// Due date first with undated tasks last, newest first inside a date. This
+// Due date first with undated tasks last, oldest first inside a date, the
+// order the Tasks screen has them in. This
 // used to be a two-key PostgREST `order` string plus `limit`, which made the
 // MCP request shape diverge from the app's proven task read for no gain.
 // A hundred rows sort in microseconds; keep the query boring.
@@ -401,7 +402,7 @@ function byDueDate(a: TaskRead, b: TaskRead) {
     return a.due_date < b.due_date ? -1 : 1;
   }
   if (a.created_at === b.created_at) return 0;
-  return a.created_at < b.created_at ? 1 : -1;
+  return a.created_at < b.created_at ? -1 : 1;
 }
 
 // Where the student has put things, for `mine`: each course's place in their

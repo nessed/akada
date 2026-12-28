@@ -1079,6 +1079,10 @@ test('get_tasks orders by due date, by what matters, or newest first', () => {
   assert.deepEqual(order('due'), ['soon-normal', 'late-high', 'late-normal', 'undated-high']);
   assert.deepEqual(order('priority'), ['late-high', 'undated-high', 'soon-normal', 'late-normal']);
   assert.deepEqual(order('newest'), ['late-high', 'late-normal', 'soon-normal', 'undated-high']);
+  // Inside one date the Tasks screen has the oldest first, week one's chapter before week two's.
+  const sameDay = [task('second', '2026-10-01', 'normal', '2026-09-02'), task('first', '2026-10-01', 'normal', '2026-09-01')];
+  assert.deepEqual(sameDay.sort(taskOrder('due')).map((t) => t.id), ['first', 'second']);
+  assert.deepEqual([...sameDay].reverse().sort(taskOrder('priority')).map((t) => t.id), ['first', 'second']);
 });
 
 // ---- Ticking ----
