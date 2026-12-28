@@ -113,6 +113,14 @@ as an outline, never `<text>`, so the tab does not fall back to Georgia.
   zone. The PNGs are rendered from it by `scripts/build-icons.mjs`; rerun
   that after changing it.
 
+### The link preview
+
+`app/opengraph-image.tsx`, drawn on the `Paper` tone: the ribbon mark, "Every
+deadline this semester, on one page.", and a short "Due soon" list with dates
+and course marks. It uses Fraunces and Inter from `app/fonts/og/`, since the
+image renderer cannot read the app's variable fonts. What it says has to be
+true of the app a visitor then opens.
+
 ### Type scale
 Two title tiers, so a screen title is recognisable as one:
 - **Screen title**, `text-[36px]` at `tracking-[-0.025em]`, serif, dropping
