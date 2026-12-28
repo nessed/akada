@@ -195,3 +195,28 @@ test('a confirmation link opened on another device says confirmed, not expired',
   // The browser that signed up does hold the verifier, so there the link really is spent.
   assert.equal(await open('', 'sb-supabase-auth-token-code-verifier=xyz'), `${SITE}/auth?error=link_expired`);
 });
+
+test('both production addresses work, whichever one is canonical', async () => {
+  const { GET: resource } = await import('@/app/.well-known/oauth-protected-resource/mcp/route');
+  const { GET: server } = await import('@/app/.well-known/oauth-authorization-server/route');
+  const { checkResource } = await import('./_shared');
+  const origins = ['https://www.akada.study', 'https://akada.vercel.app'];
+  try {
+    for (const canonical of origins) {
+      process.env.NEXT_PUBLIC_SITE_URL = canonical;
+      for (const origin of origins) {
+        const body = await resource(new Request(`${origin}/.well-known/oauth-protected-resource/mcp`)).json();
+        assert.equal(body.resource, `${origin}/api/mcp`);
+        assert.deepEqual(body.authorization_servers, [origin]);
+        assert.equal((await server(new Request(`${origin}/.well-known/oauth-authorization-server`)).json()).issuer, origin);
+        assert.equal(checkResource(`${origin}/api/mcp`), true);
+      }
+      // Any other host, a preview included, is told the canonical address.
+      const other = await resource(new Request('https://akada-git-x.vercel.app/.well-known/oauth-protected-resource/mcp')).json();
+      assert.equal(other.resource, `${canonical}/api/mcp`);
+      assert.equal(checkResource('https://akada.study/api/mcp'), false);
+    }
+  } finally {
+    process.env.NEXT_PUBLIC_SITE_URL = SITE;
+  }
+});
