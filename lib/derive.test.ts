@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Assessment, Session, Task } from './data';
-import { gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
+import { comingUp, gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
 import { isoDate } from './utils';
 
 /** A calendar date `n` days from today, the way a due date is written. */
@@ -185,4 +185,27 @@ test('finished through the log sheet and timed is worked like any other', () => 
   const done = task('done', { completed: true, completedVia: 'session' });
   const sessions = [{ ...session('course-a', 1), taskId: 'done' }];
   assert.deepEqual([...workedTaskIds([done], sessions)], ['done']);
+});
+
+test('Coming shows the soonest dated work, weight or no weight', () => {
+  const ids = (tasks: Task[]) => comingUp(tasks, []).map((c) => c.task.id);
+  const draft = task('draft', { dueDate: day(3) });
+  const essay = task('essay', { dueDate: day(17), weight: 20 });
+  const midterm = task('midterm', { dueDate: day(40), kind: 'exam' });
+  const final = task('final', { dueDate: day(90), kind: 'exam', weight: 40 });
+  assert.deepEqual(ids([final, midterm, essay, draft]), ['draft', 'essay', 'midterm']);
+  // A pile of small work keeps the last place for the next one that counts.
+  const sheets = [1, 2, 3, 4].map((n) => task(`ps${n}`, { dueDate: day(n) }));
+  assert.deepEqual(ids([midterm, ...sheets]), ['ps1', 'ps2', 'midterm']);
+  assert.deepEqual(ids(sheets), ['ps1', 'ps2', 'ps3']);
+  // Readings are in the line of pages; late, done and undated work is elsewhere.
+  assert.deepEqual(
+    ids([
+      task('reading', { dueDate: day(1), kind: 'reading', pages: 20 }),
+      task('late', { dueDate: day(-1) }),
+      task('done', { dueDate: day(1), completed: true }),
+      task('undated', { dueDate: null }),
+    ]),
+    [],
+  );
 });

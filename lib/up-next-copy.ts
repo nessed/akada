@@ -190,21 +190,25 @@ export function plain(parts: LinePart[]): string {
  * says there is nothing to do on the evening a course has gone untouched is
  * wrong on exactly the day it matters.
  *
- * Each heading claims only what Up next could have offered, which is work:
- * an exam row is never the thing to do, so an unticked one can sit in Loose
- * ends below, or a midterm in Coming, and "nothing open" or "nothing due"
- * would be false beside it. Set aside is what was up today, not everything
+ * An exam row is never the thing to do, but it is on the list, and the course
+ * below says "1 open" for it. So a heading that leaves exams out says so.
+ * Set aside is what was up today, not everything
  * open, since work dated past three weeks was never up to set aside.
  */
 export function quietCopy(q: UpNextQuiet, today: string): { heading: string; line: LinePart[] | null } {
   if (q.why === 'set-aside') {
     return { heading: 'Everything up for today is set aside.', line: [{ text: 'It comes back tomorrow.' }] };
   }
-  const heading =
-    q.why === 'far' && q.nextDue
-      ? `No work is due before ${dayWord(q.nextDue, today)}.`
-      : 'No work is open on the list.';
-  return { heading, line: quietLine(q) };
+  return { heading: quietHeading(q, today), line: quietLine(q) };
+}
+
+function quietHeading(q: UpNextQuiet, today: string): string {
+  if (q.why === 'far' && q.nextDue) {
+    const day = dayWord(q.nextDue, today);
+    return q.examFirst ? `Apart from exams, no work is due before ${day}.` : `No work is due before ${day}.`;
+  }
+  if (q.exams === 0) return 'No work is open on the list.';
+  return q.exams === 1 ? 'Only an exam is open on the list.' : 'Only exams are open on the list.';
 }
 
 function quietLine(q: UpNextQuiet): LinePart[] | null {

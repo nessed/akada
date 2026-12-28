@@ -396,7 +396,7 @@ test('get_briefing offers the course Today offers when nothing is up', async () 
   assert.equal(out.up_next, null);
   assert.equal(out.up_next_quiet.why, 'far');
   assert.equal(out.up_next_quiet.course.code, 'MATH 101');
-  assert.match(out.up_next_quiet.heading, /^No work is due before /);
+  assert.match(out.up_next_quiet.heading, /^Apart from exams, no work is due before /);
   assert.equal(out.up_next_quiet.reason, 'MATH 101 is next, for Midterm I');
   assert.equal(out.up_next_quiet.prepares_for.id, 'task-midterm');
   assert.equal(out.up_next_quiet.prepares_for.days, 18);

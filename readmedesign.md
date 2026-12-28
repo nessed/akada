@@ -506,7 +506,10 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   (two on a phone): each course's rule and code, its name in the serif, its
   hours this week in mono over its goal, its `HourStrokes` in the course
   colour and how many tasks it has open, each a link to its page. It was a
-  single line of codes and hours that read as a footnote. **Coming** sets
+  single line of codes and hours that read as a footnote. **Coming** is
+  the next three dated pieces whether or not they carry a weight, with the last
+  place kept for the next exam or weighted piece and plain readings left to the
+  line of pages under it (`comingUp`). It sets
   each row's date like a diary's margin, the weekday as an eyebrow over the
   day of the month in mono (`warn` within two days) and, past a week out, the
   month under that, with the course, "exam"
@@ -707,13 +710,11 @@ makes it that course:
 | When | Heading | Buttons |
 |---|---|---|
 | Everything up for today is set aside | "Everything up for today is set aside." with "It comes back tomorrow." | **Start MATH 45 min**, **Bring it back** |
-| All the open work, exams aside, is dated past three weeks | "No work is due before 29 Oct." | **Start MATH 45 min**, **Add a task** |
-| No work is open | "No work is open on the list." | **Start MATH 45 min**, **Add a task** |
+| All the open work, exams aside, is dated past three weeks | "No work is due before 29 Oct.", or "Apart from exams, no work is due before 29 Oct." when one falls first | **Start MATH 45 min**, **Add a task** |
+| No work is open | "No work is open on the list.", or "Only an exam is open on the list." when one is | **Start MATH 45 min**, **Add a task** |
 
-Each heading claims only what Up next could have offered, which is work. An
-exam row is never the thing to do, so an unticked one can sit in Loose
-ends below, or a midterm in Coming, and "nothing open" or "nothing due"
-would be false beside it. Set aside is what was up today and not everything
+An exam row is never the thing to do, but it is on the list, and its course
+says "1 open" under the fold. So a heading that leaves exams out says so. Set aside is what was up today and not everything
 open, since work dated past three weeks was never up to be set aside.
 
 The course is the one with the nearest exam or major piece inside three

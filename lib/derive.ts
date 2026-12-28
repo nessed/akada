@@ -193,6 +193,14 @@ export interface Countdown {
   days: number;
 }
 
+/** Soonest first. On one day the exam leads, then the heavier piece. */
+function byDueThenWeight(a: Task, b: Task): number {
+  const byDate = (a.dueDate as string).localeCompare(b.dueDate as string);
+  if (byDate !== 0) return byDate;
+  if ((a.kind === 'exam') !== (b.kind === 'exam')) return a.kind === 'exam' ? -1 : 1;
+  return (b.weight ?? 0) - (a.weight ?? 0);
+}
+
 /**
  * What is coming and what it is worth. Exams first, then anything carrying a
  * weight — so this leads with the midterm rather than with tomorrow's problem
@@ -208,20 +216,37 @@ export function countdowns(
   return tasks
     .filter((t) => !t.completed && t.dueDate && t.dueDate >= today)
     .filter((t) => t.kind === 'exam' || (t.weight ?? 0) > 0)
-    .sort((a, b) => {
-      const byDate = (a.dueDate as string).localeCompare(b.dueDate as string);
-      if (byDate !== 0) return byDate;
-      // Same day: the exam outranks the essay, and a heavier piece outranks
-      // a lighter one.
-      if ((a.kind === 'exam') !== (b.kind === 'exam')) return a.kind === 'exam' ? -1 : 1;
-      return (b.weight ?? 0) - (a.weight ?? 0);
-    })
+    .sort(byDueThenWeight)
     .slice(0, limit)
     .map((task) => ({
       task,
       course: byId.get(task.courseId),
       days: daysBetween(today, task.dueDate as string),
     }));
+}
+
+/**
+ * Today's Coming list: the next dated pieces, soonest first, whether or not
+ * anybody gave them a weight. The last place is held for the next exam or
+ * weighted piece when smaller work would fill the list, so a midterm is not
+ * buried under a week of problem sets. Plain readings are left to the line
+ * under the list that adds up their pages.
+ */
+export function comingUp(tasks: Task[], courses: Course[], today = isoDate(), limit = 3): Countdown[] {
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const [counts] = countdowns(tasks, courses, today, 1);
+  const soonest = tasks
+    .filter((t) => !t.completed && t.dueDate && t.dueDate >= today)
+    .filter((t) => t.kind !== 'reading' || (t.weight ?? 0) > 0)
+    .sort(byDueThenWeight)
+    .slice(0, limit)
+    .map((task) => ({
+      task,
+      course: byId.get(task.courseId),
+      days: daysBetween(today, task.dueDate as string),
+    }));
+  if (!counts || soonest.some((c) => c.task.id === counts.task.id)) return soonest;
+  return [...soonest.slice(0, limit - 1), counts];
 }
 
 /**
