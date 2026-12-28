@@ -177,8 +177,8 @@ own OAuth flow. A student presses **Open Akada in Claude**, which
 opens Claude with Akada filled in (`components/claude/ConnectSteps.tsx`; the
 directory submission is `docs/claude-directory.md`), signs in,
 and from then on can attach a course outline and say "put
-everything into Akada". It covers the whole planner, forty-one tools across
-tasks, sessions, grading, recall, notes, quizzes and weak points, and every
+everything into Akada". It covers the whole planner, forty-four tools across
+courses, tasks, sessions, grading, recall, notes, quizzes and weak points, and every
 one of them is listed with what it reads, changes or deletes on `/docs`.
 
 It is built so Claude does not have to work the planner out from scratch

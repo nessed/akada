@@ -1,6 +1,6 @@
 # Connect Akada to Claude
 
-Akada exposes a remote MCP endpoint that lets Claude find courses in the active semester and add tasks to them.
+Akada exposes a remote MCP endpoint that lets Claude add courses to the active semester, find them, and add tasks to them.
 
 ## Before connecting
 
@@ -77,6 +77,7 @@ normally does not disconnect Claude, but revoking all sessions does.
 
 The connector provides tools for interacting with courses and tasks in your active semester:
 - `find_course`: Look up courses by code or title.
+- `add_courses`: Add courses to the term, setting the term up first when Akada is empty.
 - `get_tasks`: Read the active semester's tasks, optionally narrowed to one course, a due-date range, a priority or a kind, and sorted by due date, priority, newest, or the order the student arranged.
 - `delete_tasks`: Permanently delete tasks, for duplicates and mistakes.
 - `get_overview`: Read a snapshot of courses (in dashboard order), open-task counts, recent study sessions (with their ids), and the sitting on the timer as `current_session`.
@@ -118,7 +119,7 @@ The connector provides tools for interacting with courses and tasks in your acti
 - `resolve_weak_point` / `reopen_weak_point`: Mark one fixed after a retest, or put it back.
 - `delete_weak_points`: Permanently delete ones that should never have been logged.
 
-In Claude's connector permissions, you can set `create_tasks`, `update_tasks`, `complete_tasks`, `log_study_session`, `update_study_session`, `set_grading_scheme`, `record_grade`, `reorder_courses`, `reorder_tasks`, `delete_course`, `delete_tasks`, `delete_study_session`, `record_recall`, `keep_for_recall`, `save_note`, `update_note`, `record_note_checks`, `delete_note`, `send_quiz`, `grade_quiz`, `delete_quiz`, `record_weak_points`, `resolve_weak_point`, `reopen_weak_point` and `delete_weak_points` to **Needs approval** if you want to review each change before it is executed.
+In Claude's connector permissions, you can set `add_courses`, `create_tasks`, `update_tasks`, `complete_tasks`, `log_study_session`, `update_study_session`, `set_grading_scheme`, `record_grade`, `reorder_courses`, `reorder_tasks`, `delete_course`, `delete_tasks`, `delete_study_session`, `record_recall`, `keep_for_recall`, `save_note`, `update_note`, `record_note_checks`, `delete_note`, `send_quiz`, `grade_quiz`, `delete_quiz`, `record_weak_points`, `resolve_weak_point`, `reopen_weak_point` and `delete_weak_points` to **Needs approval** if you want to review each change before it is executed.
 
 ---
 
@@ -246,6 +247,31 @@ simply has no clock and keeps dating in UTC, as it always did.
 - **Parameters**:
   - `query` (`string`, 1-120 chars): Search query (e.g. `"CS 101"`, `"Intro"`).
 - **Output**: Returns up to 8 matching courses with `id`, `code`, `name`, `credits`, and `weekly_study_goal_hours`.
+
+### 1a. `add_courses`
+- **Title**: Add courses to Akada
+- **Annotations**: `destructiveHint: false`, `idempotentHint: true`
+- **Parameters**:
+  - `courses` (`array` of 1-12 objects):
+    - `code` (`string`, 1-18 chars): As the university writes it.
+    - `name` (`string`, optional, up to 90 chars) and `credits` (`number`, optional, 0-12). For a code in the LUMS course list (`lib/catalog/`) both can be left out and are filled from it. Otherwise a name is needed.
+    - `weekly_goal_hours` (`number`, optional, 0.5-40). Left out, it is two hours a credit, the rule onboarding uses (`weeklyGoalForCredits`).
+  - `term` (optional): `label`, and `start` and `end` (`YYYY-MM-DD`, both or neither). Dates that are not LUMS's mean another university, so the LUMS list is not used in that call.
+- **Output**: `term`, `added` and `skipped` courses (each `id`, `code`, `name`, `credits`, `weekly_study_goal_hours`), `filled_from_lums_list` (codes whose name or credits came from the list), and a `message`.
+
+Which term the courses go into is `lib/term-plan.ts`:
+- A term with courses in it stays the term, always. Naming another one is refused, and the reply says it is started in Settings, Term.
+- An Akada with no courses is set to the term named, or the one running or coming next. The blank term the app makes on its own, or an empty one that has ended, is filled in rather than left beside a second one.
+- No term at all: one is made and opened the way onboarding does.
+
+The account is marked as set up once a course is in. Without that the app
+would send the student through setup, which starts a term of its own and
+leaves these courses out of sight.
+
+Codes are compared without spaces, dashes or case, so sending the same courses
+again adds nothing. Names are checked before anything is written. Every read
+and write is on the student's own token, so row security applies as it does
+to the other tools.
 
 ### 2. `create_tasks`
 - **Title**: Add study tasks to Akada

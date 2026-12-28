@@ -12,8 +12,11 @@ import type {
 } from './data/types';
 import { RECALL_HISTORY_MAX, RECALL_PROMPT_MAX } from './recall/constants';
 
-const COURSE_CODE_MAX = 18;
-const COURSE_NAME_MAX = 90;
+export const COURSE_CODE_MAX = 18;
+export const COURSE_NAME_MAX = 90;
+export const CREDITS_MAX = 12;
+export const WEEKLY_GOAL_MIN = 0.5;
+export const WEEKLY_GOAL_MAX = 40;
 const TASK_TITLE_MAX = 140;
 export const SESSION_NOTE_MAX = 800;
 const DISPLAY_NAME_MAX = 60;
@@ -74,7 +77,7 @@ export function cleanCredits(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) return null;
-  return Math.min(12, Math.round(parsed * 2) / 2);
+  return Math.min(CREDITS_MAX, Math.round(parsed * 2) / 2);
 }
 
 /**
@@ -283,7 +286,7 @@ export function clampStepNumber(
 }
 
 export function clampWeeklyGoalHours(value: unknown): number {
-  return clampStepNumber(value, 0.5, 40, 6);
+  return clampStepNumber(value, WEEKLY_GOAL_MIN, WEEKLY_GOAL_MAX, 6);
 }
 
 export function clampDailyGoalHours(value: unknown): number {

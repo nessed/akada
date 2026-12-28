@@ -60,8 +60,8 @@ export default function ClaudePage() {
           <Link className="hand-underline text-ink" href="/auth?mode=signup">
             Make an account
           </Link>{' '}
-          and pick your courses. Claude files each deadline under a course, so it needs them
-          to be there.
+          and pick your courses, or tell Claude which ones you are taking once it is
+          connected. It files each deadline under a course.
         </p>
         <ConnectSteps />
         <p>

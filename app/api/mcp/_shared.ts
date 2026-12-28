@@ -175,6 +175,9 @@ export async function readStudentSettings(token: McpToken, supabase: ReturnType<
   const goal = Number(row.daily_goal_hours);
   return {
     semesterId: (row.active_semester_id as string | null | undefined) ?? null,
+    /** Whether setup is done. The app sends an account without it to setup. */
+    onboarded: Boolean(row.onboarding_complete),
+    displayName: typeof row.display_name === 'string' ? row.display_name : '',
     dailyGoalHours: Number.isFinite(goal) && goal > 0 ? goal : null,
     timeZone: typeof row.time_zone === 'string' ? row.time_zone : '',
     dayEndingHour: Number(row.day_ending_hour ?? 0),

@@ -61,8 +61,8 @@ export default function DocsPage() {
 
       <Section id="connect" title="Connect it">
         <p>
-          You need an Akada account with your courses in it, and a Claude account. A free one
-          is enough. You only do this once.
+          You need an Akada account and a Claude account. A free one is enough. You only do
+          this once. If your courses are not in Akada yet, Claude can add them.
         </p>
         <ConnectSteps />
         <p>
@@ -169,7 +169,7 @@ export default function DocsPage() {
           </li>
           <li>
             <strong>It says there is no term.</strong>{' '}Claude files things under your
-            courses, so pick them in Akada first. Open Akada and it walks you through it.
+            courses. Tell it which ones you are taking and it adds them, or pick them in Akada.
           </li>
           <li>
             <strong>Anything else.</strong>{' '}Write to{' '}

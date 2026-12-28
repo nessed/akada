@@ -52,6 +52,7 @@ import {
   type QueryFailure,
 } from './_tool-kit';
 import { completeAnnotations, limitToGrantedScopes, WRITE_SCOPE } from './scopes';
+import { registerCourseTools } from './course-tools';
 import { registerNoteTools } from './notes-tools';
 import { registerQuizTools } from './quiz-tools';
 import { registerWeakPointTools } from './weak-point-tools';
@@ -2197,6 +2198,7 @@ export function createServer(token: AuthenticatedToken) {
   // First, so it is the first thing a client lists.
   registerBriefingTool(server, token);
   registerLiveTool(server, token);
+  registerCourseTools(server, token);
 
   server.registerTool(
     'find_course',

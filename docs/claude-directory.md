@@ -24,6 +24,7 @@ Akada is a study planner for university students: what is due in each course, th
 
 With Akada connected, Claude can:
 
+- Add your courses and set up your term, so an empty account is ready in one message.
 - Read a course outline you attach and add every assignment, reading, quiz and exam with its date and weight. Nothing is guessed: what the outline leaves out, Claude tells you.
 - Read off how a course is graded and propose it. It counts only once you accept it in Akada.
 - Tell you what to do next, how the week stands against your goals, and what you need on the final.
@@ -31,7 +32,7 @@ With Akada connected, Claude can:
 - Quiz you from memory on what you have studied, send a written quiz to Akada, mark it, and keep a list of what you mixed up.
 - Save study notes.
 
-You need a free Akada account with your courses in it, from akada.vercel.app. It takes a few minutes. Course lists with sections are built in for LUMS, and any other course can be typed in.
+You need a free Akada account, from akada.vercel.app. The LUMS course list is built in, and courses at any other university can be added by name.
 
 Claude sees only your own planner. Tools that delete are marked as such, so Claude can ask first.
 
@@ -49,7 +50,7 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 
 **Use cases.** Turning course outlines into a dated term plan; deciding what to study next; logging study time; recall practice and marked quizzes; working out the grade still needed.
 
-**Before connecting.** A free Akada account with at least one course added.
+**Before connecting.** A free Akada account. Courses can be added from Claude.
 
 **Reads or writes.** Both.
 
@@ -57,7 +58,7 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 
 **Data handling.** The API is Akada's own. No health data, no sponsored content, no payments, no image, video or audio generation.
 
-**Test & launch.** All 43 tools were run against a full local copy (real schema, real OAuth) in December 2026 and answered; wrong ids and dates came back as explained errors. The form asks you to confirm you have run them yourself, so use Akada in Claude on the live site first.
+**Test & launch.** The connector has 44 tools. 43 were run against a full local copy (real schema, real OAuth) in December 2026 and answered; wrong ids and dates came back as explained errors. `add_courses` came after that and has only its own tests behind it, so run it on a full copy too. The form asks you to confirm you have run them yourself, so use Akada in Claude on the live site first.
 
 **Compliance.** Seven acknowledgments, for the owner to read and tick.
 
