@@ -93,6 +93,19 @@ test('a group always loses exactly size minus keep, whichever pieces are back', 
   assert.equal(four.percent, 100);
 });
 
+test('nothing is crossed out until a mark is there to drop', () => {
+  const quizzes = (scores: (number | null)[]) => ({
+    assessments: scores.map((score, i) => piece(`q${i + 1}`, 5, score, 10, 'quiz')),
+    grading: { dropRules: [{ group: 'quiz', keep: 5 }] },
+  });
+  const none = gradeStanding(quizzes([null, null, null, null, null, null]));
+  assert.deepEqual(none.struck, []);
+  // The sum still leaves one out, so best 5 of 6 at 5 each is 25.
+  assert.equal(none.total, 25);
+  assert.deepEqual(gradeStanding(quizzes([4, null, null, null, null, null])).struck, []);
+  assert.deepEqual(gradeStanding(quizzes([4, 9, null, null, null, null])).struck, ['q1']);
+});
+
 test('the reading rate says when it is only the default', () => {
   assert.deepEqual(readingRateDetail([], []), { pagesPerHour: 20, measured: false, pagesRead: 0, hoursRead: 0, readings: 0 });
 });

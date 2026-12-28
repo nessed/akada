@@ -50,13 +50,18 @@ export function gradeStanding(course: Pick<Course, 'assessments' | 'grading'>) {
     0,
   );
   const total = counted.reduce((acc, a) => acc + a.weight, 0);
-  // `dropped` is the ids the rules excluded, so the card can grey those rows
-  // rather than silently showing a piece that is not being counted.
+  // `dropped` is the ids the rules excluded from the sum.
   const countedIds = new Set(counted.map((a) => a.id));
+  const dropped = rows.filter((a) => !countedIds.has(a.id));
   return {
     rows,
     counted,
-    dropped: rows.filter((a) => !countedIds.has(a.id)).map((a) => a.id),
+    dropped: dropped.map((a) => a.id),
+    // The ones to cross out on a screen. A drop with no mark to land on is
+    // taken off a piece still to come so the total is right, but nobody
+    // knows yet which piece it will be, and crossing one out says that quiz
+    // is not happening.
+    struck: dropped.filter((a) => a.score !== null && a.outOf).map((a) => a.id),
     basis: course.grading?.basis ?? 'absolute',
     total,
     marked,

@@ -596,7 +596,7 @@ export default function GradeStanding({
           // A piece a drop rule has excluded. It stays on the list, struck
           // through, because "the quiz I bombed is the one being dropped" is
           // the single most reassuring thing this panel can show.
-          const isDropped = standing.dropped.includes(row.id);
+          const isDropped = standing.struck.includes(row.id);
           // The dated piece this row is waiting on, so an unmarked midterm can
           // say how far off it is rather than sitting blank.
           const upcoming = tasks.find(
@@ -621,7 +621,7 @@ export default function GradeStanding({
                 {row.label}
                 {isDropped && (
                   <span className="ml-1.5 font-serif text-[12px] italic text-muted no-underline">
-                    {marked ? 'dropped' : 'held out'}
+                    dropped
                   </span>
                 )}
                 {upcoming && !isDropped && (
@@ -656,18 +656,15 @@ export default function GradeStanding({
         })}
       </div>
 
-      {/* Drops land on the lowest marks already in. Only when there are not
-          enough marks to take them does one fall on a paper still to come,
-          and that is called "held out": "dropped" would read as a verdict on
-          a paper that has not happened. */}
-      {standing.rows.some(
-        (row) => standing.dropped.includes(row.id) && (row.score === null || !row.outOf),
-      ) && (
-        <p className="m-0 mt-3 font-serif text-[13px] italic leading-[1.5] text-muted">
-          Not enough have come back to drop the lowest yet, so the ones still to
-          come are held out for now.
-        </p>
-      )}
+      {(course.grading?.dropRules ?? []).map((rule) => {
+        const size = standing.rows.filter((row) => row.group === rule.group).length;
+        if (size <= rule.keep) return null;
+        return (
+          <p key={rule.group} className="m-0 mt-3 font-serif text-[13px] italic leading-[1.5] text-muted">
+            {dropSentence(rule, standing.rows)}
+          </p>
+        );
+      })}
 
       {standing.unmarked > 0 && (
         <p className="m-0 mt-3 font-serif text-[13px] italic leading-[1.5] text-muted">

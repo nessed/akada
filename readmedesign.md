@@ -3282,8 +3282,11 @@ pieces as outlined chips, tapped to put in or out. Pieces that share a stem
 ("Quiz 1" to "Quiz 7") are picked already. Under it a serif line says it back,
 "Of the 7, the best 5 count.". The score decides which ones go, worst first
 among the pieces already back, so the lowest marks in hand are the ones struck
-through and "dropped"; one mark always stays counting. A drop with no mark to
-land on yet comes off a paper still to come, marked "held out". Stored as the
+through and "dropped"; one mark always stays counting. A piece with no mark is
+never struck through: which one will go is not known yet, and crossing out
+Quiz 1 before it is sat reads as cancelled. The sum still leaves the right
+number out, and the same "Of the 7, the best 5 count." stands under the list
+from the start. Stored as the
 same `{ group, keep }` rules Claude's proposals use, so the two are one thing.
 
 ### Log time

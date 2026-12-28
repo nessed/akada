@@ -1419,7 +1419,7 @@ function standingSummary(standing: ReturnType<typeof gradeStanding>) {
     percent_so_far: marked > 0 ? ONE_DECIMAL((earned / marked) * 100) : null,
     // Out of the whole course: what is already banked whatever happens next.
     secured_percent: total > 0 ? ONE_DECIMAL((earned / total) * 100) : null,
-    dropped: standing.rows.filter((row) => standing.dropped.includes(row.id)).map((row) => row.label),
+    dropped: standing.rows.filter((row) => standing.struck.includes(row.id)).map((row) => row.label),
   };
 }
 
