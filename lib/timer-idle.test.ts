@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockEndAt, idleTripped, quietPoint, type IdleState } from './timer-idle';
+import { blockEndAt, idleTripped, lengthToLog, quietPoint, type IdleState } from './timer-idle';
 
 const MIN = 60 * 1000;
 const T0 = Date.UTC(2026, 8, 20, 18, 0);
@@ -39,4 +39,26 @@ test('the quiet point is the last input, or the block end when that came later',
   assert.equal(quietPoint(block, T0 + 70 * MIN), T0 + 45 * MIN);
   // Nothing worth trimming inside five minutes.
   assert.equal(quietPoint(state({ lastInputAt: T0 + 87 * MIN }), T0 + 90 * MIN), null);
+});
+
+test('an untimed sitting nobody touched is not given a length until the reader picks one', () => {
+  const open = { quiet: {}, segments: [{ targetSeconds: null }] };
+  for (const recoveryReason of ['idle', 'away', 'max']) {
+    assert.equal(lengthToLog({ ...open, recoveryReason }), null, recoveryReason);
+  }
+  assert.equal(lengthToLog({ ...open, recoveryReason: 'idle', length: 'full' }), 'full');
+  assert.equal(lengthToLog({ ...open, recoveryReason: 'idle', length: 'quiet' }), 'quiet');
+});
+
+test('a block opens where it always did, and a choice made on it holds', () => {
+  const block = { quiet: {}, segments: [{ targetSeconds: null }, { targetSeconds: 1500 }] };
+  assert.equal(lengthToLog({ ...block, recoveryReason: 'idle' }), 'quiet');
+  assert.equal(lengthToLog({ ...block, recoveryReason: 'away' }), 'full');
+  assert.equal(lengthToLog({ ...block, recoveryReason: 'idle', length: 'full' }), 'full');
+});
+
+test('with nothing to cut, or ended by the reader, it is the full length', () => {
+  const segments = [{ targetSeconds: null }];
+  assert.equal(lengthToLog({ recoveryReason: 'idle', segments }), 'full');
+  assert.equal(lengthToLog({ quiet: {}, segments }), 'full');
 });

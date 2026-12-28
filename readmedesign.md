@@ -816,9 +816,18 @@ into view, and every timer action. The rules are in `lib/timer-idle.ts`:
   and the moment the target was reached.
 - **An untimed session** with no input for **60 minutes** is held, cut at the
   last input.
-- Held is never discarded. The log sheet opens pre-trimmed: "You went quiet
-  at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m** beside
-  it, and the reverse link once the full time is chosen.
+- Held is never discarded. **A block's** log sheet opens pre-trimmed: "You went
+  quiet at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m**
+  beside it, and the reverse link once the full time is chosen.
+- **An untimed session's sheet asks.** With no target there is no telling a
+  laptop left open from an hour with a textbook and the phone face down, so
+  it shows both lengths as two rows, each with what choosing it says ("1h 30m,
+  I studied the whole time, on paper or in a book" and "20m, I stopped at
+  9:42"), and ticks neither. There is no headline figure and Save (and Enter)
+  waits until one is chosen. The same when the page was closed or the 18 hour
+  limit stopped it. The rule is `lengthToLog`.
+- The choice is kept with the waiting session on the device, so another tab, a
+  reload or another screen does not undo it.
 - **Under a minute is not asked about later.** A sitting that short is
   dropped when the timer closes it by itself, and its log sheet is let go an
   hour after it ended if nobody answered (`isForgottenLog`). Pressing Finish

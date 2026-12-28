@@ -19,11 +19,12 @@ import { useTimerState } from '@/lib/timer-context';
 import { useSittingCourse } from '@/lib/use-sitting-course';
 import { keepLine } from '@/lib/recall/actions';
 import { formatHM, isoDate } from '@/lib/utils';
-import { LONG_SITTING_SECONDS } from '@/lib/timer-idle';
+import { LONG_SITTING_SECONDS, lengthToLog, type LoggedLength } from '@/lib/timer-idle';
 import { useGoalLine } from '@/lib/use-goal-line';
 import { useNotice } from './Notice';
 import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
 import SessionLogModal from './SessionLogModal';
+import HandCheck from './notebook/HandCheck';
 import SavePicture from './SavePicture';
 import { usePreferences } from '@/lib/preferences';
 import { courseKey, oceanKeyFromSegments } from '@/lib/ocean/key';
@@ -49,7 +50,7 @@ export function isLogSheetMounted(): boolean {
 }
 
 export default function PendingSessionLogSheet() {
-  const { active, pendingLog, clearPendingLog } = useTimerState();
+  const { active, pendingLog, clearPendingLog, chooseLength } = useTimerState();
   const { notify } = useNotice();
   const goalLineFor = useGoalLine();
   const { course, gone, otherTerm } = useSittingCourse(pendingLog?.courseId ?? null);
@@ -87,17 +88,14 @@ export default function PendingSessionLogSheet() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [online, setOnline] = useState(true);
-  // Whether to log the sitting cut where it went quiet rather than in full.
-  // Held after no input, it opens cut; anything else opens in full and
-  // offers the cut when there is one worth offering.
-  const [useQuiet, setUseQuiet] = useState(false);
-  useEffect(() => {
-    setUseQuiet(Boolean(pendingLog?.quiet) && pendingLog?.recoveryReason === 'idle');
-  }, [pendingLog]);
+  // Whether to log the sitting in full or cut where it went quiet. Null while
+  // the reader still has to say which, and nothing is saved until they do.
+  const length = pendingLog ? lengthToLog(pendingLog) : null;
+  const useQuiet = length === 'quiet';
   const chosen =
     pendingLog && useQuiet && pendingLog.quiet
       ? pendingLog.quiet
-      : pendingLog
+      : pendingLog && length
         ? { durationSeconds: pendingLog.durationSeconds, breakSeconds: pendingLog.breakSeconds, segments: pendingLog.segments }
         : null;
 
@@ -169,13 +167,13 @@ export default function PendingSessionLogSheet() {
     keep: string,
     practice: { score: number; outOf: number } | null,
   ) {
-    if (!pendingLog) return;
+    if (!pendingLog || !chosen) return;
     setSaveError('');
     if (!online) {
       setSaveError('Offline. Kept on this device.');
       return;
     }
-    const durationSeconds = clampSessionSeconds(chosen?.durationSeconds ?? pendingLog.durationSeconds);
+    const durationSeconds = clampSessionSeconds(chosen.durationSeconds);
     // A sitting the reader did not end, or cut back by hand from a very long
     // one: kept, but not a length records and habits should learn from.
     const recovery =
@@ -192,8 +190,8 @@ export default function PendingSessionLogSheet() {
         date: pendingLog.date || isoDate(),
         durationSeconds,
         note,
-        breakSeconds: chosen?.breakSeconds ?? pendingLog.breakSeconds,
-        segments: chosen?.segments ?? pendingLog.segments,
+        breakSeconds: chosen.breakSeconds,
+        segments: chosen.segments,
         ...(recovery ? { recovery } : {}),
         ...(practice ? { score: practice.score, scoreOutOf: practice.outOf } : {}),
         ...(pendingLog.sittingId ? { sittingId: pendingLog.sittingId } : {}),
@@ -280,16 +278,16 @@ export default function PendingSessionLogSheet() {
           ) : null
         }
         suggestions={suggestions}
-        effect={pendingLog && sitting?.courseId === pendingLog.courseId ? sitting : null}
-        usualSeconds={usual && settled(usual) ? usual.median : null}
+        effect={chosen && sitting?.courseId === pendingLog?.courseId ? sitting : null}
+        usualSeconds={chosen && usual && settled(usual) ? usual.median : null}
         saving={saving}
         notice={
           pendingLog && course ? (
             <LogNotice
               log={pendingLog}
               courseCode={course.code}
-              useQuiet={useQuiet}
-              onUseQuiet={setUseQuiet}
+              length={length}
+              onChoose={chooseLength}
             />
           ) : null
         }
@@ -328,6 +326,62 @@ function clockOf(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
+/** Under a minute, the seconds: "0m" is not a length anyone can choose. */
+function lengthOf(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : formatHM(seconds);
+}
+
+/**
+ * Both lengths of an untimed session nobody touched for a long time, with
+ * what choosing each one says. Neither is ticked for the reader: see
+ * lengthToLog.
+ */
+function LengthChoice({
+  full,
+  quiet,
+  length,
+  onChoose,
+}: {
+  full: number;
+  quiet: NonNullable<PendingLog['quiet']>;
+  length: LoggedLength | null;
+  onChoose: (length: LoggedLength) => void;
+}) {
+  const at = clockOf(quiet.at);
+  const options: { value: LoggedLength; seconds: number; means: string }[] = [
+    { value: 'full', seconds: full, means: 'I studied the whole time, on paper or in a book.' },
+    { value: 'quiet', seconds: quiet.durationSeconds, means: `I stopped at ${at}.` },
+  ];
+  return (
+    <>
+      <p className="m-0">Nothing was touched after {at}. How long did you study? Choose one to save.</p>
+      <div role="group" aria-label="How long did you study?" className="mt-2.5 grid gap-2">
+        {options.map(({ value, seconds, means }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={length === value}
+            onClick={() => onChoose(value)}
+            className="flex w-full items-center gap-3 rounded-[10px] border border-line bg-transparent px-3 py-2.5 text-left not-italic transition-colors hover:bg-paper-2"
+          >
+            <span
+              aria-hidden
+              className="scribble-box grid h-[21px] w-[21px] shrink-0 place-items-center"
+              style={{ borderColor: length === value ? 'var(--ink)' : 'var(--line-strong)' }}
+            >
+              {length === value && <HandCheck size={14} color="var(--ink)" strokeWidth={1.7} />}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-mono text-[15px] text-ink">{lengthOf(seconds)}</span>
+              <span className="mt-0.5 block text-[13px] text-ink-soft">{means}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /**
  * Why the sheet is on the screen, which it is on every screen until it is
  * answered, and anything to decide about the length. It used to say nothing
@@ -336,31 +390,33 @@ function clockOf(ms: number): string {
 function LogNotice({
   log,
   courseCode,
-  useQuiet,
-  onUseQuiet,
+  length,
+  onChoose,
 }: {
   log: PendingLog;
   courseCode: string;
-  useQuiet: boolean;
-  onUseQuiet: (value: boolean) => void;
+  length: LoggedLength | null;
+  onChoose: (length: LoggedLength) => void;
 }) {
   const full = formatHM(log.durationSeconds);
   const quiet = log.quiet;
+  const useQuiet = length === 'quiet';
+  const asks = lengthToLog({ ...log, length: undefined }) === null;
   const link = 'hand-underline ml-1 bg-transparent px-0.5 not-italic text-[13px] text-ink';
 
-  if (log.recoveryReason === 'idle' && quiet) {
+  if (log.recoveryReason === 'idle' && quiet && !asks) {
     return useQuiet ? (
       <p className="m-0">
         You went quiet at {clockOf(quiet.at)}. Logging up to there,{' '}
         <span className="font-mono not-italic text-[12.5px]">{formatHM(quiet.durationSeconds)}</span>.
-        <button type="button" onClick={() => onUseQuiet(false)} className={link}>
+        <button type="button" onClick={() => onChoose('full')} className={link}>
           Keep the full {full}
         </button>
       </p>
     ) : (
       <p className="m-0">
         Keeping the full <span className="font-mono not-italic text-[12.5px]">{full}</span>.
-        <button type="button" onClick={() => onUseQuiet(true)} className={link}>
+        <button type="button" onClick={() => onChoose('quiet')} className={link}>
           Log up to {clockOf(quiet.at)} instead
         </button>
       </p>
@@ -378,6 +434,15 @@ function LogNotice({
             ? `The ${courseCode} session sat paused for over two hours, so it was closed where the pause began. Nothing paused was counted.`
             : `You stopped a ${full} session on ${courseCode} and haven't saved it.`;
 
+  if (asks && quiet) {
+    return (
+      <>
+        {log.recoveryReason !== 'idle' && <p className="m-0">{why}</p>}
+        <LengthChoice full={log.durationSeconds} quiet={quiet} length={length} onChoose={onChoose} />
+      </>
+    );
+  }
+
   // Anything over four hours is asked about, however it ended.
   const long = log.durationSeconds > LONG_SITTING_SECONDS;
   return (
@@ -387,7 +452,7 @@ function LogNotice({
         <p className="m-0 mt-1">
           {full} is a long session. Is it right?
           {quiet && (
-            <button type="button" onClick={() => onUseQuiet(!useQuiet)} className={link}>
+            <button type="button" onClick={() => onChoose(useQuiet ? 'full' : 'quiet')} className={link}>
               {useQuiet
                 ? `Keep the full ${full}`
                 : `Log up to ${clockOf(quiet.at)} instead, ${formatHM(quiet.durationSeconds)}`}
