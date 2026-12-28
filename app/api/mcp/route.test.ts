@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { isoDate, startOfWeek } from '@/lib/utils';
 import { weekOf } from '@/lib/student-day';
 import {
+  completeTasks,
   createTasks,
   deleteStudySession,
   deleteTasks,
@@ -19,6 +20,7 @@ import {
   reorderTasks,
   taskOrder,
   updateStudySession,
+  updateTasks,
 } from './route';
 
 type Row = Record<string, unknown>;
@@ -304,6 +306,34 @@ test('create_tasks says what a task is when asked to, uniformly across the batch
     output.structuredContent!.created.map((task) => [task.kind, task.weight, task.pages]),
     [['exam', 25, null], ['reading', null, 38], ['task', null, null]],
   );
+});
+
+test('create_tasks does not bring back finished work when an outline is sent again', async () => {
+  const tables = fixtures();
+  tables.tasks[0].due_date = '2026-09-20';
+  const outline = [
+    { title: 'Read  Chapter 1', due_date: '2026-09-20', priority: 'normal' as const, kind: 'task' as const },
+    { title: 'Problem set 3', due_date: '2026-09-27', priority: 'normal' as const, kind: 'task' as const },
+  ];
+  const send = async (tasks: typeof outline) =>
+    ((await createTasks(TOKEN, { course_id: 'course-1', tasks }, fakeSupabase(tables))) as Reply).structuredContent as {
+      created: { title: string }[]; skipped: number; already_done?: Row[]; message?: string;
+    };
+
+  const first = await send(outline);
+  assert.deepEqual(first.created.map((task) => task.title), ['Problem set 3']);
+  assert.deepEqual(first.already_done, [{ title: 'Read Chapter 1', due_date: '2026-09-20' }]);
+  assert.match(first.message!, /already finished/);
+
+  // Everything is there now, one done and one open: only the done one is named.
+  const again = await send(outline);
+  assert.deepEqual([again.created, again.skipped, again.already_done?.length], [[], 2, 1]);
+  assert.equal(tables.tasks.length, 2);
+
+  // The same name on another date is next week's, not a copy.
+  const weekly = await send([{ ...outline[0], due_date: '2026-10-04' }]);
+  assert.equal(weekly.created.length, 1);
+  assert.equal(weekly.already_done, undefined);
 });
 
 test('create_tasks says why an exam could not be saved on a project without the column', async () => {
@@ -1003,6 +1033,48 @@ test('get_tasks orders by due date, by what matters, or newest first', () => {
   assert.deepEqual(order('due'), ['soon-normal', 'late-high', 'late-normal', 'undated-high']);
   assert.deepEqual(order('priority'), ['late-high', 'undated-high', 'soon-normal', 'late-normal']);
   assert.deepEqual(order('newest'), ['late-high', 'late-normal', 'soon-normal', 'undated-high']);
+});
+
+// ---- Ticking ----
+
+const TICK_SCHEMA = { ...GRADED_SCHEMA, tasks: [...GRADED_SCHEMA.tasks, 'completed_via'] };
+
+test('ticking takes a skip off, and leaves work that was already done where it was', async () => {
+  const LAST_WEEK = '2026-09-10T10:00:00.000Z';
+  const board = () => {
+    const db = gradedFixtures();
+    const row = (id: string, extra: Row): Row => ({ id, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: id, due_date: null, priority: 'normal', created_at: LAST_WEEK, completed: true, completed_at: LAST_WEEK, completed_via: null, ...extra });
+    db.tasks = [row(T1, { completed_via: 'skip' }), row(T2, { completed_via: 'session' }), row(T3, { completed: false, completed_at: null })];
+    return db;
+  };
+  const ways: ((db: Record<string, Row[]>, completed: boolean) => Promise<unknown>)[] = [
+    (db, completed) => completeTasks(TOKEN, { task_ids: [T1, T2, T3], completed }, fakeSupabase(db, TICK_SCHEMA)),
+    (db, completed) => updateTasks(TOKEN, { tasks: [T1, T2, T3].map((task_id) => ({ task_id, completed })) }, fakeSupabase(db, TICK_SCHEMA)),
+  ];
+  for (const tick of ways) {
+    const db = board();
+    const reply = (await tick(db, true)) as Reply;
+    assert.equal(reply.isError, undefined, reply.content[0].text);
+    const [skipped, done, open] = db.tasks;
+    assert.deepEqual([skipped.completed, skipped.completed_via], [true, null]);
+    assert.notEqual(skipped.completed_at, LAST_WEEK);
+    assert.deepEqual([done.completed_at, done.completed_via], [LAST_WEEK, 'session']);
+    assert.equal(open.completed, true);
+    // Every task asked about is answered for, changed or not.
+    const body = reply.structuredContent as { tasks?: Row[]; updated?: Row[] };
+    assert.deepEqual((body.tasks ?? body.updated)!.map((task) => [task.id, task.completed]), [[T1, true], [T2, true], [T3, true]]);
+
+    await tick(db, false);
+    assert.ok(db.tasks.every((task) => task.completed === false && task.completed_at === null && task.completed_via === null));
+  }
+});
+
+test('a tick works on a project without completed_via', async () => {
+  const db = gradedFixtures();
+  db.tasks = [{ id: T1, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: 'One', due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-09-01T00:00:00Z' }];
+  const reply = (await completeTasks(TOKEN, { task_ids: [T1], completed: true }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  assert.equal(reply.isError, undefined, reply.content[0].text);
+  assert.equal(db.tasks[0].completed, true);
 });
 
 // ---- Task order ----

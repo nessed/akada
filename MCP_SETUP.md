@@ -289,7 +289,7 @@ to the other tools.
 
 ### 2. `create_tasks`
 - **Title**: Add study tasks to Akada
-- **Description**: Add extracted readings, assignments, or preparation tasks to exactly one active-semester Akada course. Existing unfinished tasks with matching title and due date are automatically deduplicated.
+- **Description**: Add extracted readings, assignments, or preparation tasks to exactly one active-semester Akada course. A task with the same title and due date as one already on the course, finished or not, is skipped. The same title on another date is a new task.
 - **Annotations**: `destructiveHint: false`, `idempotentHint: true`
 - **Parameters**:
   - `course_id` (`string`, UUID): Target course ID in the active semester.
@@ -302,7 +302,7 @@ to the other tools.
     - `kind` (`"task" | "reading" | "exam"`, default: `"task"`): What the task is. An exam is what the Coming panel counts down to and what recall paces itself against; a reading feeds the reading backlog and, once finished, recall.
     - `weight` (`number`, optional, 0-100): What the piece is worth as a percentage of the course, only when the source states it.
     - `pages` (`integer`, optional, 1-10000): How long a reading runs, only when the source gives it.
-- **Output**: Structured list of created tasks (`id`, `title`, `due_date`, `priority`, `description`, `subtasks`, `kind`, `weight`, `pages`) and count of skipped duplicates.
+- **Output**: Structured list of created tasks (`id`, `title`, `due_date`, `priority`, `description`, `subtasks`, `kind`, `weight`, `pages`) and count of skipped duplicates. `already_done` names the skipped ones that are finished, and `message` says how to have one again.
 
 `description`, `subtasks`, `kind`, `weight` and `pages` are columns added by a
 later `supabase/schema.sql`, so they are only named in the insert when a
@@ -343,7 +343,11 @@ which leaves the original sitting there as overdue.
 - **Parameters**:
   - `task_ids` (`array` of 1-20 UUIDs): Tasks to change, as returned by `get_tasks`.
   - `completed` (`boolean`, default: `true`): `false` reopens them.
-- **Output**: `completed`, plus each task's `id`, `title`, `due_date`, `completed`, `completed_at`, and `course`.
+- **Output**: `completed`, plus each task's `id`, `title`, `due_date`, `completed`, `completed_at`, and `course`. A `message` says how many were already that way.
+
+A task already in the state asked for is left alone, by both tools, so ticking
+last week's reading again does not move it into this week. Ticking a task the
+student had skipped takes the skip off, and its pages count from then on.
 
 Both tools refuse the whole request unless every id names a task the signed-in
 student owns in their active semester, checked through the owning course rather
@@ -353,8 +357,10 @@ than the denormalized `tasks.semester_id`.
 
 What the student is keeping to be asked about from memory. The reading is
 `lib/recall`, the same code Today runs, so a quiz in a chat and a card in the
-app cannot disagree about what is due. Finished readings come in on their own
-and have no row until first answered; everything else is a row in
+app cannot disagree about what is due. Readings finished with time logged on them
+(a session, or a timed read of a note under the task) come in on their own;
+one only ticked waits until it is kept, and a skipped one is never asked about.
+They have no row until first answered; everything else is a row in
 `recall_items`, keyed `task:<id>`, `step:<taskId>:<subtaskId>`, or `own:` /
 `note:` plus a random tail.
 

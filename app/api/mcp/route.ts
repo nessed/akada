@@ -611,7 +611,7 @@ const CreateTasksInput = z.object({
   })).min(1).max(MAX_TASKS_PER_REQUEST),
 });
 
-const CREATE_TASKS_DESCRIPTION = 'Add tasks, readings and exams to one course. Dates, weights and page counts are the ones the student or their outline states; anything not stated is left out, not estimated. `kind` matters: Akada counts down to exams and times readings by `pages`. `subtasks` are the steps of one piece of work. An open task with the same title and date is skipped. Finished work that is already on the list is ticked with complete_tasks instead.';
+const CREATE_TASKS_DESCRIPTION = 'Add tasks, readings and exams to one course. Dates, weights and page counts are the ones the student or their outline states; anything not stated is left out, not estimated. `kind` matters: Akada counts down to exams and times readings by `pages`. `subtasks` are the steps of one piece of work. A task with the same title and date as one already there is skipped, finished or not, and `already_done` lists the finished ones; the same title on another date is a new task. Finished work that is already on the list is ticked with complete_tasks instead.';
 
 // Split out of `create_tasks`'s registration for the same reason
 // getWeeklyStats is: so a test can drive it against an in-memory double of
@@ -639,20 +639,31 @@ export async function createTasks(
 
     const { data: existing, error: existingError } = await supabase
       .from('tasks')
-      .select('title, due_date')
+      .select('title, due_date, completed')
       .eq('course_id', course.id)
-      .eq('user_id', token.userId)
-      .eq('completed', false);
+      .eq('user_id', token.userId);
     if (existingError) return queryFailed('create_tasks', 'duplicate check', existingError, 'Akada could not check your existing tasks.');
 
-    const existingKeys = new Set((existing ?? []).map((task) => `${normalize(task.title)}|${task.due_date ?? ''}`));
+    // Finished ones count too: an outline sent again mid-term must not bring
+    // back everything already ticked. Same title, same date, so next week's
+    // quiz of the same name is still a new task.
+    const existingKeys = new Map<string, boolean>();
+    for (const task of existing ?? []) {
+      const key = `${normalize(task.title)}|${task.due_date ?? ''}`;
+      existingKeys.set(key, Boolean(task.completed) && existingKeys.get(key) !== false);
+    }
+    const alreadyDone: { title: string; due_date: string | null }[] = [];
     const seen = new Set<string>();
     const toInsert = tasks.flatMap((task) => {
       const title = task.title.trim().replace(/\s+/g, ' ');
       const dueDate = task.due_date ?? null;
       const taskKey = `${normalize(title)}|${dueDate ?? ''}`;
-      if (existingKeys.has(taskKey) || seen.has(taskKey)) return [];
+      if (seen.has(taskKey)) return [];
       seen.add(taskKey);
+      if (existingKeys.has(taskKey)) {
+        if (existingKeys.get(taskKey)) alreadyDone.push({ title, due_date: dueDate });
+        return [];
+      }
       return [{
         user_id: token.userId,
         course_id: course.id,
@@ -666,6 +677,9 @@ export async function createTasks(
         pages: task.pages ?? null,
       }];
     });
+    const doneNote = alreadyDone.length === 0
+      ? null
+      : `${alreadyDone.length === 1 ? 'One is' : `${alreadyDone.length} are`} already finished or skipped in Akada (see already_done), so ${alreadyDone.length === 1 ? 'it was' : 'they were'} not added again. If the student has it to do again, add it with its new date, or put the finished one back with complete_tasks and completed: false.`;
     // `description`, `subtasks`, `kind`, `weight` and `pages` are all
     // additive columns, so naming one is what would break an insert on a
     // project whose schema.sql predates it. Drop a key from every row
@@ -676,7 +690,13 @@ export async function createTasks(
     // PostgREST writes NULL for a key some rows omit, and `description`,
     // `subtasks` and `kind` are all `not null`.
     if (toInsert.length === 0) {
-      return result({ course: { id: course.id, code: course.code, name: course.name }, created: [], skipped: tasks.length, message: 'Every task already exists in Akada.' });
+      return result({
+        course: { id: course.id, code: course.code, name: course.name },
+        created: [],
+        skipped: tasks.length,
+        ...(doneNote ? { already_done: alreadyDone } : {}),
+        message: ['Every task already exists in Akada.', doneNote].filter(Boolean).join(' '),
+      });
     }
     const withNotes = toInsert.some((row) => row.description.length > 0);
     const withSubtasks = toInsert.some((row) => row.subtasks.length > 0);
@@ -717,9 +737,167 @@ export async function createTasks(
         ...readTaskMeasure(task),
       })),
       skipped: tasks.length - toInsert.length,
+      ...(doneNote ? { already_done: alreadyDone, message: doneNote } : {}),
     });
   } catch (cause) {
     return toolCrashed('create_tasks', cause);
+  }
+}
+
+const UpdateTasksInput = z.object({
+  tasks: z.array(z.object({
+    task_id: idParam(),
+    title: z.string().trim().min(1).max(160).optional(),
+    due_date: z.string().regex(DATE, 'Use YYYY-MM-DD.').nullable().optional(),
+    priority: z.enum(['high', 'normal']).optional(),
+    description: z.string().trim().max(MAX_DESCRIPTION).optional(),
+    subtasks: z.array(z.object({
+      title: z.string().trim().min(1).max(MAX_SUBTASK_TITLE),
+      completed: z.boolean().default(false),
+    })).max(MAX_SUBTASKS_PER_TASK).optional(),
+    completed: z.boolean().optional(),
+    kind: z.enum(TASK_KINDS).optional().describe(KIND_HELP),
+    weight: z.number().min(TASK_WEIGHT_MIN).max(TASK_WEIGHT_MAX).nullable().optional(),
+    pages: z.number().int().min(TASK_PAGES_MIN).max(TASK_PAGES_MAX).nullable().optional(),
+  })).min(1).max(MAX_TASKS_PER_REQUEST),
+});
+
+const CompleteTasksInput = z.object({
+  task_ids: z.array(idParam()).min(1).max(MAX_TASKS_PER_REQUEST),
+  completed: z.boolean().default(true),
+});
+
+/**
+ * What a tick or an untick writes to a row, or nothing when the row already
+ * says so: ticking last week's reading a second time must not move it into
+ * this week. A skipped task was never done, so ticking it is a real change,
+ * and it takes the skip off. `completed_via` is named only where the project
+ * has the column, which a row read with `*` shows.
+ */
+function tickPatch(row: Record<string, unknown>, completed: boolean): Record<string, unknown> {
+  const skipped = cleanCompletedVia(row.completed_via) === 'skip';
+  if (Boolean(row.completed) === completed && !(completed && skipped)) return {};
+  return {
+    completed,
+    completed_at: completed ? new Date().toISOString() : null,
+    ...('completed_via' in row ? { completed_via: null } : {}),
+  };
+}
+
+// Split out like createTasks, so a test can drive them against a double.
+export async function updateTasks(
+  token: AuthenticatedToken,
+  { tasks }: z.infer<typeof UpdateTasksInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  try {
+    const ids = [...new Set(tasks.map((task) => task.task_id))];
+    const owned = await loadOwnTasks('update_tasks', token, ids, supabase);
+    if (!owned.ok) return owned.error;
+    const rows = new Map(owned.tasks.map((task) => [String(task.id), task]));
+
+    // One statement per task, because each carries a different patch, and
+    // in request order so a reply reads the way the request was written.
+    // Twenty round-trips at worst, which is the same ceiling create_tasks
+    // already accepts for a syllabus.
+    const updated: Record<string, unknown>[] = [];
+    for (const task of tasks) {
+      const patch: Record<string, unknown> = {};
+      if (task.title !== undefined) patch.title = task.title.trim().replace(/\s+/g, ' ');
+      if (task.due_date !== undefined) patch.due_date = task.due_date;
+      if (task.priority !== undefined) patch.priority = task.priority;
+      if (task.description !== undefined) patch.description = task.description;
+      if (task.subtasks !== undefined) patch.subtasks = buildSubtasks(task.subtasks);
+      // Written here rather than left to the app, so a task ticked off
+      // through the connector still lands on the right day in Stats.
+      const row = rows.get(task.task_id)!;
+      if (task.completed !== undefined) Object.assign(patch, tickPatch(row, task.completed));
+      // Only ever named when asked for, so a request that changes a due
+      // date still runs against a project that has not added these.
+      if (task.kind !== undefined) patch.kind = task.kind;
+      if (task.weight !== undefined) patch.weight = task.weight;
+      if (task.pages !== undefined) patch.pages = task.pages;
+      if (Object.keys(patch).length === 0) {
+        // Asked for a tick that is already there: nothing to write, and done.
+        if (task.completed !== undefined) updated.push(row);
+        continue;
+      }
+      const { data, error } = await owned.supabase
+        .from('tasks')
+        .update(patch)
+        .eq('id', task.task_id)
+        .eq('user_id', token.userId)
+        .select('*')
+        .maybeSingle();
+      if (error) return queryFailed('update_tasks', 'task update', error, 'Akada could not change that task.');
+      if (data) {
+        updated.push(data as Record<string, unknown>);
+        rows.set(task.task_id, data as Record<string, unknown>);
+      }
+    }
+    if (updated.length === 0) return toolError('That request named no change to make. Include at least one field to change on a task.');
+    return result({
+      updated: updated.map((task) => {
+        const course = owned.courses.get(task.course_id as string);
+        return {
+          id: String(task.id),
+          title: String(task.title ?? ''),
+          due_date: (task.due_date as string | null) ?? null,
+          priority: task.priority === 'high' ? ('high' as const) : ('normal' as const),
+          description: typeof task.description === 'string' ? task.description : '',
+          subtasks: readSubtasks(task.subtasks),
+          completed: Boolean(task.completed),
+          ...readTaskMeasure(task),
+          course: course ? { id: course.id, code: course.code, name: course.name } : null,
+        };
+      }),
+    });
+  } catch (cause) {
+    return toolCrashed('update_tasks', cause);
+  }
+}
+
+export async function completeTasks(
+  token: AuthenticatedToken,
+  { task_ids, completed }: z.infer<typeof CompleteTasksInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  try {
+    const ids = [...new Set(task_ids)];
+    const owned = await loadOwnTasks('complete_tasks', token, ids, supabase);
+    if (!owned.ok) return owned.error;
+    const rows = new Map(owned.tasks.map((task) => [String(task.id), task]));
+    // Only the rows this changes, and they all take the same patch.
+    const changing = ids.filter((id) => Object.keys(tickPatch(rows.get(id)!, completed)).length > 0);
+    if (changing.length > 0) {
+      const { data, error } = await owned.supabase
+        .from('tasks')
+        .update(tickPatch(rows.get(changing[0])!, completed))
+        .in('id', changing)
+        .eq('user_id', token.userId)
+        .select('*');
+      if (error) return queryFailed('complete_tasks', 'tasks update', error, 'Akada could not change those tasks.');
+      for (const row of (data ?? []) as Record<string, unknown>[]) rows.set(String(row.id), row);
+    }
+    const same = ids.length - changing.length;
+    return result({
+      completed,
+      tasks: ids.map((id) => {
+        const task = rows.get(id)!;
+        const course = owned.courses.get(task.course_id as string);
+        return {
+          id: String(task.id),
+          title: String(task.title ?? ''),
+          due_date: (task.due_date as string | null) ?? null,
+          completed: Boolean(task.completed),
+          completed_at: (task.completed_at as string | null) ?? null,
+          course: course ? { id: course.id, code: course.code, name: course.name } : null,
+        };
+      }),
+      ...(same > 0 ? { message: `${same} of them ${same === 1 ? 'was' : 'were'} already ${completed ? 'done' : 'open'} and ${same === 1 ? 'was' : 'were'} left as ${same === 1 ? 'it was' : 'they were'}.` } : {}),
+    });
+  } catch (cause) {
+    return toolCrashed('complete_tasks', cause);
   }
 }
 
@@ -2374,86 +2552,10 @@ export function createServer(token: AuthenticatedToken) {
     {
       title: 'Change study tasks in Akada',
       description: 'Change tasks already in Akada: title, date, kind, weight, pages, priority, notes or steps. Only the fields given change; null clears a date, weight or page count. `description` and `subtasks` replace what is there, so carry over what stays.',
-      inputSchema: z.object({
-        tasks: z.array(z.object({
-          task_id: idParam(),
-          title: z.string().trim().min(1).max(160).optional(),
-          due_date: z.string().regex(DATE, 'Use YYYY-MM-DD.').nullable().optional(),
-          priority: z.enum(['high', 'normal']).optional(),
-          description: z.string().trim().max(MAX_DESCRIPTION).optional(),
-          subtasks: z.array(z.object({
-            title: z.string().trim().min(1).max(MAX_SUBTASK_TITLE),
-            completed: z.boolean().default(false),
-          })).max(MAX_SUBTASKS_PER_TASK).optional(),
-          completed: z.boolean().optional(),
-          kind: z.enum(TASK_KINDS).optional().describe(KIND_HELP),
-          weight: z.number().min(TASK_WEIGHT_MIN).max(TASK_WEIGHT_MAX).nullable().optional(),
-          pages: z.number().int().min(TASK_PAGES_MIN).max(TASK_PAGES_MAX).nullable().optional(),
-        })).min(1).max(MAX_TASKS_PER_REQUEST),
-      }),
+      inputSchema: UpdateTasksInput,
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ tasks }) => {
-      try {
-        const ids = [...new Set(tasks.map((task) => task.task_id))];
-        const owned = await loadOwnTasks('update_tasks', token, ids);
-        if (!owned.ok) return owned.error;
-
-        // One statement per task, because each carries a different patch, and
-        // in request order so a reply reads the way the request was written.
-        // Twenty round-trips at worst, which is the same ceiling create_tasks
-        // already accepts for a syllabus.
-        const updated: Record<string, unknown>[] = [];
-        for (const task of tasks) {
-          const patch: Record<string, unknown> = {};
-          if (task.title !== undefined) patch.title = task.title.trim().replace(/\s+/g, ' ');
-          if (task.due_date !== undefined) patch.due_date = task.due_date;
-          if (task.priority !== undefined) patch.priority = task.priority;
-          if (task.description !== undefined) patch.description = task.description;
-          if (task.subtasks !== undefined) patch.subtasks = buildSubtasks(task.subtasks);
-          if (task.completed !== undefined) {
-            patch.completed = task.completed;
-            // Written here rather than left to the app, so a task ticked off
-            // through the connector still lands on the right day in Stats.
-            patch.completed_at = task.completed ? new Date().toISOString() : null;
-          }
-          // Only ever named when asked for, so a request that changes a due
-          // date still runs against a project that has not added these.
-          if (task.kind !== undefined) patch.kind = task.kind;
-          if (task.weight !== undefined) patch.weight = task.weight;
-          if (task.pages !== undefined) patch.pages = task.pages;
-          if (Object.keys(patch).length === 0) continue;
-          const { data, error } = await owned.supabase
-            .from('tasks')
-            .update(patch)
-            .eq('id', task.task_id)
-            .eq('user_id', token.userId)
-            .select('*')
-            .maybeSingle();
-          if (error) return queryFailed('update_tasks', 'task update', error, 'Akada could not change that task.');
-          if (data) updated.push(data as Record<string, unknown>);
-        }
-        if (updated.length === 0) return toolError('That request named no change to make. Include at least one field to change on a task.');
-        return result({
-          updated: updated.map((task) => {
-            const course = owned.courses.get(task.course_id as string);
-            return {
-              id: String(task.id),
-              title: String(task.title ?? ''),
-              due_date: (task.due_date as string | null) ?? null,
-              priority: task.priority === 'high' ? ('high' as const) : ('normal' as const),
-              description: typeof task.description === 'string' ? task.description : '',
-              subtasks: readSubtasks(task.subtasks),
-              completed: Boolean(task.completed),
-              ...readTaskMeasure(task),
-              course: course ? { id: course.id, code: course.code, name: course.name } : null,
-            };
-          }),
-        });
-      } catch (cause) {
-        return toolCrashed('update_tasks', cause);
-      }
-    },
+    async (input) => updateTasks(token, input),
   );
 
   server.registerTool(
@@ -2461,42 +2563,10 @@ export function createServer(token: AuthenticatedToken) {
     {
       title: 'Tick Akada tasks off',
       description: 'Tick tasks off as done, or put them back with `completed: false`. For work the student says is finished.',
-      inputSchema: z.object({
-        task_ids: z.array(idParam()).min(1).max(MAX_TASKS_PER_REQUEST),
-        completed: z.boolean().default(true),
-      }),
+      inputSchema: CompleteTasksInput,
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ task_ids, completed }) => {
-      try {
-        const ids = [...new Set(task_ids)];
-        const owned = await loadOwnTasks('complete_tasks', token, ids);
-        if (!owned.ok) return owned.error;
-        const { data, error } = await owned.supabase
-          .from('tasks')
-          .update({ completed, completed_at: completed ? new Date().toISOString() : null })
-          .in('id', ids)
-          .eq('user_id', token.userId)
-          .select('*');
-        if (error) return queryFailed('complete_tasks', 'tasks update', error, 'Akada could not change those tasks.');
-        return result({
-          completed,
-          tasks: ((data ?? []) as Record<string, unknown>[]).map((task) => {
-            const course = owned.courses.get(task.course_id as string);
-            return {
-              id: String(task.id),
-              title: String(task.title ?? ''),
-              due_date: (task.due_date as string | null) ?? null,
-              completed: Boolean(task.completed),
-              completed_at: (task.completed_at as string | null) ?? null,
-              course: course ? { id: course.id, code: course.code, name: course.name } : null,
-            };
-          }),
-        });
-      } catch (cause) {
-        return toolCrashed('complete_tasks', cause);
-      }
-    },
+    async (input) => completeTasks(token, input),
   );
 
   server.registerTool(
