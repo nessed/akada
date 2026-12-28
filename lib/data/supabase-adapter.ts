@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NOT_SIGNED_IN, type DataProvider } from './data-provider';
+import { restoreDeleted } from './restore-deleted';
+import { DELETED_KEPT_DAYS, isDeletedKind, type DeletedItem } from '@/lib/deleted-items';
 import { sortCourses } from './course-order';
 import { AlreadyLoggedError } from './already-logged';
 import { claimDeviceStorage } from '@/lib/session-cleanup';
@@ -1546,6 +1548,37 @@ export class SupabaseAdapter implements DataProvider {
     if (error) throw isMissingTable(error) ? new Error(WEAK_POINTS_UNAVAILABLE) : error;
   }
 
+  // ---- Deleted by the connector ----
+
+  async getDeletedItems(): Promise<DeletedItem[]> {
+    const uid = await this.userId();
+    const oldest = new Date(Date.now() - DELETED_KEPT_DAYS * 86_400_000).toISOString();
+    // The copies past their time go too, so none waits for the next delete.
+    const [{ data, error }] = await Promise.all([
+      this.supabase
+        .from('deleted_items')
+        .select('id, kind, title, course_code, deleted_at')
+        .eq('user_id', uid)
+        .gt('deleted_at', oldest)
+        .order('deleted_at', { ascending: false }),
+      this.supabase.from('deleted_items').delete().eq('user_id', uid).lte('deleted_at', oldest),
+    ]);
+    if (error) {
+      // Not run yet on this project: nothing has been kept, and nothing is wrong.
+      if (['PGRST205', '42P01'].includes(error.code)) return [];
+      throw error;
+    }
+    return data.flatMap((row) =>
+      isDeletedKind(row.kind)
+        ? [{ id: row.id, kind: row.kind, title: row.title, courseCode: row.course_code, deletedAt: row.deleted_at }]
+        : [],
+    );
+  }
+
+  async restoreDeletedItem(id: string): Promise<void> {
+    await restoreDeleted(this.supabase, await this.userId(), id);
+  }
+
   // ---- Dev / debugging ----
 
   async resetAll(): Promise<void> {
@@ -1555,7 +1588,7 @@ export class SupabaseAdapter implements DataProvider {
     // The settings row goes last, so a reset that stopped can be run again.
     // A project without one of the later tables simply skips it.
     for (const table of [
-      'recall_items', 'weak_points', 'quizzes', 'notes',
+      'deleted_items', 'recall_items', 'weak_points', 'quizzes', 'notes',
       'sessions', 'tasks', 'courses', 'semesters', 'user_settings',
     ]) {
       const { error } = await this.supabase.from(table).delete().eq('user_id', uid);

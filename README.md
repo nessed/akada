@@ -168,9 +168,10 @@ own OAuth flow. A student presses **Open Claude**, which
 opens Claude with Akada filled in (`components/claude/ConnectSteps.tsx`; the
 directory submission is `docs/claude-directory.md`), signs in,
 and from then on can attach a course outline and say "put
-everything into Akada". It covers the whole planner, forty-five tools across
-courses, tasks, sessions, grading, recall, notes, quizzes and weak points, and every
-one of them is listed with what it reads, changes or deletes on `/docs`.
+everything into Akada". It covers the whole planner, twenty-eight tools across
+courses, tasks, sessions, grades, notes, quizzes and weak points, and every
+one of them is listed with what it reads, changes or deletes on `/docs`. What it
+deletes can be restored for 30 days, in Settings.
 
 It is built so Claude does not have to work the planner out from scratch
 each chat. The server hands over a short playbook on connecting (where to
@@ -179,7 +180,7 @@ the first tool is `get_briefing`: one read of everything Today knows, joined
 the way the app never joins it in one place, with the loose ends ranked and
 what Akada has learnt about how the student actually works. Six prompts sit in
 Claude's **+** menu for the usual starts (plan the week, what now, an outline,
-a recall round, exam prep, logging a sitting). And the app writes the
+a test on weak points, exam prep, logging a session). And the app writes the
 student's time zone and day end onto their settings, so everything the
 connector dates lands on the student's day rather than the server's UTC one.
 

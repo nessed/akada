@@ -114,13 +114,18 @@ export default function DocsPage() {
         <p>
           Claude can read everything in your planner: courses, tasks, study sessions,
           grades, notes, quizzes and weak points. It can add to them, change them, and
-          permanently delete them. It cannot see anyone else&apos;s planner, your password,
+          delete them when you ask. It cannot see anyone else&apos;s planner, your password,
           or your account settings, and it cannot delete your account.
+        </p>
+        <p>
+          When Claude deletes a task, session, note, quiz or weak point, you can restore it
+          for 30 days in <strong>Settings</strong>, <strong>Claude</strong>. A course with no
+          hours or marks in it can be deleted too, and that cannot be undone.
         </p>
         <p>
           Each action below has a label. <strong>Reads</strong> only looks.{' '}
           <strong>Changes</strong> writes something you can change back.{' '}
-          <strong>Deletes</strong>{' '}removes or replaces something for good. In
+          <strong>Deletes</strong>{' '}removes something, or writes over it. In
           Claude&apos;s Connectors settings you can set any of them to{' '}
           <strong>Needs approval</strong> so Claude asks you first, or switch it off.
         </p>

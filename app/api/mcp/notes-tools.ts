@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { cleanChecks, extractChecks, type CheckResult } from '@/lib/notes/checks';
+import { cleanChecks, extractChecks } from '@/lib/notes/checks';
 import { NOTE_MARKDOWN_MAX, NOTE_TITLE_MAX, cleanNoteMarkdown, cleanNoteTitle } from '@/lib/notes/limits';
 import { mcpSupabase, siteUrl } from './_shared';
 import {
@@ -17,9 +17,8 @@ import {
 
 /**
  * The notes tools. An assistant with the connector writes a study note
- * straight onto the student's Notes shelf in Markd's format, reads one back
- * to quiz them on it, and records how the quiz went so the strokes on the
- * page fill in. Kept out of route.ts, which only registers them.
+ * straight onto the student's Notes shelf in Markd's format, and reads one
+ * back to quiz them on it. Kept out of route.ts, which only registers them.
  */
 
 
@@ -138,7 +137,6 @@ export const ListNotesInput = z.object({
 
 export const GetNoteInput = z.object({
   note_id: idParam(),
-  include_markdown: z.boolean().default(true),
 });
 
 export const UpdateNoteInput = z.object({
@@ -148,16 +146,6 @@ export const UpdateNoteInput = z.object({
   title: z.string().trim().min(1).max(NOTE_TITLE_MAX).optional(),
   course_id: idParam().nullable().optional(),
 });
-
-export const RecordNoteChecksInput = z.object({
-  note_id: idParam(),
-  results: z
-    .array(z.object({ index: z.number().int().min(0).max(999), result: z.enum(['got', 'not_yet', 'clear']) }))
-    .min(1)
-    .max(100),
-});
-
-export const DeleteNoteInput = z.object({ note_id: idParam() });
 
 /* ── Tools ──────────────────────────────────────────────────────────── */
 
@@ -227,7 +215,7 @@ export async function listNotesTool(
 
 export async function getNoteTool(
   token: AuthenticatedToken,
-  { note_id, include_markdown }: z.infer<typeof GetNoteInput>,
+  { note_id }: z.infer<typeof GetNoteInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   try {
@@ -240,7 +228,7 @@ export async function getNoteTool(
     return result({
       note: {
         ...summary(row, row.course_id ? courses.get(row.course_id) : undefined),
-        ...(include_markdown ? { markdown: row.markdown } : {}),
+        markdown: row.markdown,
         check_questions: extracted.map((c) => ({
           index: c.index,
           question: c.question,
@@ -307,58 +295,6 @@ export async function updateNoteTool(
   }
 }
 
-export async function recordNoteChecksTool(
-  token: AuthenticatedToken,
-  { note_id, results }: z.infer<typeof RecordNoteChecksInput>,
-  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
-) {
-  try {
-    const loaded = await loadNote('record_note_checks', token, supabase, note_id);
-    if (!loaded.ok) return loaded.error;
-    const row = loaded.row;
-    const total = extractChecks(row.markdown).length;
-    if (!total) return toolError('This note has no [!CHECK] blocks to record against.');
-    const bad = results.filter((r) => r.index >= total).map((r) => r.index);
-    if (bad.length) return toolError(`This note has ${total} checks, numbered 0 to ${total - 1}. No check at ${bad.join(', ')}.`);
-
-    const checks: Record<string, CheckResult> = cleanChecks(row.checks, total);
-    for (const { index, result: outcome } of results) {
-      if (outcome === 'clear') delete checks[String(index)];
-      else checks[String(index)] = outcome === 'got' ? 'got' : 'miss';
-    }
-    const { error } = await supabase
-      .from('notes')
-      .update({ checks })
-      .eq('id', note_id)
-      .eq('user_id', token.userId);
-    if (error) return queryFailed('record_note_checks', 'checks update', error, 'Akada could not record those results.');
-    const counts = tally(row.markdown, checks);
-    return result({
-      note_id,
-      checks: counts,
-      message: `Recorded. ${counts.got} got, ${counts.not_yet} not yet, ${counts.untried} untried.`,
-    });
-  } catch (cause) {
-    return toolCrashed('record_note_checks', cause);
-  }
-}
-
-export async function deleteNoteTool(
-  token: AuthenticatedToken,
-  { note_id }: z.infer<typeof DeleteNoteInput>,
-  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
-) {
-  try {
-    const loaded = await loadNote('delete_note', token, supabase, note_id);
-    if (!loaded.ok) return loaded.error;
-    const { error } = await supabase.from('notes').delete().eq('id', note_id).eq('user_id', token.userId);
-    if (error) return queryFailed('delete_note', 'note delete', error, 'Akada could not delete that note.');
-    return result({ deleted: { id: note_id, title: loaded.row.title }, message: `Deleted “${loaded.row.title}”.` });
-  } catch (cause) {
-    return toolCrashed('delete_note', cause);
-  }
-}
-
 /* ── Registration ───────────────────────────────────────────────────── */
 
 const SAVE_NOTE_DESCRIPTION = `Save a new study note to the student’s Notes in Akada and return its link. For notes, summaries, study guides and cheat sheets the student wants kept. Markdown, laid out like this:
@@ -377,10 +313,6 @@ const LIST_NOTES_DESCRIPTION = 'List the student’s study notes, newest first, 
 const GET_NOTE_DESCRIPTION = 'Read one study note in full, with its self-check questions and answers.';
 
 const UPDATE_NOTE_DESCRIPTION = 'Change a study note: `append` adds a section to the end, `markdown` replaces the whole text, `title` renames it, `course_id` files it under a course (null for none). Same layout as save_note.';
-
-const RECORD_NOTE_CHECKS_DESCRIPTION = 'Record how the student did on a note’s [!CHECK] questions after quizzing them in chat. `index` is the check’s position from get_note’s check_questions. `got` means they had it, `not_yet` means they missed it or only half had it, `clear` wipes a result. The strokes on the note page in Akada fill in from this.';
-
-const DELETE_NOTE_DESCRIPTION = 'Permanently delete a study note from Akada. Only when the student clearly asks for that note to be deleted.';
 
 export function registerNoteTools(server: McpServer, token: AuthenticatedToken) {
   server.registerTool(
@@ -422,25 +354,5 @@ export function registerNoteTools(server: McpServer, token: AuthenticatedToken) 
       annotations: { destructiveHint: true, idempotentHint: false },
     },
     async (input) => updateNoteTool(token, input),
-  );
-  server.registerTool(
-    'record_note_checks',
-    {
-      title: 'Record self-check results on a note',
-      description: RECORD_NOTE_CHECKS_DESCRIPTION,
-      inputSchema: RecordNoteChecksInput,
-      annotations: { destructiveHint: false, idempotentHint: true },
-    },
-    async (input) => recordNoteChecksTool(token, input),
-  );
-  server.registerTool(
-    'delete_note',
-    {
-      title: 'Delete an Akada study note',
-      description: DELETE_NOTE_DESCRIPTION,
-      inputSchema: DeleteNoteInput,
-      annotations: { destructiveHint: true },
-    },
-    async (input) => deleteNoteTool(token, input),
   );
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shiftDate } from '@/lib/student-day';
 import { nextTerm, upcomingTerms } from '@/lib/terms';
-import { AddCoursesInput, UpdateCourseInput, addCoursesTool, deleteCourseTool, findCourseTool, updateCourseTool } from './course-tools';
+import { AddCoursesInput, UpdateCourseInput, addCoursesTool, findCourseTool, updateCourseTool } from './course-tools';
+import { deleteItemsTool } from './delete-tool';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -60,6 +61,7 @@ function fakeDb(
       const builder = {
         select: () => builder,
         eq: (column: string, value: unknown) => (filters.push((row) => row[column] === value), builder),
+        in: (column: string, values: unknown[]) => (filters.push((row) => values.includes(row[column])), builder),
         is: (column: string, value: unknown) => (filters.push((row) => (row[column] ?? null) === value), builder),
         insert: (input: Row | Row[]) => writing('insert', () => add(Array.isArray(input) ? input : [input])),
         upsert: (row: Row) =>
@@ -320,25 +322,25 @@ test('update_course refuses no change, a code already there, and a course that i
   assert.equal(db.tables.courses[0].code, 'MATH101');
 });
 
-/* delete_course */
+/* delete_items, for courses */
 
-const drop = async (db: unknown, course_id: string) => (await deleteCourseTool(token, { course_id }, db as never)) as Reply;
+const drop = async (db: unknown, ...ids: string[]) => (await deleteItemsTool(token, { kind: 'course', ids }, db as never)) as Reply;
 
-test('delete_course takes a course with nothing logged in it, and its tasks', async () => {
+test('delete_items takes a course with nothing logged in it, and its tasks', async () => {
   const tables = withIds(onTerm(current.label, current, ['MATH 101', 'CS 200']));
   tables.courses[0].assessments = [{ id: 'a', label: 'Final', weight: 100, score: null, outOf: 100 }];
   tables.tasks = [{ id: 'k1', user_id: ME, course_id: id(0) }, { id: 'k2', user_id: ME, course_id: id(1) }];
   const db = fakeDb(tables);
   const reply = await drop(db, id(0));
   assert.equal(text(reply), JSON.stringify(reply.structuredContent));
-  assert.equal(reply.structuredContent?.message, 'Deleted MATH 101 and its 1 task.');
+  assert.equal(reply.structuredContent?.message, 'Deleted MATH 101 and its 1 task. This cannot be undone.');
   assert.deepEqual(db.tables.courses.map((c) => c.code), ['CS 200']);
   assert.deepEqual(db.tables.tasks.map((t) => t.id), ['k2']);
   // One statement, so there is no halfway.
   assert.deepEqual(db.writes, ['courses.delete']);
 });
 
-test('delete_course keeps a course with hours or marks, and says what would go', async () => {
+test('delete_items keeps a course with hours or marks, and says what would go', async () => {
   const tables = withIds(onTerm(current.label, current, ['SS 330']));
   tables.sessions = [3600 * 20, 3600 * 6].map((duration_seconds, i) => ({ id: `s${i}`, user_id: ME, course_id: id(0), duration_seconds }));
   tables.tasks = [{ id: 'k1', user_id: ME, course_id: id(0) }, { id: 'k2', user_id: ME, course_id: id(0) }];
@@ -364,11 +366,21 @@ test('delete_course keeps a course with hours or marks, and says what would go',
   assert.equal(db.tables.courses.length, 1);
 });
 
-test('delete_course that fails, or cannot check, leaves everything there', async () => {
+test('delete_items takes several courses or none of them', async () => {
+  const tables = withIds(onTerm(current.label, current, ['MATH 101', 'CS 200', 'SS 330']));
+  tables.sessions = [{ id: 's0', user_id: ME, course_id: id(1), duration_seconds: 3600 }];
+  const db = fakeDb(tables);
+  assert.match(text(await drop(db, id(0), id(1))), /Nothing was deleted\. CS 200 still has/);
+  assert.equal(db.tables.courses.length, 3);
+  assert.equal((await drop(db, id(0), id(2))).isError, undefined);
+  assert.deepEqual(db.tables.courses.map((c) => c.code), ['CS 200']);
+});
+
+test('delete_items that fails, or cannot check, leaves everything there', async () => {
   const tables = withIds(onTerm(current.label, current));
   tables.tasks = [{ id: 'k1', user_id: ME, course_id: id(0) }];
   const db = fakeDb(tables, { fail: { 'courses.delete': { code: '57014', message: 'timeout' } } });
-  assert.match(text(await drop(db, id(0))), /could not delete that course\. Nothing was deleted\./);
+  assert.match(text(await drop(db, id(0))), /could not delete that\. Nothing was deleted\./);
   assert.equal(tables.courses.length + tables.tasks.length, 2);
   tables.courses[0].user_id = 'user-2';
   assert.equal((await drop(fakeDb(tables), id(0))).isError, true);

@@ -2,22 +2,17 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { readBriefing, type Briefing, type BriefingQuiz, type BriefingUpNextOffer } from '@/lib/briefing';
 import { attachSegments, dropCutChain, segmentWindowStart } from '@/lib/data/segment-rows';
-import type { Course, RecallRecord, Session, Task, WeakPoint } from '@/lib/data/types';
+import type { Course, Session, Task, WeakPoint } from '@/lib/data/types';
 import {
   cleanCompletedVia,
   cleanKind,
   cleanPages,
-  cleanRecallKey,
-  cleanRecallPrompt,
-  cleanRecallSource,
   cleanWeight,
   sanitizeAssessments,
   sanitizeGrading,
-  sanitizeRecallHistory,
 } from '@/lib/planner-safety';
 import { cleanReads } from '@/lib/notes/reads';
 import { cleanAttempts, cleanQuestions, writtenTally } from '@/lib/quiz/format';
-import { readRecall } from '@/lib/recall';
 import { clampSessionSeconds, cleanRecovery, cleanScore, sanitizeSession } from '@/lib/session-safety';
 import { nextTerm, termStanding, type TermStanding } from '@/lib/terms';
 import { studentDay, type StudentDay } from '@/lib/student-day';
@@ -40,15 +35,13 @@ import {
  * get_briefing: the one read an assistant makes at the start of a
  * conversation, instead of six.
  *
- * Answering "what should I do tonight" used to mean get_overview, get_tasks,
- * get_recall, get_reading_backlog, get_weekly_stats and a get_weak_points per
- * course, and then re-deriving in the chat what the app had already worked
- * out: what Today puts up next and why, which exam is closest and how ready
- * the course is for it. That re-derivation is where a model invents priorities.
- * This reads everything once, on the student's own day, runs it through
- * lib/briefing.ts (which is the app's own logic), and adds `suggestions`: the
- * loose ends in the order they are worth raising, each naming the tool that
- * deals with it.
+ * Answering "what should I do tonight" out of the narrower reads means
+ * working out again in the chat what the app has already worked out: what
+ * Today puts up next and why, which exam is closest and how ready the course
+ * is for it. That is where a model invents priorities. This reads everything
+ * once, on the student's own day, runs it through lib/briefing.ts (which is
+ * the app's own logic), and adds `suggestions`: the loose ends in the order
+ * they are worth raising, each naming the tool that deals with it.
  */
 
 function queryFailed(step: string, error: QueryFailure, message: string) {
@@ -57,14 +50,14 @@ function queryFailed(step: string, error: QueryFailure, message: string) {
 
 /**
  * A part of the briefing that lives in a table a project may not have yet
- * (recall, weak points, quizzes). Missing is expected and silent; anything
+ * (weak points, quizzes). Missing is expected and silent; anything
  * else is logged and that part reads as unavailable, because one broken
  * panel is not a reason to refuse the whole briefing.
  */
-function optionalRows(step: string, read: { data: unknown; error: QueryFailure }, tool = 'get_briefing'): Record<string, unknown>[] | null {
+function optionalRows(step: string, read: { data: unknown; error: QueryFailure }): Record<string, unknown>[] | null {
   if (!read.error) return (read.data ?? []) as Record<string, unknown>[];
   if (!isMissingTable(read.error)) {
-    console.error(`[mcp:${tool}] ${step} failed`, { code: read.error.code, message: read.error.message, hint: read.error.hint });
+    console.error(`[mcp:get_briefing] ${step} failed`, { code: read.error.code, message: read.error.message, hint: read.error.hint });
   }
   return null;
 }
@@ -86,29 +79,18 @@ function toCourse(row: Record<string, unknown>): Course {
   };
 }
 
-/**
- * A task row as the app reads it. Every tool that measures finished work
- * reads its rows here: a mapper of its own is how skipped work came to count.
- */
-export function toTask(row: Record<string, unknown>): Task {
+/** A task row as the app reads it. */
+function toTask(row: Record<string, unknown>): Task {
   return {
     id: String(row.id),
     courseId: String(row.course_id ?? ''),
     title: String(row.title ?? ''),
     description: typeof row.description === 'string' ? row.description : '',
-    // Recall reads a kept step's live wording off its task.
-    subtasks: Array.isArray(row.subtasks)
-      ? (row.subtasks as Record<string, unknown>[]).flatMap((step) =>
-          step && typeof step.id === 'string' && typeof step.title === 'string'
-            ? [{ id: step.id, title: step.title, completed: Boolean(step.completed) }]
-            : [],
-        )
-      : [],
     dueDate: (row.due_date as string | null) ?? null,
     priority: row.priority === 'high' ? 'high' : 'normal',
     completed: Boolean(row.completed),
     completedAt: (row.completed_at as string | null) ?? null,
-    // A skipped reading is not a read one, to the pace or to recall.
+    // A skipped reading is not a read one, to the pace.
     completedVia: cleanCompletedVia(row.completed_via, Boolean(row.completed)),
     createdAt: String(row.created_at ?? ''),
     kind: cleanKind(row.kind),
@@ -191,26 +173,12 @@ async function withSegments(supabase: McpSupabaseClient, userId: string, session
  * long and nothing here reads it. Optional: without it the sessions still say
  * what was worked, which is what the app falls back to as well.
  */
-export async function readNoteTimes(supabase: McpSupabaseClient, userId: string, tool?: string) {
+async function readNoteTimes(supabase: McpSupabaseClient, userId: string) {
   const read = await supabase.from('notes').select('task_id, reads').eq('user_id', userId);
-  return (optionalRows('notes read', read, tool) ?? []).map((row) => ({
+  return (optionalRows('notes read', read) ?? []).map((row) => ({
     taskId: (row.task_id as string | null) ?? null,
     reads: cleanReads(row.reads),
   }));
-}
-
-function toRecord(row: Record<string, unknown>): RecallRecord {
-  return {
-    id: String(row.id),
-    key: cleanRecallKey(row.item_key),
-    courseId: String(row.course_id ?? ''),
-    prompt: cleanRecallPrompt(row.prompt),
-    source: cleanRecallSource(row.source),
-    ref: typeof row.ref === 'string' ? row.ref : null,
-    history: sanitizeRecallHistory(row.history),
-    letGo: Boolean(row.let_go),
-    createdAt: String(row.created_at ?? ''),
-  };
 }
 
 function toWeakPoint(row: Record<string, unknown>): WeakPoint {
@@ -340,11 +308,8 @@ export function briefingSuggestions(b: Briefing, term: BriefingTerm | null = nul
   for (const exam of b.coming.filter((c) => c.days <= 7 && c.task.kind === 'exam')) {
     const code = exam.course?.code ?? 'a course';
     const when = exam.days === 0 ? 'today' : exam.days === 1 ? 'tomorrow' : `in ${exam.days} days`;
-    const parts = [
-      exam.recall ? `${exam.recall.settled} of ${exam.recall.kept} kept things settled in recall, ${exam.recall.due} due` : 'nothing kept for recall in the course',
-      exam.openWeakPoints === null ? null : plural(exam.openWeakPoints, 'open weak point'),
-    ].filter(Boolean);
-    out.push(`${code} ${exam.task.title} is ${when}${exam.task.weight ? ` (${exam.task.weight}%)` : ''}: ${parts.join(', ')}. Offer exam prep: get_weak_points and get_recall for the course, then retest the weakest first.`);
+    const weak = exam.openWeakPoints === null ? '' : `: ${plural(exam.openWeakPoints, 'open weak point')}`;
+    out.push(`${code} ${exam.task.title} is ${when}${exam.task.weight ? ` (${exam.task.weight}%)` : ''}${weak}. Offer exam prep: get_weak_points for the course, then retest the most missed first.`);
   }
 
   if (b.pastExams.length > 0) {
@@ -353,10 +318,6 @@ export function briefingSuggestions(b: Briefing, term: BriefingTerm | null = nul
 
   if (b.overdue.length > 0 && !between) {
     out.push(`${plural(b.overdue.length, 'task')} overdue. Before planning anything, ask which are actually done and tick those with complete_tasks; re-date the rest with update_tasks rather than leaving them to pile up.`);
-  }
-
-  if (b.recall.due > 0 && !between) {
-    out.push(`${plural(b.recall.due, 'thing')} due for recall. Offer a round: get_recall, one question at a time with nothing shown first, record_recall after each answer.`);
   }
 
   for (const course of b.gradingWaiting) {
@@ -377,11 +338,11 @@ export function briefingSuggestions(b: Briefing, term: BriefingTerm | null = nul
     .filter((c) => c.openTasks > 0 && (c.daysSinceStudied === null || c.daysSinceStudied >= 7))
     .sort((a, c) => (c.daysSinceStudied ?? Infinity) - (a.daysSinceStudied ?? Infinity))[0];
   if (quiet) {
-    out.push(`${quiet.course.code} has ${plural(quiet.openTasks, 'open task')} and ${quiet.daysSinceStudied === null ? 'no sitting logged this term' : `no sitting in ${quiet.daysSinceStudied} days`}.`);
+    out.push(`${quiet.course.code} has ${plural(quiet.openTasks, 'open task')} and ${quiet.daysSinceStudied === null ? 'no session logged this semester' : `no session in ${quiet.daysSinceStudied} days`}.`);
   }
 
   if (b.noExams) {
-    out.push('No exams are in Akada yet, so nothing is counted down to and recall is not pulled forward before a test. If the student has an outline, add each midterm and final with create_tasks, kind exam, with its weight.');
+    out.push('No exams are in Akada yet, so nothing is counted down to. If the student has an outline, add each midterm and final with create_tasks, kind exam, with its weight.');
   }
 
   const unschemed = b.withoutScheme.filter((c) => b.coming.some((e) => e.task.courseId === c.id));
@@ -462,7 +423,6 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
     coming: b.coming.map((c) => ({
       task: taskOut(c.task, courses),
       days: c.days,
-      recall: c.recall,
       open_weak_points: c.openWeakPoints,
       course_has_grading_scheme: c.hasScheme,
     })),
@@ -482,22 +442,6 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
         last_studied: c.lastStudied,
         days_since_studied: c.daysSinceStudied,
         open_tasks: c.openTasks,
-      })),
-    },
-    recall: {
-      stored: b.recall.stored,
-      due: b.recall.due,
-      // What Today would put in front of the student: the day's few.
-      today_queue: b.recall.queue,
-      by_course: b.recall.byCourse.map((c) => ({
-        course: courseRef(courses.get(c.courseId)),
-        kept: c.kept,
-        settled: c.settled,
-        clear: c.clear,
-        hazy: c.hazy,
-        gone: c.gone,
-        not_asked_yet: c.fresh,
-        due: c.due,
       })),
     },
     reading_backlog: {
@@ -544,7 +488,7 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
 export const GetBriefingInput = z.object({});
 
 export const GET_BRIEFING_DESCRIPTION =
-  'Read where the student stands today, the same reading as Akada’s Today screen: what to do next and why, what is overdue and due this week, coming exams and how ready each course is, hours this week against each course’s goal, what is due for recall, how much reading is left and how long it takes at their pace, quizzes waiting to be marked, grading proposals waiting to be accepted, and the sitting on the timer right now if there is one. Answers "what should I do", "how am I doing", "plan my week", "how long have I been studying". `suggestions` lists the loose ends, most important first.';
+  'Read where the student stands today, the same reading as Akada’s Today screen: what to do next and why, what is overdue and due this week, coming exams and how ready each course is, hours this week against each course’s goal, how much reading is left and how long it takes at their pace, quizzes waiting to be marked, grading proposals waiting to be accepted, and the session on the timer right now if there is one. Answers "what should I do", "how am I doing", "plan my week", "how long have I been studying". `suggestions` lists the loose ends, most important first.';
 
 export async function getBriefingTool(
   token: AuthenticatedToken,
@@ -559,11 +503,10 @@ export async function getBriefingTool(
     const semesterId = settings.semesterId;
     const day = studentDay({ timeZone: settings.timeZone, dayEndingHour: settings.dayEndingHour });
     const live = startRead(readCurrentSession(token, supabase, settings.liveSitting));
-    const [coursesRead, tasksRead, sessionsRead, recallRead, weakRead, quizzesRead, semesterRead, notes] = await Promise.all([
+    const [coursesRead, tasksRead, sessionsRead, weakRead, quizzesRead, semesterRead, notes] = await Promise.all([
       supabase.from('courses').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('sessions').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
-      supabase.from('recall_items').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('weak_points').select('*').eq('user_id', token.userId).eq('status', 'open'),
       // Not semester-scoped, like the Notes shelf; recent ones are the ones
       // that can be waiting on a mark.
@@ -588,21 +531,11 @@ export async function getBriefingTool(
     // the app's last word.
     const current = await live;
     const liveRow = liveSittingSession(current?.reading ?? null);
-    const recallRows = optionalRows('recall read', recallRead);
     const weakRows = optionalRows('weak points read', weakRead);
     const quizRows = optionalRows('quizzes read', quizzesRead);
 
     const term = briefingTerm(optionalRows('semester read', semesterRead)?.[0], tasks, day.today);
 
-    const recall = readRecall({
-      courses,
-      tasks,
-      records: (recallRows ?? []).map(toRecord),
-      today: day.today,
-      dayOf: day.dayOf,
-      sessions,
-      notes,
-    });
     const briefing = readBriefing({
       today: day.today,
       courses,
@@ -610,8 +543,6 @@ export async function getBriefingTool(
       sessions,
       notes,
       live: liveRow && inTerm.has(liveRow.courseId) ? liveRow : null,
-      recall,
-      recallStored: recallRows !== null,
       weakPoints: weakRows ? weakRows.map(toWeakPoint).filter((w) => inTerm.has(w.courseId)) : null,
       quizzes: quizRows ? quizRows.map(toQuiz).filter((q) => !q.courseId || inTerm.has(q.courseId)) : null,
       standing: term?.standing,
@@ -626,7 +557,7 @@ export function registerBriefingTool(server: McpServer, token: AuthenticatedToke
   server.registerTool(
     'get_briefing',
     {
-      title: 'Brief me on the student’s day in Akada',
+      title: 'Read where the student stands today',
       description: GET_BRIEFING_DESCRIPTION,
       inputSchema: GetBriefingInput,
       annotations: { readOnlyHint: true },

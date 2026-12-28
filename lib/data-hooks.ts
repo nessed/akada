@@ -50,6 +50,7 @@ const KEY = {
   notes: 'notes',
   quizzes: 'quizzes',
   weakPoints: 'weak-points',
+  deletedItems: 'deleted-items',
 } as const;
 
 /* ───────── Reads ───────── */
@@ -149,6 +150,12 @@ export function useWeakPoints() {
     error,
     isLoading,
   };
+}
+
+/** What Claude deleted and can still be restored: none, for a list that cannot be read. */
+export function useDeletedItems() {
+  const { data } = useSWR(KEY.deletedItems, () => db.getDeletedItems());
+  return data ?? NONE;
 }
 
 export function useUserSettings() {
@@ -594,6 +601,7 @@ export async function resetAllData() {
     mutate(KEY.notes, { notes: [], available: true }, { revalidate: false }),
     mutate(KEY.quizzes, { quizzes: [], available: true }, { revalidate: false }),
     mutate(KEY.weakPoints, { weakPoints: [], available: true }, { revalidate: false }),
+    mutate(KEY.deletedItems, [], { revalidate: false }),
   ]);
 }
 
@@ -615,6 +623,7 @@ export async function deleteAccountAndData() {
     mutate(KEY.notes, { notes: [], available: true }, { revalidate: false }),
     mutate(KEY.quizzes, { quizzes: [], available: true }, { revalidate: false }),
     mutate(KEY.weakPoints, { weakPoints: [], available: true }, { revalidate: false }),
+    mutate(KEY.deletedItems, [], { revalidate: false }),
   ]);
 }
 
@@ -739,4 +748,21 @@ export async function deleteWeakPointOptimistic(id: string) {
     write: () => db.deleteWeakPoint(id),
     undo: (current, before) => ({ ...current, weakPoints: putBackRow(current.weakPoints, before.weakPoints, id) }),
   });
+}
+
+/**
+ * Puts back one thing Claude deleted. Every list is read again rather than
+ * patched: what came back may have links to rows in the others. The list is
+ * read again after a failure too, since the usual one is that it is already
+ * back.
+ */
+export async function restoreDeletedItem(id: string) {
+  try {
+    await db.restoreDeletedItem(id);
+  } finally {
+    await Promise.allSettled([
+      mutate(KEY.deletedItems),
+      ...[KEY.tasks, KEY.sessions, KEY.notes, KEY.quizzes, KEY.weakPoints].map((key) => mutate(key)),
+    ]);
+  }
 }

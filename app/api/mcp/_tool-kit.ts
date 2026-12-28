@@ -36,7 +36,7 @@ export const COURSE_NOT_THEIRS =
 /**
  * An id a tool takes. Checked here rather than by `z.uuid()`, which also
  * prints its whole pattern into the tool list: about 200 characters a time,
- * some fifty times over, sent with every conversation. What reaches Claude is
+ * some forty times over, sent with every conversation. What reaches Claude is
  * a plain string, and a made-up id is still refused, in words it can act on.
  */
 const UUID = z.uuid();

@@ -109,6 +109,13 @@ export default function PrivacyPage() {
             .
           </li>
           <li>
+            <strong>What happens when it deletes something.</strong>{' '}Akada keeps a copy
+            of a task, session, note, quiz or weak point the assistant deletes, so you can
+            restore it for 30 days in Settings, Claude. After that it cannot be restored,
+            and the copy is deleted. Deleting your data or your account deletes the copies
+            straight away.
+          </li>
+          <li>
             <strong>What goes to the assistant&apos;s company.</strong>{' '}Whatever a tool
             returns in answer to a request is sent to the assistant, so it becomes part
             of your conversation there. From then on it is handled by that company under

@@ -37,9 +37,24 @@ function idFields(schema: z.ZodType, path: string): [string, z.ZodType][] {
   return /[._]ids?$/.test(path) ? [[path, inner]] : [];
 }
 
+const LISTED = [
+  'get_briefing', 'find_course', 'add_courses', 'update_course',
+  'get_tasks', 'create_tasks', 'update_tasks', 'complete_tasks',
+  'log_study_session', 'update_study_session', 'list_study_sessions', 'get_weekly_stats', 'get_focus_pattern',
+  'get_grades', 'set_grading_scheme', 'record_grade',
+  'save_note', 'list_notes', 'get_note', 'update_note',
+  'send_quiz', 'list_quizzes', 'get_quiz', 'grade_quiz',
+  'get_weak_points', 'record_weak_points', 'resolve_weak_point',
+  'delete_items',
+];
+
+test('the list is these tools, and stays small', () => {
+  assert.deepEqual(tools.map(([name]) => name).sort(), [...LISTED].sort());
+});
+
 test('an id is a plain string in the list, and still checked when it arrives', () => {
   const fields = tools.flatMap(([name, tool]) => (tool.inputSchema ? idFields(tool.inputSchema, name) : []));
-  assert.ok(fields.length >= 45, `only ${fields.length} id fields found`);
+  assert.ok(fields.length >= 30, `only ${fields.length} id fields found`);
   for (const [path, schema] of fields) {
     assert.ok(schema.safeParse(REAL).success, path);
     const bad = schema.safeParse('econ-100');

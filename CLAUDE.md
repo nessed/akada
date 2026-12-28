@@ -161,6 +161,11 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   `components/claude/ClaudeSheet.tsx`, the outline message `lib/claude-asks.ts`,
   the permission page `app/api/mcp/authorize`; the listing's text is
   `docs/claude-directory.md`.
+- **What Claude deleted** (a copy kept for 30 days, restored in Settings,
+  Claude) is `lib/deleted-items.ts` for the kinds and what goes with each,
+  `app/api/mcp/delete-tool.ts` saving the copy, `lib/data/restore-deleted.ts`
+  putting it back and `components/settings/DeletedByClaude.tsx`. A connector
+  tool that goes away leaves its name in `app/api/mcp/retired-tools.ts`.
 - **Audio hooks** are `lib/use-*.ts` (`use-aquarium-sound`). Sounds are synthesised in Web Audio, not shipped as
   files, so they work on iOS and offline.
 - **Meeting a goal** is one sentence on the "logged" notice, worked out in
@@ -173,7 +178,8 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   `user_settings.live_sitting`; the snapshot, its reading and the handoff
   rules (`sittingFromSnapshot`, `handoffVerdict`) are `lib/live-sitting.ts`,
   the device's id `lib/device.ts`, the "on your laptop · Take over" dock
-  `components/ElsewhereDock.tsx`, the tool `app/api/mcp/live-tool.ts`.
+  `components/ElsewhereDock.tsx`, the connector's read of it (`current_session`
+  in get_briefing) `app/api/mcp/live-tool.ts`.
 - **What the browser keeps for an account** (the timer, the pending sitting,
   the ledgers) is cleared on sign-out and tied to the account that wrote it
   by `claimDeviceStorage` in `lib/session-cleanup.ts`, called from the

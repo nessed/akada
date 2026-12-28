@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getNoteTool, listNotesTool, recordNoteChecksTool, saveNoteTool, updateNoteTool } from './notes-tools';
+import { getNoteTool, listNotesTool, saveNoteTool, updateNoteTool } from './notes-tools';
 
 type Row = Record<string, unknown>;
 
@@ -65,34 +65,25 @@ test('save_note refuses a course that is not the student’s', async () => {
   assert.equal(db.notes.length, 0);
 });
 
-test('record_note_checks fills the strokes and get_note reads them back', async () => {
+test('get_note reads back what the student got on each check in the app', async () => {
   const db = { courses: [], notes: [] as Row[] };
   const supabase = fakeSupabase(db) as never;
   const saved = read(await saveNoteTool(token, { markdown: NOTE }, supabase)).note as { id: string };
-  const recorded = read(await recordNoteChecksTool(token, { note_id: saved.id, results: [{ index: 0, result: 'got' }, { index: 1, result: 'not_yet' }] }, supabase));
-  assert.deepEqual(recorded.checks, { total: 2, got: 1, not_yet: 1, untried: 0 });
-  assert.deepEqual(db.notes[0].checks, { 0: 'got', 1: 'miss' });
-  const got = read(await getNoteTool(token, { note_id: saved.id, include_markdown: false }, supabase)).note as Record<string, unknown>;
+  db.notes[0].checks = { 0: 'got', 1: 'miss' };
+  const got = read(await getNoteTool(token, { note_id: saved.id }, supabase)).note as Record<string, unknown>;
   const questions = got.check_questions as { question: string; answer: string; result: string | null }[];
   assert.equal(questions[0].question, 'What is g?');
   assert.equal(questions[0].answer, 's/c');
+  assert.equal(questions[0].result, 'got');
   assert.equal(questions[1].result, 'not_yet');
-  assert.equal('markdown' in got, false);
-});
-
-test('record_note_checks names a check that does not exist', async () => {
-  const db = { courses: [], notes: [] as Row[] };
-  const supabase = fakeSupabase(db) as never;
-  const saved = read(await saveNoteTool(token, { markdown: NOTE }, supabase)).note as { id: string };
-  const reply = await recordNoteChecksTool(token, { note_id: saved.id, results: [{ index: 5, result: 'got' }] }, supabase);
-  assert.equal((reply as { isError?: boolean }).isError, true);
+  assert.equal(typeof got.markdown, 'string');
 });
 
 test('update_note appends, and a rewrite drops results past the new count', async () => {
   const db = { courses: [], notes: [] as Row[] };
   const supabase = fakeSupabase(db) as never;
   const saved = read(await saveNoteTool(token, { markdown: NOTE }, supabase)).note as { id: string };
-  await recordNoteChecksTool(token, { note_id: saved.id, results: [{ index: 1, result: 'got' }] }, supabase);
+  db.notes[0].checks = { 1: 'got' };
   await updateNoteTool(token, { note_id: saved.id, append: '> [!CHECK] Third?\n>\n> **Answer:** yes' }, supabase);
   assert.match(String(db.notes[0].markdown), /Third\?/);
   assert.deepEqual(db.notes[0].checks, { 1: 'got' });

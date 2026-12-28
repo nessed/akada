@@ -57,6 +57,8 @@ import {
   sanitizeGrading,
   requireIsoDate,
 } from '@/lib/planner-safety';
+import { DELETED_SHAPE, stillKept, type DeletedItem, type DeletedKind } from '@/lib/deleted-items';
+import { COURSE_GONE, NOT_KEPT } from './restore-deleted';
 
 const KEYS = {
   courses: 'lums.courses',
@@ -70,6 +72,7 @@ const KEYS = {
   notes: 'lums.notes',
   quizzes: 'lums.quizzes',
   weakPoints: 'lums.weakPoints',
+  deletedItems: 'lums.deletedItems',
 } as const;
 
 /**
@@ -83,6 +86,15 @@ type StoredTask = Task & { semesterId: string };
 type StoredSession = Session & { semesterId: string };
 /** Kept from when the app asked about finished readings. Nothing reads it now; it goes with its course or semester. */
 type StoredRecall = { courseId: string; semesterId: string };
+type LocalDeleted = DeletedItem & { row: { id: string; courseId?: string } };
+
+const LOCAL_LISTS: Record<DeletedKind, string> = {
+  task: KEYS.tasks,
+  study_session: KEYS.sessions,
+  note: KEYS.notes,
+  quiz: KEYS.quizzes,
+  weak_point: KEYS.weakPoints,
+};
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
@@ -576,6 +588,27 @@ export class LocalAdapter implements DataProvider {
 
   async deleteWeakPoint(id: string): Promise<void> {
     write(KEYS.weakPoints, read<WeakPoint[]>(KEYS.weakPoints, []).filter((w) => w.id !== id));
+  }
+
+  // ---- Deleted by the connector, which local mode does not have. The list
+  // is here so its place in Settings can be worked on without a database.
+  async getDeletedItems(): Promise<DeletedItem[]> {
+    return read<LocalDeleted[]>(KEYS.deletedItems, [])
+      .filter((item) => stillKept(item.deletedAt))
+      .map(({ row: _row, ...item }) => item);
+  }
+
+  async restoreDeletedItem(id: string): Promise<void> {
+    const kept = read<LocalDeleted[]>(KEYS.deletedItems, []);
+    const item = kept.find((one) => one.id === id);
+    if (!item) throw new Error(NOT_KEPT);
+    if (DELETED_SHAPE[item.kind].needsCourse && !read<StoredCourse[]>(KEYS.courses, []).some((c) => c.id === item.row.courseId)) {
+      throw new Error(COURSE_GONE);
+    }
+    const key = LOCAL_LISTS[item.kind];
+    const rows = read<{ id: string }[]>(key, []);
+    if (!rows.some((row) => row.id === item.row.id)) write(key, [...rows, item.row]);
+    write(KEYS.deletedItems, kept.filter((one) => one.id !== id));
   }
 
   async resetAll(): Promise<void> {
