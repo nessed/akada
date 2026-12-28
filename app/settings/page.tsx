@@ -567,7 +567,7 @@ export default function SettingsPage() {
 
           {/* Not settings, so not a section: the way to the guide and the
               small print, on every section's foot. */}
-          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-muted touch:gap-x-3 touch:gap-y-6">
+          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-muted touch:gap-y-6">
             <Link href="/guide" className="tap hover:text-ink">How Akada works</Link>
             <span aria-hidden>·</span>
             <Link href="/privacy" className="tap hover:text-ink">Privacy</Link>

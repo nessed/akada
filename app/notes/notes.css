@@ -750,3 +750,9 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 }
 /* Under 16px an iPhone zooms the page into a field and leaves it there. */
 :root[data-input='touch'] .notes :is(input, textarea) { font-size: 16px; }
+/* On a phone the save pair sits above the bottom bar, and the note went on
+   showing in the strip between the two. Paper fills it. */
+@media (max-width: 767px) {
+  .notes .editor-foot::after { content: ''; position: absolute; inset: 100% -22px auto; height: calc(96px + env(safe-area-inset-bottom)); background: var(--bg); pointer-events: none; }
+  .notes .nf-left { padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 92%, transparent); }
+}
