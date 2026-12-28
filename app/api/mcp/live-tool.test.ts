@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { snapshotRunning } from '@/lib/live-sitting';
-import { getCurrentSessionTool } from './live-tool';
+import { readCurrentSession } from './live-tool';
 
 type Row = Record<string, unknown>;
 
@@ -22,7 +22,6 @@ function fakeSupabase(tables: Record<string, Row[]>) {
 }
 
 const token = { userId: 'user-1', supabaseAccessToken: 'x' } as never;
-const read = (reply: unknown) => (reply as { structuredContent: Record<string, any> }).structuredContent;
 const T0 = Date.parse('2026-10-13T14:00:00.000Z');
 const MIN = 60 * 1000;
 
@@ -54,9 +53,8 @@ const tables = (live: unknown): Record<string, Row[]> => ({
   tasks: [{ id: 'task-read', user_id: 'user-1', title: 'Read Leviathan' }],
 });
 
-test('get_current_session names the sitting on the clock and works it out to now', async () => {
-  const out = read(await getCurrentSessionTool(token, {}, fakeSupabase(tables(snapshot)) as never, T0 + 75 * MIN));
-  const current = out.current_session;
+test('current_session names the sitting on the clock and works it out to now', async () => {
+  const { current } = (await readCurrentSession(token, fakeSupabase(tables(snapshot)) as never, snapshot, T0 + 75 * MIN))!;
   assert.equal(current.state, 'focus');
   assert.deepEqual(current.course, { id: 'course-pol', code: 'POL 3302', name: 'Political Theory' });
   assert.deepEqual(current.task, { id: 'task-read', title: 'Read Leviathan' });
@@ -64,11 +62,8 @@ test('get_current_session names the sitting on the clock and works it out to now
   assert.equal(current.focus_minutes, 65);
   assert.equal(current.break_minutes, 10);
   assert.deepEqual(current.block_notes, ['hobbes']);
-  assert.match(out.message, /POL 3302 sitting is on the clock/);
-  assert.match(out.message, /do not log it/);
 });
 
-test('get_current_session says nothing is on the clock when nothing is', async () => {
-  const out = read(await getCurrentSessionTool(token, {}, fakeSupabase(tables(null)) as never, T0));
-  assert.equal(out.current_session, null);
+test('nothing is on the clock when nothing is', async () => {
+  assert.equal(await readCurrentSession(token, fakeSupabase(tables(null)) as never, null, T0), null);
 });

@@ -5,20 +5,11 @@ import { shiftDate, weekOf } from '@/lib/student-day';
 import {
   completeTasks,
   createTasks,
-  deleteStudySession,
-  deleteTasks,
-  getGradeProjection,
-  getReadingBacklog,
-  getRecallTool,
+  getGrades,
   getWeeklyStats,
-  keepForRecallTool,
   listStudySessions,
   logStudySession,
   recordGrade,
-  recordRecallTool,
-  reorderCourses,
-  reorderTasks,
-  taskOrder,
   updateStudySession,
   updateTasks,
 } from './route';
@@ -359,203 +350,6 @@ test('create_tasks says why an exam could not be saved on a project without the 
   assert.match(output.content![0].text, /42703/);
 });
 
-/* ── Recall ─────────────────────────────────────────────────────────── */
-
-const RECALL_TABLE = ['id', 'user_id', 'course_id', 'semester_id', 'item_key', 'prompt', 'source', 'ref', 'history', 'let_go', 'created_at', 'updated_at'];
-
-const WITH_RECALL: Record<string, string[]> = { ...MIGRATED, recall_items: RECALL_TABLE };
-
-function recallFixtures(): Record<string, Row[]> {
-  const base = fixtures();
-  base.tasks = [
-    {
-      id: 'reading-1',
-      user_id: 'user-1',
-      semester_id: 'sem-1',
-      course_id: 'course-1',
-      title: 'Read Angell (1912), The Influence of Credit',
-      due_date: null,
-      priority: 'normal',
-      completed: true,
-      completed_at: '2026-09-10T10:00:00.000Z',
-      created_at: '2026-09-01T09:00:00.000Z',
-      subtasks: [],
-    },
-    {
-      id: 'concepts',
-      user_id: 'user-1',
-      semester_id: 'sem-1',
-      course_id: 'course-1',
-      title: 'Limits concepts',
-      due_date: null,
-      priority: 'high',
-      completed: false,
-      completed_at: null,
-      created_at: '2026-09-01T09:00:00.000Z',
-      subtasks: [
-        { id: 's-1', title: '0/0 factor and cancel', completed: true },
-        { id: 's-2', title: '0/0 with a root: conjugate', completed: true },
-        { id: 's-3', title: 'Sign analysis at an asymptote', completed: false },
-      ],
-    },
-  ];
-  base.recall_items = [];
-  // The reading was read on the clock, which is what brings it into recall.
-  base.sessions.push({ id: 'session-read', user_id: 'user-1', semester_id: 'sem-1', course_id: 'course-1', task_id: 'reading-1', date: '2026-09-10', duration_seconds: 2400, note: '' });
-  return base;
-}
-
-type RecallOutput = {
-  isError?: boolean;
-  content?: { text: string }[];
-  structuredContent?: Record<string, unknown>;
-};
-
-// The recall tools refuse a date more than a day from the server's own, so
-// these tests answer on the real day, in UTC, rather than a fixed one.
-const RECALL_TODAY = new Date().toISOString().slice(0, 10);
-function recallDay(offset: number): string {
-  const d = new Date(`${RECALL_TODAY}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + offset);
-  return d.toISOString().slice(0, 10);
-}
-
-test('get_recall reads finished readings even on a project without the recall table', async () => {
-  const output = (await getRecallTool(
-    TOKEN,
-    { include_not_due: false, limit: 20, date: RECALL_TODAY },
-    fakeSupabase(recallFixtures(), MIGRATED),
-  )) as RecallOutput;
-  assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
-  const body = output.structuredContent as { items: { key: string; prompt: string; due: boolean }[]; message?: string };
-  assert.deepEqual(body.items.map((item) => item.key), ['task:reading-1']);
-  assert.equal(body.items[0].prompt, 'Angell (1912), The Influence of Credit');
-  assert.match(body.message ?? '', /schema\.sql/);
-});
-
-test('keep_for_recall keeps lines and ticked steps once each', async () => {
-  const tables = recallFixtures();
-  const supabase = fakeSupabase(tables, WITH_RECALL);
-  const first = (await keepForRecallTool(
-    TOKEN,
-    { course_id: 'course-1', items: ['the three conditions for continuity at a point'], task_id: 'concepts', ticked_steps: true },
-    supabase,
-  )) as RecallOutput;
-  assert.ok(!first.isError, `expected success, got: ${JSON.stringify(first)}`);
-  assert.deepEqual(
-    tables.recall_items.map((row) => [row.source, row.prompt]).sort(),
-    [
-      ['own', 'the three conditions for continuity at a point'],
-      ['step', '0/0 factor and cancel'],
-      ['step', '0/0 with a root: conjugate'],
-    ],
-  );
-
-  const again = (await keepForRecallTool(
-    TOKEN,
-    { course_id: 'course-1', items: ['The three conditions for continuity at a point'], task_id: 'concepts', ticked_steps: true },
-    fakeSupabase(tables, WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(!again.isError);
-  assert.equal(tables.recall_items.length, 3, 'nothing is kept twice');
-});
-
-test('record_recall writes the answers, and a step that is gone comes off its list', async () => {
-  const tables = recallFixtures();
-  await keepForRecallTool(TOKEN, { course_id: 'course-1', task_id: 'concepts', ticked_steps: true }, fakeSupabase(tables, WITH_RECALL));
-
-  const output = (await recordRecallTool(
-    TOKEN,
-    {
-      date: RECALL_TODAY,
-      results: [
-        { key: 'task:reading-1', verdict: 'hazy' },
-        { key: 'step:concepts:s-2', verdict: 'gone' },
-      ],
-    },
-    fakeSupabase(tables, WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
-
-  const reading = tables.recall_items.find((row) => row.item_key === 'task:reading-1')!;
-  assert.deepEqual(reading.history, [{ on: RECALL_TODAY, verdict: 'hazy' }]);
-  assert.equal(reading.source, 'reading');
-
-  const concepts = tables.tasks.find((row) => row.id === 'concepts')!;
-  assert.deepEqual(
-    (concepts.subtasks as { id: string; completed: boolean }[]).map((step) => [step.id, step.completed]),
-    [['s-1', true], ['s-2', false], ['s-3', false]],
-  );
-  const recorded = (output.structuredContent as { recorded: { key: string; next_due_on: string }[] }).recorded;
-  assert.equal(recorded.find((r) => r.key === 'step:concepts:s-2')?.next_due_on, recallDay(1));
-});
-
-test('record_recall refuses a key it is not keeping rather than inventing one', async () => {
-  const output = (await recordRecallTool(
-    TOKEN,
-    { results: [{ key: 'own:made-up', verdict: 'clear' }] },
-    fakeSupabase(recallFixtures(), WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(output.isError);
-  assert.match(output.content![0].text, /get_recall/);
-});
-
-test('record_recall refuses a date that is not today anywhere', async () => {
-  const output = (await recordRecallTool(
-    TOKEN,
-    { date: recallDay(3), results: [{ key: 'task:reading-1', verdict: 'clear' }] },
-    fakeSupabase(recallFixtures(), WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(output.isError);
-  assert.match(output.content![0].text, /not today anywhere/);
-});
-
-test('the device\'s offset decides the day over a date the model carried past midnight', async () => {
-  const tables = recallFixtures();
-  const output = (await recordRecallTool(
-    TOKEN,
-    { date: recallDay(-1), utc_offset_minutes: 0, results: [{ key: 'task:reading-1', verdict: 'clear' }] },
-    fakeSupabase(tables, WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
-  const reading = tables.recall_items.find((row) => row.item_key === 'task:reading-1')!;
-  assert.deepEqual(reading.history, [{ on: RECALL_TODAY, verdict: 'clear' }]);
-});
-
-test('recall reads a finished reading on the student\'s own day, given their offset', async () => {
-  const tables = recallFixtures();
-  // Finished at 20:30 UTC: half past one the next morning in Lahore.
-  tables.tasks[0].completed_at = `${recallDay(-5)}T20:30:00.000Z`;
-  const read = async (utc_offset_minutes?: number) => {
-    const output = (await getRecallTool(
-      TOKEN,
-      { include_not_due: true, limit: 20, utc_offset_minutes },
-      fakeSupabase(tables, WITH_RECALL),
-    )) as RecallOutput;
-    const body = output.structuredContent as { today: string; items: { key: string; due_on: string }[] };
-    return body.items.find((item) => item.key === 'task:reading-1')!.due_on;
-  };
-  assert.equal(await read(), recallDay(-4), 'the day after, in UTC');
-  assert.equal(await read(300), recallDay(-3), 'the day after, in Lahore');
-});
-
-test('get_recall asks about work that was done, not skipped or only ticked', async () => {
-  const tables = recallFixtures();
-  const [read] = tables.tasks;
-  tables.tasks.push(
-    { ...read, id: 'skipped', title: 'Read Waltz (1979)', completed_via: 'skip' },
-    { ...read, id: 'ticked', title: 'Read Keohane (1984)', completed_via: null },
-    { ...read, id: 'from-the-sheet', title: 'Read Carr (1939)', completed_via: 'session' },
-    { ...read, id: 'read-on-a-note', title: 'Read Gilpin (1981)', completed_via: null },
-  );
-  // Time on a skipped reading does not make it read.
-  tables.sessions.push({ ...tables.sessions.at(-1)!, id: 'session-skip', task_id: 'skipped' });
-  tables.notes = [{ id: 'note-1', user_id: 'user-1', task_id: 'read-on-a-note', reads: [{ seconds: 600, words: 2000, at: '2026-09-10T10:00:00Z' }] }];
-  const output = (await getRecallTool(TOKEN, { include_not_due: true, limit: 20 }, fakeSupabase(tables, { ...WITH_RECALL, notes: ['id', 'user_id', 'task_id', 'reads'] }))) as RecallOutput;
-  const keys = (output.structuredContent as { items: { key: string }[] }).items.map((item) => item.key).sort();
-  assert.deepEqual(keys, ['task:from-the-sheet', 'task:read-on-a-note', 'task:reading-1']);
-});
-
 test('get_weekly_stats leaves a skipped task out of the week', async () => {
   const tables = fixtures();
   const [done] = tables.tasks;
@@ -564,60 +358,6 @@ test('get_weekly_stats leaves a skipped task out of the week', async () => {
   const body = output.structuredContent as { totals: { tasks_completed: number }; tasks_completed: { title: string }[] };
   assert.equal(body.totals.tasks_completed, 1);
   assert.deepEqual(body.tasks_completed.map((task) => task.title), ['Read chapter 1']);
-});
-
-test('keep_for_recall brings back a step that was let go, with the answers it had', async () => {
-  const tables = recallFixtures();
-  tables.recall_items.push({
-    id: 'row-1',
-    user_id: 'user-1',
-    semester_id: 'sem-1',
-    course_id: 'course-1',
-    item_key: 'step:concepts:s-1',
-    prompt: '0/0 factor and cancel',
-    source: 'step',
-    ref: 'concepts:s-1',
-    history: [{ on: recallDay(-9), verdict: 'clear' }, { on: recallDay(-6), verdict: 'hazy' }],
-    let_go: true,
-    created_at: `${recallDay(-10)}T10:00:00.000Z`,
-  });
-  const output = (await keepForRecallTool(
-    TOKEN,
-    { course_id: 'course-1', task_id: 'concepts', ticked_steps: true },
-    fakeSupabase(tables, WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
-  const body = output.structuredContent as { kept: { key: string }[]; brought_back: { key: string }[] };
-  assert.deepEqual(body.kept.map((row) => row.key), ['step:concepts:s-2']);
-  assert.deepEqual(body.brought_back.map((row) => row.key), ['step:concepts:s-1']);
-  const revived = tables.recall_items.find((row) => row.item_key === 'step:concepts:s-1')!;
-  assert.equal(revived.let_go, false);
-  assert.equal((revived.history as unknown[]).length, 2, 'its answers are still there');
-});
-
-test('keep_for_recall treats the second copy of a reading as the reading already kept', async () => {
-  const tables = recallFixtures();
-  tables.tasks.push({
-    ...tables.tasks[0],
-    id: 'reading-2',
-    title: 'Angell (1912) — done with Claude',
-    completed_at: '2026-09-12T10:00:00.000Z',
-  });
-  tables.sessions.push({ ...tables.sessions.at(-1)!, id: 'session-read-2', task_id: 'reading-2' });
-  const output = (await keepForRecallTool(
-    TOKEN,
-    { course_id: 'course-1', task_id: 'reading-2', ticked_steps: false },
-    fakeSupabase(tables, WITH_RECALL),
-  )) as RecallOutput;
-  assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
-  assert.match((output.structuredContent as { message: string }).message, /already being kept/);
-  assert.equal(tables.recall_items.length, 0, 'no second row for the same reading');
-
-  // Skipped, there is nothing to ask for, and saying it was kept would be wrong.
-  tables.tasks.push({ ...tables.tasks[0], id: 'reading-3', title: 'Read Waltz (1979)', completed_via: 'skip' });
-  const skipped = (await keepForRecallTool(TOKEN, { course_id: 'course-1', task_id: 'reading-3', ticked_steps: false }, fakeSupabase(tables, WITH_RECALL))) as RecallOutput;
-  assert.ok(skipped.isError);
-  assert.equal(tables.recall_items.length, 0);
 });
 
 /* ── A sitting with a practice score ─────────────────────────────────── */
@@ -845,10 +585,10 @@ test('record_grade keeps every mark when several calls for one course arrive tog
   assert.deepEqual((db.courses[0].assessments as Row[]).map((row) => row.score), [8, 9, 7, 40, 81]);
 });
 
-test('get_grade_projection solves for the final with the rest at the average so far', async () => {
+test('get_grades solves for the final with the rest at the average so far', async () => {
   const db = gradedFixtures();
   (db.courses[0].assessments as Row[]).find((row) => row.id === 'mid')!.score = 35; // 70%
-  const output = (await getGradeProjection(
+  const output = (await getGrades(
     TOKEN,
     { course_id: COURSE_ID, target_percent: 80, solve_for: 'final' },
     fakeSupabase(db, GRADED_SCHEMA),
@@ -866,69 +606,32 @@ test('get_grade_projection solves for the final with the rest at the average so 
   assert.equal(body.ceiling_percent, 89);
 });
 
-test('get_grade_projection says when a target is out of reach', async () => {
+test('get_grades says when a target is out of reach', async () => {
   const db = gradedFixtures();
   (db.courses[0].assessments as Row[]).find((row) => row.id === 'mid')!.score = 10;
-  const output = (await getGradeProjection(TOKEN, { course_id: COURSE_ID, target_percent: 95 }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  const output = (await getGrades(TOKEN, { course_id: COURSE_ID, target_percent: 95 }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
   const target = output.structuredContent!.target as Record<string, unknown>;
   assert.equal(target.status, 'out_of_reach');
 });
 
-test('get_grade_projection will not solve for a component already marked', async () => {
-  const output = (await getGradeProjection(
+test('get_grades reads a waiting proposal and a course with no scheme, and only a target needs one', async () => {
+  const db = gradedFixtures();
+  const grading = { rules: [], proposed: { assessments: [{ id: 'p1', label: 'Final', weight: 100, score: null, outOf: 100 }], rules: [], source: 'Outline p.2', proposedAt: '2026-09-01T00:00:00Z' } };
+  db.courses[0] = { ...db.courses[0], assessments: [], grading };
+  const read = (await getGrades(TOKEN, { course_id: COURSE_ID }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  assert.equal(read.isError, undefined, read.content[0].text);
+  assert.match(JSON.stringify(read.structuredContent!.pending), /Final/);
+  const aimed = (await getGrades(TOKEN, { course_id: COURSE_ID, target_percent: 80 }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  assert.equal(aimed.isError, true);
+});
+
+test('get_grades will not solve for a component already marked', async () => {
+  const output = (await getGrades(
     TOKEN,
     { course_id: COURSE_ID, target_percent: 80, solve_for: 'Quiz 1' },
     fakeSupabase(gradedFixtures(), GRADED_SCHEMA),
   )) as Reply;
   assert.equal(output.isError, true);
-});
-
-// ---- Deleting ----
-
-const TASK_A = '22222222-2222-4222-8222-222222222222';
-const TASK_B = '33333333-3333-4333-8333-333333333333';
-const SESSION_A = '44444444-4444-4444-8444-444444444444';
-
-function deletable(): Record<string, Row[]> {
-  const db = gradedFixtures();
-  db.courses.push({ id: 'course-old', user_id: 'user-1', semester_id: 'sem-0', code: 'HIST100', name: 'Old', weekly_goal_hours: 3 });
-  db.tasks = [
-    { id: TASK_A, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: 'Read Sen ch. 1', due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-09-01T00:00:00.000Z' },
-    { id: TASK_B, user_id: 'user-1', semester_id: 'sem-0', course_id: 'course-old', title: 'Old essay', due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-01-01T00:00:00.000Z' },
-  ];
-  db.sessions = [
-    { id: SESSION_A, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, task_id: null, date: '2026-09-20', duration_seconds: 2700, note: 'twice' },
-  ];
-  return db;
-}
-
-test('delete_tasks deletes a task in the active semester', async () => {
-  const db = deletable();
-  const output = (await deleteTasks(TOKEN, { task_ids: [TASK_A] }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  assert.equal(output.isError, undefined, output.content[0].text);
-  assert.deepEqual(db.tasks.map((row) => row.id), [TASK_B]);
-});
-
-test('delete_tasks deletes nothing when any id is outside the active semester', async () => {
-  const db = deletable();
-  const output = (await deleteTasks(TOKEN, { task_ids: [TASK_A, TASK_B] }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  assert.equal(output.isError, true);
-  assert.equal(db.tasks.length, 2);
-});
-
-test('delete_study_session removes the sitting and says which one it was', async () => {
-  const db = deletable();
-  const output = (await deleteStudySession(TOKEN, { session_id: SESSION_A }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  assert.equal(output.isError, undefined, output.content[0].text);
-  assert.equal(db.sessions.length, 0);
-  assert.equal((output.structuredContent!.deleted as Row).duration_minutes, 45);
-});
-
-test('delete_study_session refuses a session it cannot find', async () => {
-  const db = deletable();
-  const output = (await deleteStudySession(TOKEN, { session_id: TASK_A }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  assert.equal(output.isError, true);
-  assert.equal(db.sessions.length, 1);
 });
 
 // ---- Study session history ----
@@ -939,7 +642,8 @@ const OTHER_COURSE = '55555555-5555-4555-8555-555555555555';
 // student whose rows sit in the same semester and course ids, so only the
 // user_id filter keeps them out.
 function history(): Record<string, Row[]> {
-  const db = deletable();
+  const db = gradedFixtures();
+  db.courses.push({ id: 'course-old', user_id: 'user-1', semester_id: 'sem-0', code: 'HIST100', name: 'Old', weekly_goal_hours: 3 });
   db.courses.push({ id: OTHER_COURSE, user_id: 'user-1', semester_id: 'sem-1', code: 'MATH200', name: 'Linear Algebra', weekly_goal_hours: 4 });
   const sitting = (id: string, course_id: string, date: string, extra: Row = {}): Row => ({
     id, user_id: 'user-1', semester_id: 'sem-1', course_id, task_id: null, date, duration_seconds: 1800, note: id, ...extra,
@@ -1018,78 +722,11 @@ test('list_study_sessions never shows another student\'s sessions, or another se
 
 // ---- Ordering ----
 
-const COURSE_A = '66666666-6666-4666-8666-666666666661';
-const COURSE_B = '66666666-6666-4666-8666-666666666662';
-const COURSE_C = '66666666-6666-4666-8666-666666666663';
-const ORDERED_SCHEMA: Record<string, string[]> = { ...SCHEMA, courses: [...SCHEMA.courses, 'sort_order', 'created_at'] };
-
-function ordered(): Record<string, Row[]> {
-  const course = (id: string, code: string, sort_order: number, created_at: string, extra: Row = {}): Row => ({
-    id, user_id: 'user-1', semester_id: 'sem-1', code, name: code, weekly_goal_hours: 3, sort_order, created_at, ...extra,
-  });
-  return {
-    user_settings: [{ user_id: 'user-1', active_semester_id: 'sem-1' }],
-    courses: [
-      course(COURSE_A, 'AAA', 0, '2026-09-01'),
-      course(COURSE_B, 'BBB', 1, '2026-09-02'),
-      course(COURSE_C, 'CCC', 2, '2026-09-03'),
-      course('theirs', 'ZZZ', 0, '2026-09-01', { user_id: 'user-2' }),
-    ],
-    sessions: [],
-    tasks: [],
-  };
-}
-
-const positions = (db: Record<string, Row[]>) =>
-  db.courses.filter((c) => c.user_id === 'user-1').sort((a, b) => (a.sort_order as number) - (b.sort_order as number)).map((c) => c.code);
-
-test('reorder_courses writes the whole order, and a partial list puts those first', async () => {
-  const db = ordered();
-  const output = (await reorderCourses(TOKEN, { course_ids: [COURSE_C] }, fakeSupabase(db, ORDERED_SCHEMA))) as Reply;
-  assert.equal(output.isError, undefined, output.content[0].text);
-  assert.deepEqual(positions(db), ['CCC', 'AAA', 'BBB']);
-  assert.deepEqual((output.structuredContent!.courses as Row[]).map((c) => c.code), ['CCC', 'AAA', 'BBB']);
-  assert.equal(db.courses.find((c) => c.id === 'theirs')!.sort_order, 0);
-});
-
-test('reorder_courses writes nothing for a course outside the semester, or named twice', async () => {
-  const db = ordered();
-  const foreign = (await reorderCourses(TOKEN, { course_ids: [COURSE_B, '77777777-7777-4777-8777-777777777777'] }, fakeSupabase(db, ORDERED_SCHEMA))) as Reply;
-  assert.equal(foreign.isError, true);
-  const twice = (await reorderCourses(TOKEN, { course_ids: [COURSE_B, COURSE_B] }, fakeSupabase(db, ORDERED_SCHEMA))) as Reply;
-  assert.equal(twice.isError, true);
-  assert.deepEqual(positions(db), ['AAA', 'BBB', 'CCC']);
-});
-
-test('reorder_courses says the schema needs running on a project without sort_order', async () => {
-  const db = ordered();
-  db.courses.forEach((c) => { delete c.sort_order; delete c.created_at; });
-  const output = (await reorderCourses(TOKEN, { course_ids: [COURSE_B] }, fakeSupabase(db))) as Reply;
-  assert.equal(output.isError, true);
-  assert.match(output.content[0].text, /schema\.sql/);
-});
-
-test('get_tasks orders by due date, by what matters, or newest first', () => {
-  const task = (id: string, due_date: string | null, priority: 'high' | 'normal', created_at: string) =>
-    ({ id, due_date, priority, created_at }) as Parameters<ReturnType<typeof taskOrder>>[0];
-  const list = [
-    task('late-normal', '2026-10-20', 'normal', '2026-09-03'),
-    task('undated-high', null, 'high', '2026-09-01'),
-    task('soon-normal', '2026-10-01', 'normal', '2026-09-02'),
-    task('late-high', '2026-10-15', 'high', '2026-09-04'),
-  ];
-  const order = (sort: 'due' | 'priority' | 'newest') => [...list].sort(taskOrder(sort)).map((t) => t.id);
-  assert.deepEqual(order('due'), ['soon-normal', 'late-high', 'late-normal', 'undated-high']);
-  assert.deepEqual(order('priority'), ['late-high', 'undated-high', 'soon-normal', 'late-normal']);
-  assert.deepEqual(order('newest'), ['late-high', 'late-normal', 'soon-normal', 'undated-high']);
-  // Inside one date the Tasks screen has the oldest first, week one's chapter before week two's.
-  const sameDay = [task('second', '2026-10-01', 'normal', '2026-09-02'), task('first', '2026-10-01', 'normal', '2026-09-01')];
-  assert.deepEqual(sameDay.sort(taskOrder('due')).map((t) => t.id), ['first', 'second']);
-  assert.deepEqual([...sameDay].reverse().sort(taskOrder('priority')).map((t) => t.id), ['first', 'second']);
-});
-
 // ---- Ticking ----
 
+const T1 = '88888888-8888-4888-8888-888888888881';
+const T2 = '88888888-8888-4888-8888-888888888882';
+const T3 = '88888888-8888-4888-8888-888888888883';
 const TICK_SCHEMA = { ...GRADED_SCHEMA, tasks: [...GRADED_SCHEMA.tasks, 'completed_via'] };
 
 test('ticking takes a skip off, and leaves work that was already done where it was', async () => {
@@ -1130,154 +767,6 @@ test('a tick works on a project without completed_via', async () => {
   assert.equal(db.tasks[0].completed, true);
 });
 
-// ---- Task order ----
-
-const T1 = '88888888-8888-4888-8888-888888888881';
-const T2 = '88888888-8888-4888-8888-888888888882';
-const T3 = '88888888-8888-4888-8888-888888888883';
-const T_DONE = '88888888-8888-4888-8888-888888888884';
-const T_OTHER = '88888888-8888-4888-8888-888888888885';
-const ARRANGED_SCHEMA: Record<string, string[]> = {
-  ...GRADED_SCHEMA,
-  courses: [...GRADED_SCHEMA.courses, 'sort_order', 'created_at'],
-  tasks: [...GRADED_SCHEMA.tasks, 'sort_order'],
-};
-
-// Nothing placed yet, so the course reads in "what matters": the high
-// priority one first, then soonest due.
-function arrangeable(): Record<string, Row[]> {
-  const db = gradedFixtures();
-  db.courses.push({ id: OTHER_COURSE, user_id: 'user-1', semester_id: 'sem-1', code: 'MATH200', name: 'Linear Algebra', weekly_goal_hours: 4, assessments: [], grading: null });
-  const task = (id: string, title: string, extra: Row = {}): Row => ({
-    id, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title, due_date: null, priority: 'normal',
-    completed: false, completed_at: null, created_at: '2026-09-01T00:00:00.000Z', ...extra,
-  });
-  db.tasks = [
-    task(T1, 'Problem set', { due_date: '2026-10-01' }),
-    task(T2, 'Midterm prep', { priority: 'high', due_date: '2026-10-20' }),
-    task(T3, 'Read ch. 4', { due_date: '2026-10-05' }),
-    task(T_DONE, 'Quiz 1', { completed: true, completed_at: '2026-09-20T00:00:00.000Z' }),
-    task(T_OTHER, 'Matrix drills', { course_id: OTHER_COURSE }),
-  ];
-  return db;
-}
-
-const placed = (db: Record<string, Row[]>) =>
-  db.tasks.filter((t) => t.course_id === COURSE_ID && !t.completed)
-    .sort((a, b) => (a.sort_order as number) - (b.sort_order as number)).map((t) => t.title);
-
-test('reorder_tasks puts the named tasks first and keeps the rest in the order they read', async () => {
-  const db = arrangeable();
-  const output = (await reorderTasks(TOKEN, { course_id: COURSE_ID, task_ids: [T3] }, fakeSupabase(db, ARRANGED_SCHEMA))) as Reply;
-  assert.equal(output.isError, undefined, output.content[0].text);
-  assert.deepEqual(placed(db), ['Read ch. 4', 'Midterm prep', 'Problem set']);
-  assert.deepEqual((output.structuredContent!.tasks as Row[]).map((t) => t.title), ['Read ch. 4', 'Midterm prep', 'Problem set']);
-  assert.equal(db.tasks.find((t) => t.id === T_DONE)!.sort_order, undefined);
-  assert.equal(db.tasks.find((t) => t.id === T_OTHER)!.sort_order, undefined);
-
-  // And a second move reads the first one back as the order to keep.
-  await reorderTasks(TOKEN, { course_id: COURSE_ID, task_ids: [T1] }, fakeSupabase(db, ARRANGED_SCHEMA));
-  assert.deepEqual(placed(db), ['Problem set', 'Read ch. 4', 'Midterm prep']);
-});
-
-test('reorder_tasks writes nothing for a finished task, another course\'s, or one named twice', async () => {
-  const db = arrangeable();
-  for (const task_ids of [[T1, T_DONE], [T1, T_OTHER], [T1, T1]]) {
-    const output = (await reorderTasks(TOKEN, { course_id: COURSE_ID, task_ids }, fakeSupabase(db, ARRANGED_SCHEMA))) as Reply;
-    assert.equal(output.isError, true, task_ids.join(','));
-  }
-  assert.ok(db.tasks.every((t) => t.sort_order === undefined));
-});
-
-test('reorder_tasks will not touch another student\'s course', async () => {
-  const db = arrangeable();
-  const output = (await reorderTasks({ ...TOKEN, userId: 'user-2' }, { course_id: COURSE_ID, task_ids: [T1] }, fakeSupabase(db, ARRANGED_SCHEMA))) as Reply;
-  assert.equal(output.isError, true);
-  assert.ok(db.tasks.every((t) => t.sort_order === undefined));
-});
-
-test('reorder_tasks says the schema needs running on a project without tasks.sort_order', async () => {
-  const output = (await reorderTasks(TOKEN, { course_id: COURSE_ID, task_ids: [T1] }, fakeSupabase(arrangeable(), GRADED_SCHEMA))) as Reply;
-  assert.equal(output.isError, true);
-  assert.match(output.content[0].text, /schema\.sql/);
-});
-
-test('get_tasks reads "mine" course by course, placed tasks first, the rest by what matters', () => {
-  const task = (id: string, course: string, priority: 'high' | 'normal', due_date: string | null, completed = false) =>
-    ({ id, course: { id: course }, priority, due_date, completed, created_at: '2026-09-01' }) as Parameters<ReturnType<typeof taskOrder>>[0];
-  const list = [
-    task('b-unplaced', 'B', 'normal', '2026-10-01'),
-    task('a-unplaced-high', 'A', 'high', '2026-10-30'),
-    task('a-second', 'A', 'normal', null),
-    task('a-first', 'A', 'normal', '2026-12-01'),
-    task('a-done', 'A', 'high', '2026-09-01', true),
-    task('b-first', 'B', 'normal', null),
-  ];
-  const arranged = {
-    courseRank: new Map([['A', 0], ['B', 1]]),
-    position: new Map([['a-first', 0], ['a-second', 1], ['b-first', 0]]),
-  };
-  assert.deepEqual([...list].sort(taskOrder('mine', arranged)).map((t) => t.id), [
-    'a-first', 'a-second', 'a-unplaced-high', 'b-first', 'b-unplaced', 'a-done',
-  ]);
-});
-
-// ---- Reading backlog ----
-
-const inDays = (n: number) => shiftDate(utcToday(), n);
-
-function reading(id: string, patch: Row): Row {
-  return { id, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: id, due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-09-01T00:00:00.000Z', kind: 'reading', pages: null, weight: null, ...patch };
-}
-
-test('get_reading_backlog times the backlog at the pace the student has shown', async () => {
-  const db = gradedFixtures();
-  db.tasks = [
-    // Three readings finished at 30 pages an hour each (PACE_MIN_PAIRS is
-    // three): 90 pages over three logged hours.
-    reading('done', { completed: true, pages: 30 }),
-    reading('done2', { completed: true, pages: 30 }),
-    reading('done3', { completed: true, pages: 30 }),
-    reading('soon', { pages: 45, due_date: inDays(2) }),
-    reading('later', { pages: 90, due_date: inDays(30) }),
-    reading('loose', { pages: 30 }),
-    reading('nopages', { due_date: inDays(1) }),
-  ];
-  db.sessions = ['done', 'done2', 'done3'].map((task_id, i) => ({ id: `s${i}`, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, task_id, date: inDays(-3 - i), duration_seconds: 3600, note: '' }));
-  const output = (await getReadingBacklog(TOKEN, { by_date: inDays(4) }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  assert.equal(output.isError, undefined, output.content[0].text);
-  const body = output.structuredContent!;
-  assert.deepEqual(body.pace, { pages_per_hour: 30, measured: true, based_on: { pages_read: 90, hours_logged: 3 } });
-  assert.deepEqual(body.totals, { readings: 2, pages: 45, hours: 1.5, without_pages: 1 });
-  assert.equal(body.days_left, 5);
-  assert.deepEqual(body.undated, { readings: 1, pages: 30, hours: 1, without_pages: 0 });
-});
-
-test('get_reading_backlog leaves skipped pages out of the pace', async () => {
-  const db = gradedFixtures();
-  const done = ['one', 'two', 'three'];
-  db.tasks = [
-    ...done.map((id) => reading(id, { completed: true, pages: 30, completed_via: null })),
-    reading('skipped', { completed: true, pages: 300, completed_via: 'skip' }),
-    reading('next', { pages: 30 }),
-  ];
-  db.sessions = [...done, 'skipped'].map((task_id, i) => ({ id: `s${i}`, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, task_id, date: inDays(-3), duration_seconds: 3600, note: '' }));
-  const output = (await getReadingBacklog(TOKEN, {}, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  const pace = output.structuredContent!.pace as { based_on: Row };
-  assert.deepEqual(pace.based_on, { pages_read: 90, hours_logged: 3 });
-});
-
-test('get_reading_backlog does not call the default rate the student’s pace', async () => {
-  const db = gradedFixtures();
-  db.tasks = [reading('one', { pages: 40 })];
-  const output = (await getReadingBacklog(TOKEN, {}, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
-  const body = output.structuredContent!;
-  assert.equal((body.pace as Row).measured, false);
-  assert.match(String(body.message), /default 20 pages an hour/);
-});
-
-/* ── The student's own day, off the clock the app stored ─────────────── */
-
 const WITH_CLOCK: Record<string, string[]> = {
   ...WITH_SCORES,
   user_settings: [...SCHEMA.user_settings, 'time_zone', 'day_ending_hour'],
@@ -1317,23 +806,12 @@ test('get_weekly_stats counts a reading ticked after midnight on the day the stu
   const tables = fixtures();
   tables.user_settings[0].time_zone = 'Asia/Karachi';
   const last = weekOf(dayIn('Asia/Karachi'), -1).from;
-  const row = { user_id: 'user-1', semester_id: 'sem-1', course_id: 'course-1' };
-  const sat = (date: string, seconds: number, taskId: string | null = null) =>
-    ({ ...row, id: `s-${date}`, task_id: taskId, date, duration_seconds: seconds, note: '' });
-  // Two days of hours, the banked day off, and a fourth from a timed reading
-  // ticked at 1:30am on the Monday, which is still the Sunday before in UTC.
-  tables.sessions = [
-    sat(shiftDate(last, -3), 19 * 60, 'reading'),
-    ...[1, 2].map((day) => sat(shiftDate(last, day), 3600)),
-  ];
-  tables.tasks = [{
-    ...row, id: 'reading', title: 'Chapter 1', completed: true, pages: 12,
-    completed_at: `${shiftDate(last, -1)}T20:30:00.000Z`, created_at: `${shiftDate(last, -9)}T09:00:00.000Z`,
-  }];
-  const output = (await getWeeklyStats(TOKEN, { week_offset: 0 }, fakeSupabase(tables, WITH_CLOCK))) as {
-    structuredContent?: { weekly_run_best: number };
-  };
-  assert.equal(output.structuredContent?.weekly_run_best, 1, JSON.stringify(output));
+  // Ticked at 1:30am on the Monday, which is still the Sunday before in UTC.
+  tables.tasks[0].completed_at = `${shiftDate(last, -1)}T20:30:00.000Z`;
+  const ticked = async (week_offset: number) =>
+    ((await getWeeklyStats(TOKEN, { week_offset }, fakeSupabase(tables, WITH_CLOCK))) as Reply).structuredContent!.totals as { tasks_completed: number };
+  assert.equal((await ticked(-1)).tasks_completed, 1);
+  assert.equal((await ticked(-2)).tasks_completed, 0);
 });
 
 test('a project without the clock columns still dates in UTC, as before', async () => {

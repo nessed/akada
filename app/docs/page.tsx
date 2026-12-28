@@ -87,7 +87,7 @@ export default function DocsPage() {
           <li>&ldquo;Log two hours on CS 200 from this afternoon.&rdquo;</li>
           <li>&ldquo;I got 17 out of 20 on the second quiz in PSY 101, write it in.&rdquo;</li>
           <li>&ldquo;What do I need on the final to get an A-?&rdquo;</li>
-          <li>&ldquo;Quiz me on what&apos;s due for recall today.&rdquo;</li>
+          <li>&ldquo;Quiz me on what I keep getting wrong in MATH 101.&rdquo;</li>
           <li>&ldquo;Make a ten-question quiz from my notes on chapter 4 and send it to Akada.&rdquo;</li>
         </ul>
       </Section>
@@ -113,14 +113,19 @@ export default function DocsPage() {
       <Section id="access" title="What connecting allows">
         <p>
           Claude can read everything in your planner: courses, tasks, study sessions,
-          grades, recall, notes and quizzes. It can add to them, change them, and
-          permanently delete them. It cannot see anyone else&apos;s planner, your password,
+          grades, notes, quizzes and weak points. It can add to them, change them, and
+          delete them when you ask. It cannot see anyone else&apos;s planner, your password,
           or your account settings, and it cannot delete your account.
+        </p>
+        <p>
+          When Claude deletes a task, session, note, quiz or weak point, you can restore it
+          for 30 days in <strong>Settings</strong>, <strong>Claude</strong>. A course with no
+          hours or marks in it can be deleted too, and that cannot be undone.
         </p>
         <p>
           Each action below has a label. <strong>Reads</strong> only looks.{' '}
           <strong>Changes</strong> writes something you can change back.{' '}
-          <strong>Deletes</strong>{' '}removes or replaces something for good. In
+          <strong>Deletes</strong>{' '}removes something, or writes over it. In
           Claude&apos;s Connectors settings you can set any of them to{' '}
           <strong>Needs approval</strong> so Claude asks you first, or switch it off.
         </p>

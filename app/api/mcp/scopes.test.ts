@@ -24,7 +24,6 @@ function toolsFor(scope: string) {
 
 test('every tool carries a title and the annotation its verb calls for', () => {
   const tools = toolsFor(`${READ_SCOPE} ${WRITE_SCOPE}`);
-  assert.ok(Object.keys(tools).length >= 36);
   for (const [name, tool] of Object.entries(tools)) {
     assert.ok(tool.title, `${name} has no title`);
     // Claude's directory reads these two off the annotations.
@@ -50,7 +49,7 @@ test('a read-only grant exposes only the read-only tools', () => {
   for (const [name, tool] of Object.entries(tools)) {
     assert.equal(tool.enabled, tool.annotations?.readOnlyHint === true, name);
   }
-  assert.equal(tools.delete_course.enabled, false);
+  assert.equal(tools.delete_items.enabled, false);
   assert.equal(tools.get_tasks.enabled, true);
 });
 

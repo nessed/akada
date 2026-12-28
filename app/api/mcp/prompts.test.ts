@@ -74,7 +74,7 @@ test('the server carries the app icon, as absolute URLs off the site', async () 
 test('every prompt is offered on a full grant, and the writing ones are held back on a read-only one', async () => {
   const full = await connect(`${READ_SCOPE} ${WRITE_SCOPE}`);
   const listed = (await full.call('prompts/list')).result?.prompts as { name: string; title: string }[];
-  assert.deepEqual(listed.map((p) => p.name).sort(), ['exam_prep', 'import_outline', 'log_sitting', 'plan_week', 'recall_round', 'study_now']);
+  assert.deepEqual(listed.map((p) => p.name).sort(), ['exam_prep', 'import_outline', 'log_sitting', 'plan_week', 'study_now', 'test_me']);
   // /docs lists them by the same names and titles Claude shows.
   assert.deepEqual(
     PROMPTS.map((p) => [p.name, p.title]).sort(),
@@ -84,6 +84,20 @@ test('every prompt is offered on a full grant, and the writing ones are held bac
   const readOnly = await connect(READ_SCOPE);
   const offered = ((await readOnly.call('prompts/list')).result?.prompts as { name: string }[]).map((p) => p.name).sort();
   assert.deepEqual(offered, PROMPTS.filter((p) => !p.writes).map((p) => p.name).sort());
+});
+
+test('nothing Claude reads names a tool that is not there', async () => {
+  const { init, call } = await connect(`${READ_SCOPE} ${WRITE_SCOPE}`);
+  const tools = (await call('tools/list')).result?.tools as { name: string }[];
+  const names = new Set(tools.map((tool) => tool.name));
+  const prompts = (await call('prompts/list')).result?.prompts as { name: string; arguments?: { name: string }[] }[];
+  const texts = [String(init.result?.instructions), JSON.stringify(tools)];
+  for (const prompt of prompts) {
+    const args = Object.fromEntries((prompt.arguments ?? []).map((arg) => [arg.name, arg.name === 'minutes' ? '45' : 'POL 100']));
+    texts.push(JSON.stringify((await call('prompts/get', { name: prompt.name, arguments: args })).result));
+  }
+  const named = texts.join(' ').match(/\b(?:get|find|list|add|create|update|complete|delete|record|resolve|reopen|reorder|send|grade|save|log|set|keep_for)_[a-z_]+/g) ?? [];
+  assert.deepEqual([...new Set(named)].filter((name) => !names.has(name)), []);
 });
 
 test('a prompt names the course, the tools, and the rules that stop a model guessing', async () => {
@@ -96,10 +110,11 @@ test('a prompt names the course, the tools, and the rules that stop a model gues
   assert.match(outline, /Do not call any tool.*until a file is actually attached/s);
   assert.match(outline, /kind exam with its weight/);
 
-  const recall = await text('recall_round', { course: 'POL 100' });
-  assert.match(recall, /Wait for my answer/);
-  assert.match(recall, /record_recall/);
-  assert.doesNotMatch(await text('recall_round'), /find_course/);
+  const test = await text('test_me', { course: 'POL 100' });
+  assert.match(test, /Wait for my answer/);
+  assert.match(test, /get_weak_points for it/);
+  assert.match(test, /resolve_weak_point.*record_weak_points/s);
+  assert.doesNotMatch(await text('test_me'), /find_course/);
 
   assert.match(await text('study_now', { minutes: '45' }), /45 minutes/);
   assert.match(await text('study_now', { minutes: 'ages' }), /some time/);

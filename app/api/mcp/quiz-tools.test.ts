@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gradeQuizTool } from './quiz-tools';
+import { gradeQuizTool, settledWeakPoints } from './quiz-tools';
 
 type Row = Record<string, unknown>;
 type Reply = { isError?: boolean; content: { text: string }[] };
@@ -68,4 +68,24 @@ test('grade_quiz keeps both when two answers are marked at the same moment', asy
   await Promise.all([1, 2].map((number) => gradeQuizTool(token, { quiz_id: QUIZ, grades: [{ number, score: number, feedback: '' }] }, fakeSupabase(quiz))));
   const [marked] = quiz.attempts as Sitting[];
   assert.deepEqual([marked.marks?.['0']?.score, marked.marks?.['1']?.score], [1, 2]);
+});
+
+test('a weak point is settled by full marks just given, on every question tied to it', () => {
+  const [A, B] = ['weak-a', 'weak-b'];
+  const written = (weakPointId?: string) => ({ kind: 'open' as const, prompt: 'Q', options: [], answer: -1, marks: 2, weakPointId });
+  const choice = (weakPointId: string) => ({ prompt: 'Q', options: ['x', 'y'], answer: 1, weakPointId });
+  const settled = (questions: unknown[], picks: number[], marks: Record<string, number>, just: number[], unclear?: number[]) =>
+    settledWeakPoints(
+      questions as never,
+      { at: 'x', picks, score: 0, total: 0, unclear, marks: Object.fromEntries(Object.entries(marks).map(([i, score]) => [i, { score, outOf: 2, feedback: '' }])) },
+      new Set(just),
+    );
+  assert.deepEqual(settled([written(A), written(B), written()], [-1, -1, -1], { 0: 2, 1: 1.5, 2: 2 }, [0, 1, 2]), [A]);
+  // Two questions on one point: both have to be right, and marked.
+  assert.deepEqual(settled([written(A), written(A)], [-1, -1], { 0: 2 }, [0]), []);
+  assert.deepEqual(settled([written(A), choice(A)], [-1, 0], { 0: 2 }, [0]), []);
+  assert.deepEqual(settled([written(A), choice(A)], [-1, 1], { 0: 2 }, [0]), [A]);
+  // Flagged unclear says nothing; settled by an earlier marking is not news.
+  assert.deepEqual(settled([written(A), choice(A)], [-1, 0], { 0: 2 }, [0], [1]), [A]);
+  assert.deepEqual(settled([written(A), written()], [-1, -1], { 0: 2, 1: 2 }, [1]), []);
 });

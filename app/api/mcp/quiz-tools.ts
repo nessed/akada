@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { FEEDBACK_MAX, LETTERS, bestSitting, QUIZ_FORMAT_RULES, QUIZ_TEXT_MAX, cleanAttempts, cleanQuestions, isWritten, parseQuiz, writtenTally } from '@/lib/quiz/format';
-import type { QuizWrittenMark } from '@/lib/data/types';
+import type { QuizAttempt, QuizQuestion, QuizWrittenMark } from '@/lib/data/types';
 import { mcpSupabase } from './_shared';
 import {
   COURSE_NOT_THEIRS,
@@ -49,8 +49,6 @@ const QUIZZES_NOT_SET_UP =
 function queryFailed(tool: string, step: string, error: QueryFailure, message: string) {
   return reportFailure(tool, step, error, message, QUIZZES_NOT_SET_UP);
 }
-
-
 
 type Ref = { id: string; label: string };
 
@@ -119,25 +117,42 @@ export const ListQuizzesInput = z.object({
 });
 
 export const GetQuizInput = z.object({ quiz_id: idParam() });
-export const DeleteQuizInput = z.object({ quiz_id: idParam() });
 
-export const GradeQuizInput = z.object({
+// Loose for `attempt_at`, an earlier sitting to mark: no longer offered, and
+// still meant by a chat that learnt it before.
+export const GradeQuizInput = z.looseObject({
   quiz_id: idParam(),
-  attempt_at: z.string().max(64).optional().describe('An earlier sitting to mark. The latest, if left out.'),
   grades: z
     .array(z.object({ number: z.number().int().min(1).max(50), score: z.number().min(0).max(20), feedback: z.string().trim().max(FEEDBACK_MAX) }))
     .min(1)
     .max(50),
 });
 
-/* ── Tools ──────────────────────────────────────────────────────────── */
-
-export function getQuizFormatTool() {
-  return result({
-    format: QUIZ_FORMAT_RULES,
-    next: 'Write the quiz in exactly this format and pass the whole text as `quiz` to send_quiz. File it with course_id (find_course), and task_id (get_tasks) when it tests one chapter or reading, or note_id (list_notes) when it tests a note.',
-  });
+/** The weak point a question tests, when it was sent with one. */
+function weakPointOf(question: unknown): string | null {
+  const id = (question as { weakPointId?: unknown } | undefined)?.weakPointId;
+  return typeof id === 'string' && id ? id : null;
 }
+
+/**
+ * The weak points a marking settles: every question tied to one was got
+ * right, written ones in full, and at least one of them was marked just now.
+ * A question the student flagged unclear says nothing either way.
+ */
+export function settledWeakPoints(questions: QuizQuestion[], attempt: QuizAttempt, justMarked: Set<number>): string[] {
+  const settled = new Map<string, { right: boolean; marked: boolean }>();
+  questions.forEach((q, i) => {
+    const id = weakPointOf(q);
+    if (!id || attempt.unclear?.includes(i)) return;
+    const mark = attempt.marks?.[String(i)];
+    const right = isWritten(q) ? Boolean(mark && mark.score >= mark.outOf) : attempt.picks[i] === q.answer;
+    const so = settled.get(id) ?? { right: true, marked: false };
+    settled.set(id, { right: so.right && right, marked: so.marked || justMarked.has(i) });
+  });
+  return [...settled].filter(([, so]) => so.right && so.marked).map(([id]) => id);
+}
+
+/* ── Tools ──────────────────────────────────────────────────────────── */
 
 export async function sendQuizTool(
   token: AuthenticatedToken,
@@ -170,6 +185,19 @@ export async function sendQuizTool(
       const { data, error } = await supabase.from('courses').select('id').eq('id', courseId).eq('user_id', token.userId).maybeSingle();
       if (error) return queryFailed('send_quiz', 'course lookup', error, 'Akada could not look up that course.');
       if (!data) return toolError(COURSE_NOT_THEIRS);
+    }
+
+    const tied = [...new Set(parsed.quiz.questions.map(weakPointOf).filter((id): id is string => id !== null))];
+    if (tied.length > 0) {
+      const read = tied.every((id) => idParam().safeParse(id).success)
+        ? await supabase.from('weak_points').select('id').eq('user_id', token.userId).in('id', tied)
+        : { data: [], error: null };
+      if (read.error) return queryFailed('send_quiz', 'weak points lookup', read.error, 'Akada could not look up those weak points.');
+      const theirs = new Set((read.data ?? []).map((row) => String(row.id)));
+      const wrong = parsed.quiz.questions.flatMap((q, i) => (weakPointOf(q) && !theirs.has(weakPointOf(q)!) ? [i + 1] : []));
+      if (wrong.length > 0) {
+        return toolError(`Nothing was sent. The weak point on question ${wrong.join(', ')} is not one of the student’s. Use an id from get_weak_points, or leave the line out.`);
+      }
     }
 
     const { data, error } = await supabase
@@ -240,6 +268,7 @@ export async function getQuizTool(
               number: i + 1,
               kind: 'written',
               question: q.prompt,
+              ...(weakPointOf(q) ? { weak_point_id: weakPointOf(q) } : {}),
               model_answer: q.modelAnswer ?? '',
               marks: q.marks ?? 1,
               why: q.explain ?? null,
@@ -252,6 +281,7 @@ export async function getQuizTool(
             kind: 'multiple_choice',
             number: i + 1,
             question: q.prompt,
+            ...(weakPointOf(q) ? { weak_point_id: weakPointOf(q) } : {}),
             options: q.options.map((o, k) => `${LETTERS[k]}) ${o}`),
             answer: LETTERS[q.answer],
             why: q.explain ?? null,
@@ -274,12 +304,12 @@ export async function getQuizTool(
 
 export async function gradeQuizTool(
   token: AuthenticatedToken,
-  { quiz_id, attempt_at, grades }: z.infer<typeof GradeQuizInput>,
+  { quiz_id, grades, attempt_at }: z.infer<typeof GradeQuizInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   // The sitting to mark is settled by the first read, so marks written for it
   // never land on one handed in while they were being saved.
-  const sitting = { at: attempt_at };
+  const sitting = { at: typeof attempt_at === 'string' ? attempt_at : undefined };
   return untilWritten(
     () => markSitting(token, quiz_id, sitting, grades, supabase),
     'That quiz kept changing while it was being marked, so nothing was recorded. Send the marks again.',
@@ -304,7 +334,7 @@ async function markSitting(
     if (!attempts.length) return toolError('The student has not handed this quiz in yet. They take it in Akada first.');
     const at = (sitting.at ??= attempts[attempts.length - 1].at);
     const index = attempts.findIndex((a) => a.at === at);
-    if (index < 0) return toolError('No sitting at that time. Leave attempt_at out to mark the latest one, or take a time from get_quiz’s history.');
+    if (index < 0) return toolError('The student has no sitting of this quiz at that time. get_quiz lists them.');
 
     const problems: string[] = [];
     const marks: Record<string, QuizWrittenMark> = { ...(attempts[index].marks ?? {}) };
@@ -331,37 +361,40 @@ async function markSitting(
     if (!written?.length) return null;
     const tally = writtenTally(questions, next[index]);
     const a = next[index];
+    const settled = settledWeakPoints(questions, a, new Set(grades.map((g) => g.number - 1)));
+    let fixed: string[] = [];
+    let unfixed = '';
+    if (settled.length > 0) {
+      // One missed again since this sitting is still open.
+      const closed = await supabase
+        .from('weak_points')
+        .update({ status: 'fixed', fixed_at: new Date().toISOString() })
+        .in('id', settled)
+        .eq('user_id', token.userId)
+        .eq('status', 'open')
+        .lte('last_seen_at', at)
+        .select('id, summary');
+      if (closed.error) {
+        console.error('[mcp:grade_quiz] weak points update failed', { code: closed.error.code, message: closed.error.message });
+        unfixed = ' The weak points these answers settle could not be marked fixed; resolve_weak_point does it.';
+      }
+      fixed = ((closed.data ?? []) as { summary: string }[]).map((row) => row.summary);
+    }
     return result({
       quiz_id,
       attempt_at: at,
       multiple_choice: a.total ? `${a.score}/${a.total}` : null,
       written: `${tally.score}/${tally.outOf}`,
       awaiting_marking: tally.pending,
-      message: `Marked. Written ${tally.score}/${tally.outOf}${tally.pending ? `, ${tally.pending} still to mark` : ''}${a.total ? `; multiple choice ${a.score}/${a.total}` : ''}. The student sees the marks and your feedback on the quiz in Akada.`,
+      ...(fixed.length > 0 ? { weak_points_fixed: fixed } : {}),
+      message: `Marked. Written ${tally.score}/${tally.outOf}${tally.pending ? `, ${tally.pending} still to mark` : ''}${a.total ? `; multiple choice ${a.score}/${a.total}` : ''}. The student sees the marks and your feedback on the quiz in Akada.${fixed.length > 0 ? ` Marked fixed: ${fixed.map((summary) => `“${summary}”`).join(', ')}.` : ''}${unfixed}`,
     });
   } catch (cause) {
     return toolCrashed('grade_quiz', cause);
   }
 }
 
-export async function deleteQuizTool(
-  token: AuthenticatedToken,
-  { quiz_id }: z.infer<typeof DeleteQuizInput>,
-  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
-) {
-  try {
-    const { data, error } = await supabase.from('quizzes').delete().eq('id', quiz_id).eq('user_id', token.userId).select('id, title').maybeSingle();
-    if (error) return queryFailed('delete_quiz', 'quiz delete', error, 'Akada could not delete that quiz.');
-    if (!data) return toolError('That quiz is not in the student’s Akada.');
-    return result({ deleted: data, message: `Deleted “${data.title}”.` });
-  } catch (cause) {
-    return toolCrashed('delete_quiz', cause);
-  }
-}
-
 /* ── Registration ───────────────────────────────────────────────────── */
-
-const GET_QUIZ_FORMAT_DESCRIPTION = 'Read the full rules of the text format send_quiz takes. send_quiz carries the short version.';
 
 const SEND_QUIZ_DESCRIPTION = `Send a quiz the student takes and has marked in Akada. For a quiz they want to sit in the app; questions asked one by one in chat need no tool. The answers stay hidden until they hand it in. Plain text, 1 to 50 questions, a blank line between them:
 
@@ -378,22 +411,15 @@ Why: Why B is right and the tempting one is wrong.
 Model answer: What earns full marks.
 Marks: 4
 
-Two to six options and one right answer each, no "all of the above", $LaTeX$ is fine. Multiple choice is marked on the spot; written answers are marked later with grade_quiz. If the text does not parse, the reply says what to fix. \`timer_minutes\` is for exam conditions only.`;
+Two to six options and one right answer each, no "all of the above", $LaTeX$ is fine. Multiple choice is marked on the spot; written answers are marked later with grade_quiz. If the text does not parse, the reply says what to fix. A question that retests a weak point ends with its own line, "Weak point: " and its id from get_weak_points; got right, that weak point is marked fixed. \`timer_minutes\` is for exam conditions only.`;
 
 const LIST_QUIZZES_DESCRIPTION = 'List the student’s quizzes, newest first, with last and best marks, and `awaiting_marking` on any whose written answers are not marked yet. For "I finished the quiz" and "check my answers".';
 
-const GRADE_QUIZ_DESCRIPTION = 'Mark the written answers on a quiz the student handed in, read with get_quiz. Each gets a `score` out of its marks and `feedback` on what was right and what was missing. Multiple choice is already marked. What they mixed up can be kept with record_weak_points.';
+const GRADE_QUIZ_DESCRIPTION = 'Mark the written answers on a quiz the student handed in, read with get_quiz. Each gets a `score` out of its marks and `feedback` on what was right and what was missing. Multiple choice is already marked. Full marks on a question with a `weak_point_id` mark that weak point fixed. What they mixed up can be kept with record_weak_points.';
 
 const GET_QUIZ_DESCRIPTION = 'Read one quiz with its answer key and what the student answered last time: which choices were right, what they wrote beside each model answer, and past marks. A question they flagged unclear is left out of the mark.';
 
-const DELETE_QUIZ_DESCRIPTION = 'Permanently delete a quiz and its marks from Akada. Only when the student clearly asks for that quiz to be deleted.';
-
 export function registerQuizTools(server: McpServer, token: AuthenticatedToken) {
-  server.registerTool(
-    'get_quiz_format',
-    { title: 'Get Akada’s quiz format', description: GET_QUIZ_FORMAT_DESCRIPTION, inputSchema: z.object({}), annotations: { readOnlyHint: true } },
-    async () => getQuizFormatTool(),
-  );
   server.registerTool(
     'send_quiz',
     { title: 'Send a quiz to Akada', description: SEND_QUIZ_DESCRIPTION, inputSchema: SendQuizInput, annotations: { destructiveHint: false, idempotentHint: false } },
@@ -413,10 +439,5 @@ export function registerQuizTools(server: McpServer, token: AuthenticatedToken) 
     'grade_quiz',
     { title: 'Mark written answers on an Akada quiz', description: GRADE_QUIZ_DESCRIPTION, inputSchema: GradeQuizInput, annotations: { destructiveHint: false, idempotentHint: true } },
     async (input) => gradeQuizTool(token, input),
-  );
-  server.registerTool(
-    'delete_quiz',
-    { title: 'Delete an Akada quiz', description: DELETE_QUIZ_DESCRIPTION, inputSchema: DeleteQuizInput, annotations: { destructiveHint: true } },
-    async (input) => deleteQuizTool(token, input),
   );
 }

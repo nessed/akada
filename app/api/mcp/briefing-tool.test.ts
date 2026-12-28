@@ -80,7 +80,6 @@ function term(today: string): Record<string, Row[]> {
       { id: 's1', user_id: 'user-1', semester_id: TERM, course_id: MATH, task_id: 'task-set', date: shiftDate(today, -1), duration_seconds: 3000, created_at: `${shiftDate(today, -1)}T18:00:00Z`, score: 6, score_out_of: 10 },
       { id: 's2', user_id: 'user-1', semester_id: TERM, course_id: POL, task_id: 'task-done', date: shiftDate(today, -4), duration_seconds: 7200, created_at: `${shiftDate(today, -4)}T18:00:00Z` },
     ],
-    recall_items: [],
     weak_points: [
       { id: 'w1', user_id: 'user-1', course_id: MATH, summary: 'Mixes up continuity and differentiability', error_type: 'concept', times_missed: 2, status: 'open', first_seen_at: '2026-09-10T00:00:00Z', last_seen_at: '2026-09-20T00:00:00Z' },
       { id: 'w2', user_id: 'user-1', course_id: MATH, summary: 'Fixed already', error_type: 'algebra', times_missed: 1, status: 'fixed', first_seen_at: '2026-09-10T00:00:00Z', last_seen_at: '2026-09-20T00:00:00Z' },
@@ -135,9 +134,6 @@ test('get_briefing joins the term into one read, on the app’s own rules', asyn
   assert.equal(midterm.open_weak_points, 1);
   assert.equal(midterm.course_has_grading_scheme, false);
 
-  // A finished reading is in recall on its own, with no table rows at all.
-  assert.ok(out.recall.due >= 1);
-
   assert.equal(out.reading_backlog.pages, 30);
   assert.deepEqual(out.quizzes_awaiting_marking.map((q: any) => q.id), ['quiz-1']);
   assert.deepEqual(out.loose_ends.grading_proposals_waiting.map((c: any) => c.code), ['POL 100']);
@@ -153,19 +149,6 @@ test('get_briefing joins the term into one read, on the app’s own rules', asyn
   assert.match(out.suggestions[0], /Limits check.*grade_quiz/);
   assert.match(out.suggestions[1], /MATH 101 Midterm I is in 4 days \(25%\)/);
   assert.match(out.day_note, /time zone/);
-});
-
-test('get_briefing counts neither a skipped nor a merely ticked reading as due for recall', async () => {
-  const today = utcToday();
-  const tables = term(today);
-  const due = async () => read(await getBriefingTool(token, {}, fakeSupabase(tables) as never)).recall.due;
-  const before = await due();
-  const done = tables.tasks.find((t) => t.id === 'task-done')!;
-  tables.tasks.push(
-    { ...done, id: 'task-skip', title: 'Read Locke (1689)', completed_via: 'skip' },
-    { ...done, id: 'task-tick', title: 'Read Rousseau (1762)', completed_via: null },
-  );
-  assert.equal(await due(), before);
 });
 
 test('get_briefing does not round a week into done, or call a forgotten timer a usual length', async () => {
@@ -187,15 +170,13 @@ test('get_briefing does not round a week into done, or call a forgotten timer a 
   assert.equal(out.about_the_student.last_28_days.median_sitting_minutes, 159);
 });
 
-test('get_briefing still answers on a project without recall, weak points or quizzes', async () => {
+test('get_briefing still answers on a project without weak points or quizzes', async () => {
   const today = utcToday();
   const tables = term(today);
-  delete tables.recall_items;
   delete tables.weak_points;
   delete tables.quizzes;
   const out = read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
 
-  assert.equal(out.recall.stored, false);
   assert.equal(out.weak_points, null);
   assert.deepEqual(out.quizzes_awaiting_marking, []);
   assert.equal(out.coming.find((c: any) => c.task.id === 'task-midterm').open_weak_points, null);
@@ -461,7 +442,7 @@ test('get_briefing asks nothing of a term that is over', async () => {
   assert.equal(out.week.goal_hours, 0);
   assert.equal(out.week.daily_goal_hours, null);
   assert.ok(out.suggestions.some((s: string) => s.includes('nothing in it is owed')));
-  assert.ok(!out.suggestions.some((s: string) => /overdue\. Before|short of its|due for recall|no sitting/.test(s)));
+  assert.ok(!out.suggestions.some((s: string) => /overdue\. Before|short of its|no session/.test(s)));
   // Marks still land after a term ends, so the past exam is still raised.
   assert.equal(out.past_exams.count, 1);
   assert.equal(out.overdue.tasks.some((t: { kind: string }) => t.kind === 'exam'), false);
