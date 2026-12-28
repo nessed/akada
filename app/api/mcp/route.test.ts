@@ -616,7 +616,7 @@ test('get_grades says when a target is out of reach', async () => {
 
 test('get_grades reads a waiting proposal and a course with no scheme, and only a target needs one', async () => {
   const db = gradedFixtures();
-  const grading = { rules: [], proposed: { assessments: [{ id: 'p1', label: 'Final', weight: 100, score: null, outOf: 100 }], rules: [], source: 'Outline p.2', proposedAt: '2026-09-01T00:00:00Z' } };
+  const grading = { basis: 'absolute', pending: { assessments: [{ id: 'p1', label: 'Final', weight: 100, score: null, outOf: 100 }], source: 'Outline p.2', createdAt: '2026-09-01T00:00:00Z' } };
   db.courses[0] = { ...db.courses[0], assessments: [], grading };
   const read = (await getGrades(TOKEN, { course_id: COURSE_ID }, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
   assert.equal(read.isError, undefined, read.content[0].text);

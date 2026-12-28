@@ -9,6 +9,7 @@ import ConfirmSheet from '@/components/ConfirmSheet';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import AppearanceEditor from '@/components/settings/AppearanceEditor';
 import CoursesEditor from '@/components/settings/CoursesEditor';
+import DeletedByClaude from '@/components/settings/DeletedByClaude';
 import BreakLengthPicker from '@/components/settings/BreakLengthPicker';
 import RoundsPicker from '@/components/settings/RoundsPicker';
 import DayEndPicker from '@/components/settings/DayEndPicker';
@@ -486,6 +487,7 @@ export default function SettingsPage() {
                 <SettingRow label="What happens to your data" href="/privacy#assistants" />
               </SettingGroup>
             )}
+            {section === 'claude' && <DeletedByClaude />}
 
             {section === 'account' && (
               <>

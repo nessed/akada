@@ -401,6 +401,59 @@ create table if not exists weak_points (
 alter table weak_points enable row level security;
 
 -- ============================================================
+-- 3e. DELETED ITEMS
+--
+-- What an assistant deleted for a student over MCP (delete_items), kept for
+-- 30 days so it can be restored in Settings, Claude. `saved` is the row as it
+-- was, a session's blocks, and what pointed at it (lib/deleted-items.ts).
+-- Nothing else in the app reads or writes this table.
+-- ============================================================
+create table if not exists deleted_items (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind        text not null check (kind in ('task', 'study_session', 'note', 'quiz', 'weak_point')),
+  item_id     uuid not null,
+  title       text not null default '',
+  course_code text not null default '',
+  saved       jsonb not null check (jsonb_typeof(saved) = 'object'),
+  deleted_at  timestamptz not null default now()
+);
+
+alter table deleted_items enable row level security;
+revoke all on table deleted_items from anon;
+grant select, insert, update, delete on table deleted_items to authenticated;
+
+-- Copies go after 30 days. There is no scheduled job on a free project, so
+-- each new copy clears out the old ones, whoever they belong to, a few hundred
+-- at a time. It runs as the owner because row level security would only let it
+-- see the caller's; it takes no input and nobody can call it on its own.
+create or replace function public.akada_clear_old_deleted_items()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.deleted_items
+  where id in (
+    select id from public.deleted_items
+    where deleted_at < now() - interval '30 days'
+    order by deleted_at
+    limit 500
+    for update skip locked
+  );
+  return null;
+end;
+$$;
+
+revoke all on function public.akada_clear_old_deleted_items() from public, anon, authenticated;
+
+drop trigger if exists deleted_items_clear_old on deleted_items;
+create trigger deleted_items_clear_old
+  after insert on deleted_items
+  for each statement execute function public.akada_clear_old_deleted_items();
+
+-- ============================================================
 -- 4. SEMESTERS
 --
 -- A user now has many semesters, not one. The table used to be keyed
@@ -673,6 +726,7 @@ drop policy if exists "Users manage own recall" on recall_items;
 drop policy if exists "Users manage own notes" on notes;
 drop policy if exists "Users manage own quizzes" on quizzes;
 drop policy if exists "Users manage own weak points" on weak_points;
+drop policy if exists "Users manage own deleted items" on deleted_items;
 
 create policy "Users manage own courses"
   on courses for all
@@ -746,6 +800,12 @@ create policy "Users manage own weak points"
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+create policy "Users manage own deleted items"
+  on deleted_items for all
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
 -- ============================================================
 -- 8. INDEXES
 --
@@ -785,6 +845,10 @@ create index if not exists weak_points_user_course_idx    on weak_points (user_i
 create index if not exists weak_points_course_idx         on weak_points (course_id);
 create index if not exists weak_points_task_idx           on weak_points (task_id);
 create index if not exists weak_points_quiz_idx           on weak_points (quiz_id);
+-- One copy per thing, which is what the connector's upsert conflicts on.
+create unique index if not exists deleted_items_user_item_unique on deleted_items (user_id, item_id);
+create index if not exists deleted_items_user_deleted_idx on deleted_items (user_id, deleted_at desc);
+create index if not exists deleted_items_deleted_at_idx   on deleted_items (deleted_at);
 
 -- ============================================================
 -- 9. DATA INTEGRITY CONSTRAINTS

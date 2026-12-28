@@ -47,11 +47,15 @@ type Row = Record<string, unknown>;
 
 const minutesOf = (row: Row) => Math.round(Number(row.duration_seconds ?? 0) / 60);
 
+/** 2026-12-20 as "20 Dec", the day it names wherever the server is. */
+const dayOf = (date: unknown) =>
+  new Date(`${String(date)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 /** The line Settings shows for it. */
 function titleOf(kind: DeletedKind, row: Row): string {
   if (kind === 'study_session') {
     const note = String(row.note ?? '').trim();
-    return `${minutesOf(row)} min on ${String(row.date ?? '')}${note ? `: ${note}` : ''}`.slice(0, 300);
+    return `${minutesOf(row)} min on ${dayOf(row.date)}${note ? `: ${note}` : ''}`.slice(0, 300);
   }
   return String((kind === 'weak_point' ? row.summary : row.title) ?? '').slice(0, 300);
 }

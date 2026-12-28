@@ -75,7 +75,7 @@ const listCodes = (codes: string[]) => codes.join(', ');
  * What compareCourseOrder reads off a course, taken from a raw row. A project
  * without sort_order reads every course as unplaced, oldest first.
  */
-export function courseOrderKey(row: CourseRow) {
+function courseOrderKey(row: CourseRow) {
   return {
     position: typeof row.sort_order === 'number' ? row.sort_order : undefined,
     createdAt: String(row.created_at ?? ''),

@@ -121,7 +121,7 @@ const restore = (db: unknown, itemId: unknown) => restoreDeleted(db as never, ME
 
 const KINDS = [
   ['task', 'tasks', TASK, 'Read Sen ch. 1'],
-  ['study_session', 'sessions', SESSION, '45 min on 2026-12-20: supply curves'],
+  ['study_session', 'sessions', SESSION, '45 min on 20 Dec: supply curves'],
   ['note', 'notes', NOTE, 'Sen'],
   ['quiz', 'quizzes', QUIZ, 'Ch. 1 quiz'],
   ['weak_point', 'weak_points', WEAK, 'Mixes up slope and shift'],

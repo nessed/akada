@@ -1,3 +1,4 @@
+import type { DeletedItem } from '@/lib/deleted-items';
 import type {
   Course,
   RecallRecord,
@@ -122,6 +123,12 @@ export interface DataProvider {
   getWeakPoints(): Promise<WeakPoints>;
   setWeakPointStatus(id: string, status: WeakPointStatus): Promise<void>;
   deleteWeakPoint(id: string): Promise<void>;
+
+  // What an assistant deleted over MCP, for the 30 days it can be restored.
+  /** Newest first. Empty when the project has no such table. */
+  getDeletedItems(): Promise<DeletedItem[]>;
+  /** Puts one back as it was. Throws a sentence for the reader when it cannot. */
+  restoreDeletedItem(id: string): Promise<void>;
 
   // Semesters
   /** The semester Dashboard/Tasks/Timer currently write into, or null before onboarding finishes it. */

@@ -96,13 +96,20 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>What the assistant can see and do.</strong>{' '}Everything in your
-            planner: courses, tasks, study sessions, marks, recall, notes and quizzes. It
+            planner: courses, tasks, study sessions, marks, notes, quizzes and weak points. It
             can add, change and delete them. It never sees your password or anyone
             else&apos;s planner, and it cannot delete your account. Here is{' '}
             <Link className="hand-underline text-ink" href="/docs">
               the full list of what Claude can do
             </Link>
             .
+          </li>
+          <li>
+            <strong>What happens when it deletes something.</strong>{' '}Akada keeps a copy
+            of a task, session, note, quiz or weak point the assistant deletes, so you can
+            restore it for 30 days in Settings, Claude. After that it cannot be restored,
+            and the copy is deleted. Deleting your data or your account deletes the copies
+            straight away.
           </li>
           <li>
             <strong>What goes to the assistant&apos;s company.</strong>{' '}Whatever a tool

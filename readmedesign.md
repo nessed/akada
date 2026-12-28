@@ -3726,6 +3726,13 @@ the account (`lib/use-claude-connected.ts`, written by the permission page) and
 means "was let in on that date", since Claude never says when Akada is removed.
 Settings says so in those words, beside an **Open Claude** button.
 
+**What Claude deleted can be restored for 30 days** (Settings › Claude,
+"Deleted by Claude", `components/settings/DeletedByClaude.tsx`). It is a second
+panel under "Akada in Claude" and it is only there when something is in it. Each
+row has the name, then what it was, the course and the day it went, and
+**Restore**. Five rows show; "Show all" opens the rest. What you delete yourself
+is not in it: that has its own Undo or its own question first.
+
 **A copied message is read by the student first**, so an outline message has no
 id and no tool name in it; Claude finds the course by its code. There is one
 (`outlinePrompt` in `lib/claude-asks.ts`), asking for the deadlines and the
