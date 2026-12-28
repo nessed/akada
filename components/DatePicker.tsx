@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { placeCalendar, visibleBounds } from '@/lib/place-calendar';
 import { useDismiss } from '@/lib/use-dismiss';
 import { addDays, isoDate } from '@/lib/utils';
 
@@ -71,17 +72,14 @@ export default function DatePicker({
     if (open) setViewMonth(monthStart(parseIso(value) || lastMonth || new Date()));
   }, [open, value]);
 
-  // Up when there is no room below. Near the foot of a sheet the calendar ran
-  // off the screen with one week showing.
   const panelRef = useRef<HTMLDivElement>(null);
-  const [upward, setUpward] = useState(false);
+  // Its top edge, measured down from the field's.
+  const [offset, setOffset] = useState(0);
   useLayoutEffect(() => {
-    if (!open) return;
-    const field = rootRef.current?.getBoundingClientRect();
-    const height = panelRef.current?.offsetHeight ?? 0;
-    if (!field) return;
-    const below = window.innerHeight - field.bottom - 8;
-    setUpward(below < height && field.top - 8 > below);
+    if (!open || !rootRef.current || !panelRef.current) return;
+    const field = rootRef.current.getBoundingClientRect();
+    const height = panelRef.current.offsetHeight;
+    setOffset(placeCalendar({ field, height, ...visibleBounds(rootRef.current) }) - field.top);
   }, [open]);
 
   // Escape closes the calendar and stops there. It used to reach the page as
@@ -158,7 +156,8 @@ export default function DatePicker({
       {open && (
         <div
           ref={panelRef}
-          className={`absolute left-0 ${upward ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]'} z-[100] w-[min(20rem,calc(100vw-2*var(--density-gutter)))] overflow-hidden rounded-[14px] border border-line bg-paper shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-slide-up`}
+          style={{ top: offset }}
+          className="absolute left-0 z-[100] w-[min(20rem,calc(100vw-2*var(--density-gutter)))] overflow-hidden rounded-[14px] border border-line bg-paper shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-slide-up"
         >
           <div className="flex items-center justify-between border-b border-line bg-bg px-3.5 py-3">
             <button
