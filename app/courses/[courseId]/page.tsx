@@ -707,7 +707,9 @@ export default function CoursePage() {
         course={course}
         tasks={courseTasks}
         onClose={() => setLoggingTime(false)}
-        onSaved={(minutes) => notify(`${formatHM(minutes * 60)} logged on ${course.code}.`)}
+        onSaved={(minutes, goal) =>
+          notify(`${formatHM(minutes * 60)} logged on ${course.code}. ${goal ?? ''}`)
+        }
       />
       <ConfirmSheet
         open={confirmSwitch}

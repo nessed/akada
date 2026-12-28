@@ -258,28 +258,13 @@ function medianOf(values: number[]): number {
 /* The next line in the hour count                                      */
 /* ------------------------------------------------------------------ */
 
-export const MILESTONES = [1, 5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
-
-export const MILESTONE_NAMES: Partial<Record<number, string>> = {
-  1: 'the first hour',
-  5: 'a working morning',
-  10: 'double digits',
-  25: 'a quarter century',
-  50: 'half a century',
-  75: 'three quarters of a century',
-  100: 'the century',
-  150: 'a century and a half',
-  200: 'the double century',
-  500: 'five hundred',
-  1000: 'a thousand hours',
-};
+const MILESTONES = [1, 5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
 
 export interface Milestone {
   /** The line already crossed, in hours. 0 before the first. */
   from: number;
   /** The next one. */
   to: number;
-  name: string;
   /** Seconds still to go. */
   remaining: number;
 }
@@ -293,7 +278,6 @@ export function readMilestone(totalSeconds: number): Milestone {
   return {
     from: start,
     to,
-    name: MILESTONE_NAMES[to] ?? `${to} hours`,
     remaining: Math.max(0, to * 3600 - totalSeconds),
   };
 }

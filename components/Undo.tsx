@@ -174,7 +174,7 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
           task={logging}
           open={loggingOpen}
           onClose={() => setLoggingOpen(false)}
-          onSaved={(minutes) => notify(`${minutes} min logged on ${logging.title}.`)}
+          onSaved={(minutes, goal) => notify(`${minutes} min logged on ${logging.title}. ${goal ?? ''}`)}
         />
       )}
     </UndoContext.Provider>
@@ -195,7 +195,7 @@ function LogForTask({
   task: Task;
   open: boolean;
   onClose: () => void;
-  onSaved: (minutes: number) => void;
+  onSaved: (minutes: number, goal: string | null) => void;
 }) {
   const { courses } = useCourses();
   const { tasks } = useTasks();

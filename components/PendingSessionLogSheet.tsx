@@ -19,6 +19,7 @@ import { useTimerState } from '@/lib/timer-context';
 import { keepLine } from '@/lib/recall/actions';
 import { formatHM, isoDate } from '@/lib/utils';
 import { LONG_SITTING_SECONDS } from '@/lib/timer-idle';
+import { useGoalLine } from '@/lib/use-goal-line';
 import { useNotice } from './Notice';
 import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
 import SessionLogModal from './SessionLogModal';
@@ -49,6 +50,7 @@ export function isLogSheetMounted(): boolean {
 export default function PendingSessionLogSheet() {
   const { active, pendingLog, clearPendingLog } = useTimerState();
   const { notify } = useNotice();
+  const goalLineFor = useGoalLine();
   const { courses, isLoading: coursesLoading } = useCourses();
   const { tasks } = useTasks();
   // Notes and quizzes only feed the suggestions on a sitting's sheet, and
@@ -202,6 +204,8 @@ export default function PendingSessionLogSheet() {
         ...(practice ? { score: practice.score, scoreOutOf: practice.outOf } : {}),
         ...(pendingLog.sittingId ? { sittingId: pendingLog.sittingId } : {}),
       });
+      const goal = goalLineFor(saved);
+      if (goal) notify(`${formatHM(durationSeconds)} logged. ${goal}`);
       // A score the database had nowhere to put: the sitting is saved and the
       // score is not, which is said once rather than left to vanish from the
       // list a moment after it was typed.
