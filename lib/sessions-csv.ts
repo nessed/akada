@@ -9,7 +9,10 @@ import { clampSessionSeconds, isLoggableDuration } from './session-safety';
  * the other two went on writing the file without it under the same name.
  */
 export function sessionsCsv(sessions: Session[], courses: Course[]): string {
-  const quote = (text: string) => `"${text.replace(/"/g, '""')}"`;
+  // A cell that starts with one of these is a formula to Excel and Sheets, and
+  // a note can hold words Claude copied from someone else's file. The
+  // apostrophe is how a spreadsheet is told to take it as text.
+  const quote = (text: string) => `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
   return [
     ['date', 'course', 'duration_minutes', 'note', 'score', 'out_of'].join(','),
     ...sessions

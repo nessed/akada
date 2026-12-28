@@ -4,7 +4,6 @@ import type { Course, Session, Task, TaskSubtask } from './data/types';
 import { shiftDate } from './student-day';
 import {
   readUpNext,
-  recallFirst,
   runUpOwed,
   setAsideKeys,
   usualSittingSeconds,
@@ -14,7 +13,6 @@ import {
   type UpNextSetAside,
 } from './up-next';
 import { dayWord, examName, orLine, pickLine, plain, quietCopy, reasonParts, whyOf } from './up-next-copy';
-import { planFor, sizeSession } from './up-next-session';
 
 /**
  * Up next, checked against one student's week. Tuesday 29 September: a MATH
@@ -90,14 +88,14 @@ function week(): UpNextInput & { tasks: Task[]; sessions: Session[]; courses: Co
     tasks: [
       task('midterm', 'math', { title: 'MATH 101 Midterm I', kind: 'exam', weight: 25, dueDate: d(4) }),
       task('ps3', 'math', { title: 'Problem set 3', weight: 10, dueDate: d(2), subtasks: steps(5) }),
-      task('limits', 'math', { title: 'Limits mastery', priority: 'high', position: 1, subtasks: steps(7) }),
+      task('limits', 'math', { title: 'Limits mastery', position: 1, subtasks: steps(7) }),
       task('continuity', 'math', { title: 'Continuity concepts', position: 2 }),
       task('hobbes', 'pol', { title: 'Hobbes, Leviathan ch 13', kind: 'reading', pages: 24, dueDate: d(1) }),
       task('mach', 'pol', { title: 'The Prince, ch 15-18', kind: 'reading', dueDate: d(-6) }),
       task('mach-old', 'pol', { title: 'The Prince, ch 1-5', dueDate: d(-18) }),
       task('locke', 'pol', { title: 'Locke, Second Treatise', kind: 'reading', pages: 18 }),
-      task('econ5', 'econ', { title: 'Problem set 5', priority: 'high' }),
-      task('econ6', 'econ', { title: 'Problem set 6', priority: 'high' }),
+      task('econ5', 'econ', { title: 'Problem set 5' }),
+      task('econ6', 'econ', { title: 'Problem set 6' }),
       task('lab4', 'cs', { title: 'Lab 4', dueDate: d(3) }),
     ],
     sessions: [
@@ -232,14 +230,14 @@ test('with nothing on the list leading up to it, the course itself is the candid
   const r = readUpNext({
     today: TODAY,
     courses: [math, ECON()],
-    tasks: [midterm, task('econ5', 'econ', { priority: 'high' })],
+    tasks: [midterm, task('econ5', 'econ')],
     sessions: [],
   });
   assert.equal(r.pick?.key, 'runup:math');
   assert.equal(r.pick?.task, null);
   assert.equal(r.pick?.title, 'Before Midterm I');
   assert.equal(r.pick?.tier, 'run-up');
-  assert.equal(plain(pickLine(r.pick as UpNextCandidate, TODAY)), 'nothing on the MATH list leads up to it');
+  assert.equal(plain(pickLine(r.pick as UpNextCandidate, TODAY)), 'nothing on the MATH 101 list leads up to it');
   assert.equal(examName(midterm, math), 'Midterm I');
   assert.equal(examName({ title: 'CS 101 Final' }), 'Final');
   assert.equal(examName({ title: 'Mathematics essay' }, course('m2', 'MATH')), 'Mathematics essay');
@@ -314,7 +312,7 @@ test('setting everything aside gives the set-aside quiet state', () => {
   assert.equal(reading.pick, null);
   assert.equal(reading.quiet?.why, 'set-aside');
   assert.equal(reading.setAside, passes.length);
-  assert.equal(quietCopy(reading.quiet!, TODAY).heading, 'Everything up for today is set aside.');
+  assert.equal(quietCopy(reading.quiet!, TODAY).heading, 'You set everything aside for today.');
 });
 
 test('a promoted row leads, and the natural pick becomes the first other', () => {
@@ -402,26 +400,27 @@ test('a full session today moves list work aside for the next task, and never wo
   // Twenty-five minutes leaves the first item holding the list slot; ninety,
   // past the usual forty-five, passes it to the next item, and the one worked
   // stays on the course page.
-  const listed = patched(base, 'limits', { priority: 'normal' });
-  const before = readUpNext({ ...w, today, tasks: listed, sessions: [...w.sessions, short] });
+  const before = readUpNext({ ...w, today, tasks: base, sessions: [...w.sessions, short] });
   assert.equal(must(before, 'limits').tier, 'list');
   assert.equal(find(before, 'continuity'), undefined);
-  const after = readUpNext({ ...w, today, tasks: listed, sessions: [...w.sessions, full] });
+  const after = readUpNext({ ...w, today, tasks: base, sessions: [...w.sessions, full] });
   assert.equal(after.usualSeconds, 45 * 60);
   assert.equal(must(after, 'continuity').tier, 'list');
   assert.equal(find(after, 'limits'), undefined);
   assert.ok(after.ranked.every((c) => !c.lifted));
 
-  // As week() has it, limits is high priority, so it is catch-up rather than
-  // list work. It stays a candidate, marked stepped aside, and falls behind
-  // the catch-up that has not had its session today.
-  const high = readUpNext({ ...w, today, tasks: base, sessions: [...w.sessions, full] });
-  const limits = must(high, 'limits');
-  assert.equal(limits.tier, 'catch-up');
-  assert.equal(limits.steppedAside, true);
-  const catchUp = keys(high.ranked.filter((c) => c.tier === 'catch-up'));
-  assert.deepEqual(catchUp, ['econ5', 'econ6', 'limits']);
-  assert.equal(must(high, 'continuity').tier, 'list');
+  // With a date a week out it stays a candidate, marked stepped aside, and
+  // falls behind the same week's work that has not had its session today.
+  const dated = readUpNext({
+    ...w,
+    today,
+    tasks: patched(patched(base, 'limits', { dueDate: '2026-10-08' }), 'econ5', { dueDate: '2026-10-08' }),
+    sessions: [...w.sessions, full],
+  });
+  assert.equal(must(dated, 'limits').tier, 'week');
+  assert.equal(must(dated, 'limits').steppedAside, true);
+  assert.deepEqual(keys(dated.ranked.filter((c) => c.tier === 'week')), ['econ5', 'limits']);
+  assert.equal(must(dated, 'continuity').tier, 'list');
 
   // Work due tomorrow is never moved aside, whatever it had today.
   const lab = readUpNext({
@@ -465,8 +464,8 @@ test('the student\'s own order decides inside a course', () => {
     today: TODAY,
     courses: [ECON()],
     tasks: [
-      task('second', 'econ', { priority: 'high', position: 2 }),
-      task('first', 'econ', { priority: 'high', position: 1 }),
+      task('second', 'econ', { dueDate: d(3), position: 2 }),
+      task('first', 'econ', { dueDate: d(3), position: 1 }),
     ],
     sessions: [],
   });
@@ -480,9 +479,9 @@ test('the order does not depend on the order the tasks arrive in, and drag order
   // went in a circle: a over b, b over c, c over a.
   const x = course('x', 'HIST 200');
   const y = course('y', 'PHIL 101');
-  const a = task('a', 'x', { priority: 'high', position: 2, createdAt: '2026-09-01T09:00:00.000Z' });
-  const b = task('b', 'y', { priority: 'high', createdAt: '2026-09-02T09:00:00.000Z' });
-  const c = task('c', 'x', { priority: 'high', position: 1, createdAt: '2026-09-03T09:00:00.000Z' });
+  const a = task('a', 'x', { dueDate: d(3), position: 2, createdAt: '2026-09-01T09:00:00.000Z' });
+  const b = task('b', 'y', { dueDate: d(3), createdAt: '2026-09-02T09:00:00.000Z' });
+  const c = task('c', 'x', { dueDate: d(3), position: 1, createdAt: '2026-09-03T09:00:00.000Z' });
   const arrivals = [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]];
   const orders = new Set(
     arrivals.map((tasks) => keys(readUpNext({ today: TODAY, courses: [x, y], tasks, sessions: [] }).ranked).join(' ')),
@@ -510,7 +509,7 @@ test('in the run-up the nearer exam comes first, whatever its course has on its 
 });
 
 test('the course that has had least of its week breaks a tie', () => {
-  const tasks = [task('e1', 'econ', { priority: 'high' }), task('p1', 'pol', { priority: 'high' })];
+  const tasks = [task('e1', 'econ'), task('p1', 'pol')];
   const r = readUpNext({
     today: TODAY,
     courses: [ECON(), POL()],
@@ -554,7 +553,7 @@ test('with nothing dated, the top of each list comes up, least-served course fir
   });
   assert.equal(r.pick?.key, 'locke');
   assert.equal(r.pick?.tier, 'list');
-  assert.equal(plain(pickLine(r.pick as UpNextCandidate, today)), 'next on the POL list');
+  assert.equal(plain(pickLine(r.pick as UpNextCandidate, today)), 'next on the POL 100 list');
   assert.deepEqual(keys(r.ranked), ['locke', 'continuity']);
 });
 
@@ -570,8 +569,8 @@ test('a note to self past the first in its course, and anything dated past three
     ],
     sessions: [],
   });
-  assert.deepEqual(keys(r.ranked).sort(), ['edge', 'first']);
-  assert.equal(must(r, 'edge').tier, 'later');
+  assert.deepEqual(keys(r.ranked), ['edge', 'first']);
+  assert.equal(must(r, 'edge').tier, 'ahead');
 });
 
 function farTerm(): UpNextInput {
@@ -604,8 +603,8 @@ test('the quiet states say why, and offer a course with one true line', () => {
   assert.equal(far.quiet?.course.id, 'math');
   assert.equal(far.quiet?.nextDue, d(30));
   const farCopy = quietCopy(far.quiet!, TODAY);
-  // The midterm on 17 Oct is not work, so the heading stays true beside it.
-  assert.equal(farCopy.heading, 'No work is due before 29 Oct.');
+  // The midterm on 17 Oct is on the list and in Coming, so the heading owns it.
+  assert.equal(farCopy.heading, 'Apart from exams, no work is due before 29 Oct.');
   assert.equal(plain(farCopy.line ?? []), 'MATH 101 is next, for Midterm I');
 
   const empty = readUpNext(emptyTerm());
@@ -613,7 +612,7 @@ test('the quiet states say why, and offer a course with one true line', () => {
   assert.equal(empty.quiet?.why, 'nothing-open');
   assert.equal(empty.quiet?.line, 'least-week');
   assert.equal(quietCopy(empty.quiet!, TODAY).heading, 'No work is open on the list.');
-  assert.equal(plain(quietCopy(empty.quiet!, TODAY).line ?? []), 'ECON 110 has had the least of its week so far');
+  assert.equal(plain(quietCopy(empty.quiet!, TODAY).line ?? []), 'You have studied ECON 110 the least this week');
 
   // No goals: the course never studied, then the one left longest.
   const never = readUpNext({
@@ -667,7 +666,7 @@ test('the quiet headings stay true beside exam rows and work dated past three we
     sessions: [],
   });
   assert.equal(exam.quiet?.why, 'nothing-open');
-  assert.equal(quietCopy(exam.quiet!, TODAY).heading, 'No work is open on the list.');
+  assert.equal(quietCopy(exam.quiet!, TODAY).heading, 'Only MATH 101 Midterm I is open on the list.');
 
   // The one thing up set aside, with a paper due in a month still open: that
   // paper was never up, so it is not what was set aside.
@@ -679,7 +678,7 @@ test('the quiet headings stay true beside exam rows and work dated past three we
   };
   const aside = readUpNext({ ...input, setAside: [{ key: 'ps', also: [] }] });
   assert.equal(aside.quiet?.why, 'set-aside');
-  assert.equal(quietCopy(aside.quiet!, TODAY).heading, 'Everything up for today is set aside.');
+  assert.equal(quietCopy(aside.quiet!, TODAY).heading, 'You set everything aside for today.');
 });
 
 test('the sitting on the clock never moves the pick', () => {
@@ -695,32 +694,6 @@ test('the sitting on the clock never moves the pick', () => {
     sessions: [...w.sessions, session('cs', d(1), 60, { taskId: 'lab4' }), session('cs', TODAY, 0, { taskId: 'lab4' })],
   });
   assert.deepEqual(keys(odd.ranked), keys(r.ranked));
-});
-
-test('recall reorders the deck, never the pick', () => {
-  const queue = [
-    { courseId: 'pol', n: 1 },
-    { courseId: 'math', n: 2 },
-    { courseId: 'econ', n: 3 },
-    { courseId: 'math', n: 4 },
-  ];
-  assert.deepEqual(recallFirst(queue, 'math').map((q) => q.n), [2, 4, 1, 3]);
-  assert.deepEqual(recallFirst(queue, null).map((q) => q.n), [1, 2, 3, 4]);
-  assert.deepEqual(recallFirst(queue, 'cs').map((q) => q.n), [1, 2, 3, 4]);
-
-  const r = readUpNext(week());
-  const ps3 = must(r, 'ps3');
-  const s = sizeSession(ps3, {
-    habits: null,
-    pace: { pagesPerHour: 20, measured: false },
-    tonight: null,
-    lastUsedMinutes: null,
-    returning: false,
-  });
-  const plan = planFor(ps3, s, { recallQueue: queue, weakPoints: null });
-  assert.deepEqual(plan[0], { kind: 'recall', count: 2, code: 'MATH' });
-  // Reading the plan changed nothing about the order.
-  assert.deepEqual(keys(readUpNext(week()).ranked), keys(r.ranked));
 });
 
 test('a usual sitting is the median of the last four weeks, once there are five', () => {
@@ -763,14 +736,12 @@ test('the reason line, word for word', () => {
   assert.equal(when(at(TODAY, { tier: 'due-now' })), 'due today');
   assert.equal(when(at(d(1), { tier: 'due-now' })), 'due tomorrow');
   assert.equal(when(at(d(2))), 'due Thursday');
-  assert.equal(when(at('2026-10-12', { tier: 'later' })), 'due 12 Oct');
+  assert.equal(when(at('2026-10-12', { tier: 'ahead' })), 'due 12 Oct');
   assert.deepEqual(reasonParts(at(d(-1), { tier: 'due-now' }), TODAY).when, { warn: 'a day overdue' });
   assert.deepEqual(reasonParts(at(d(-3)), TODAY).when, { warn: '3 days overdue' });
   assert.deepEqual(reasonParts(at(d(-18), { tier: 'later' }), TODAY).when, { text: 'open since 11 Sep' });
 
-  const high = reasonParts(at(null, { tier: 'catch-up' }, { priority: 'high' }), TODAY);
-  assert.deepEqual(high, { why: null, when: { text: 'no date' }, high: true });
-  assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).why, 'next on the MATH list');
+  assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).why, 'next on the MATH 101 list');
   assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).when, null);
   assert.equal(when(at(null, { tier: 'list', piece: midterm, pieceDays: 4 })), 'for Midterm I');
   assert.equal(when(at(d(1), { tier: 'due-now', carry: 'today' })), 'you were on this earlier today · due tomorrow');
@@ -778,7 +749,6 @@ test('the reason line, word for word', () => {
   // The Or row has room for one clause: the date if there is one.
   assert.equal(orLine(at(d(1), { tier: 'due-now', carry: 'today' }), TODAY), 'due tomorrow');
   assert.equal(orLine(at(null, { tier: 'list', piece: midterm }), TODAY), 'for Midterm I');
-  assert.equal(orLine(at(null, { tier: 'catch-up' }, { priority: 'high' }), TODAY), 'no date');
 
   assert.equal(dayWord('2026-10-03', TODAY), 'Saturday');
   assert.equal(dayWord('2026-10-06', TODAY), '6 Oct');
@@ -837,9 +807,8 @@ test('the MCP why, one row of the table at a time', () => {
   assert.equal(whyOf(at(TODAY, { tier: 'due-now' }), TODAY), 'due today');
   assert.equal(whyOf(at(d(1), { tier: 'due-now' }), TODAY), 'due soon');
   assert.equal(whyOf(at(d(7)), TODAY), 'due soon');
-  assert.equal(whyOf(at(d(8), { tier: 'later' }), TODAY), 'due later');
-  assert.equal(whyOf(at(d(21), { tier: 'later' }), TODAY), 'due later');
-  assert.equal(whyOf(at(null, { tier: 'catch-up' }, { priority: 'high' }), TODAY), 'high priority, no date');
+  assert.equal(whyOf(at(d(8), { tier: 'ahead' }), TODAY), 'due later');
+  assert.equal(whyOf(at(d(21), { tier: 'ahead' }), TODAY), 'due later');
   assert.equal(whyOf(at(null, { tier: 'list' }), TODAY), 'next on the list');
 });
 
@@ -862,4 +831,40 @@ test('graded work with no date waits behind what its course does have next', () 
     today, courses: [POL()], tasks: [{ ...presentation, position: 0 }, essay], sessions: [],
   });
   assert.equal(placed.pick?.key, 'presentation');
+});
+
+test('before the semester, a dated quiz beats a project nobody has dated', () => {
+  // Three weeks before classes: a project worth 10% with no date, and Quiz 1
+  // on 1 Feb. The quiz is next, and an exam is never the thing to do, so
+  // nothing is picked and the heading names it.
+  const today = '2026-12-28';
+  const project = task('project', 'cs', { title: 'Project', weight: 10 });
+  const quiz = task('quiz1', 'cs', { title: 'Quiz 1', kind: 'exam', weight: 5, dueDate: '2027-02-01' });
+  const r = readUpNext({ today, courses: [CS()], tasks: [project, quiz], sessions: [] });
+  assert.equal(r.pick, null);
+  assert.equal(r.quiet?.why, 'waiting');
+  assert.equal(r.quiet?.next?.id, 'quiz1');
+  assert.equal(quietCopy(r.quiet!, today).heading, 'Quiz 1 is next, on 1 Feb.');
+
+  // The quiz in another course changes nothing.
+  const apart = readUpNext({
+    today, courses: [CS(), ECON()], tasks: [{ ...project, courseId: 'econ' }, quiz], sessions: [],
+  });
+  assert.equal(apart.quiet?.why, 'waiting');
+});
+
+test('work with a date in the next three weeks comes before an undated list', () => {
+  const r = readUpNext({
+    today: TODAY,
+    courses: [MATH(), POL()],
+    tasks: [task('someday', 'math'), task('essay', 'pol', { weight: 10, dueDate: d(15) })],
+    sessions: [],
+  });
+  assert.deepEqual(keys(r.ranked), ['essay', 'someday']);
+});
+
+test('high priority changes nothing about what comes up', () => {
+  const w = week();
+  const all = readUpNext({ ...w, tasks: w.tasks.map((t) => ({ ...t, priority: 'high' as const })) });
+  assert.deepEqual(keys(all.ranked), keys(readUpNext(w).ranked));
 });

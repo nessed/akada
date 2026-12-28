@@ -7,14 +7,11 @@ import { Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { db } from '@/lib/data';
 import { createClient } from '@/lib/supabase';
 import AkadaMark from '@/components/notebook/AkadaMark';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import DatePicker from '@/components/DatePicker';
 import CourseSearchInput from '@/components/CourseSearchInput';
 import { useNotice } from '@/components/Notice';
 import {
-  addCourseOptimistic,
-  createSemesterOptimistic,
   markOnboardingComplete,
   updateUserSettingsOptimistic,
   useSemesters,
@@ -33,11 +30,15 @@ import {
   parseCourseInput,
   weeklyGoalForCredits,
   type CatalogCourse,
+  DEFAULT_CREDITS,
 } from '@/lib/catalog';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
+import OutlinePicture from '@/components/claude/OutlinePicture';
 import { outlinePrompt } from '@/lib/claude-asks';
+import { SETUP_TIME } from '@/lib/claude-page';
 import { isoDate, PASTEL_PALETTE, resolveTint, seasonLabel } from '@/lib/utils';
 import { termRange, upcomingTerms } from '@/lib/terms';
+import { writeTermAndCourses } from '@/lib/setup-write';
 import { clearSetupDraft, readSetupDraft, saveSetupDraft, type DraftCourse } from '@/lib/setup-draft';
 
 type Step = 'welcome' | 'courses' | 'term' | 'deadlines';
@@ -208,35 +209,20 @@ function OnboardingContent() {
       if (!newSemesterMode && displayName) {
         await updateUserSettingsOptimistic({ displayName: cleanDisplayName(displayName) });
       }
-      // The semester has to exist and be active *before* any course is
-      // added, every course attaches to whichever semester is currently
-      // active, so adding them first would silently create a nameless
-      // placeholder semester and then strand the courses there when this
-      // one activates right after.
-      if (!newSemesterMode) {
-        await createSemesterOptimistic({
-          // The term they tapped carries its own name. Working it out from
-          // the start date called a Fall term that opens on Aug 31 "Summer".
-          label:
-            upcomingTerms(isoDate()).find((sem) => sem.start === start && sem.end === end)?.label ??
-            seasonLabel(new Date(start + 'T00:00:00')),
-          startDate: start,
-          endDate: end,
-        });
-      }
-      for (const c of list) {
-        await addCourseOptimistic({
-          code: c.code,
-          name: c.name,
-          credits: c.credits,
-          section: c.section,
-          instructor: c.instructor,
-          meetingTime: c.meetingTime,
-          color: c.color,
-          tint: c.tint,
-          weeklyGoalHours: clampWeeklyGoalHours(c.weeklyGoalHours),
-        });
-      }
+      await writeTermAndCourses(
+        newSemesterMode
+          ? null
+          : {
+              // The term they tapped carries its own name. Working it out from
+              // the start date called a Fall term that opens on Aug 31 "Summer".
+              label:
+                upcomingTerms(isoDate()).find((sem) => sem.start === start && sem.end === end)?.label ??
+                seasonLabel(new Date(start + 'T00:00:00')),
+              startDate: start,
+              endDate: end,
+            },
+        list.map((c) => ({ ...c, weeklyGoalHours: clampWeeklyGoalHours(c.weeklyGoalHours) })),
+      );
       await markOnboardingComplete();
       setWritten(true);
       clearSetupDraft();
@@ -304,13 +290,17 @@ function OnboardingContent() {
         )}
         {step === 'deadlines' && (
           <DeadlinesStep
+            course={courses[0]}
+            start={
+              newSemesterMode ? semesters.find((s) => s.isActive)?.startDate ?? undefined : start
+            }
             onClaude={() => {
               // The same sheet every Claude button opens, carried over to
-              // Today: what Claude will do, the exact words, how to connect.
+              // Today: letting Claude in, then the message to send it.
               claude.ask({
-                does: 'Let Claude add deadlines from your outline, then check them in Akada.',
+                does: 'Claude reads a course outline and puts its deadlines into Akada.',
                 prompt: outlinePrompt(courses.map((c) => c.code)),
-                reviewOutline: true,
+                course: courses[0]?.code,
               });
               router.replace('/dashboard');
             }}
@@ -328,23 +318,12 @@ function Welcome({ onNext }: { onNext: () => void }) {
     <div className="relative flex-1 flex flex-col items-center justify-center text-center px-8 animate-fade-in">
       <AkadaMark size={62} />
       <h1 className="font-serif font-medium text-[40px] leading-[1.06] tracking-[-0.025em] m-0 mt-7">
-        Your term,
-        <br />
-        <span className="italic font-normal">on one page.</span>
+        Welcome to Akada
       </h1>
-      <p className="mt-5 font-serif text-[16px] text-ink-soft max-w-[330px] leading-[1.6]">
-        Akada holds what is due in each of your courses and the hours you put in,
-        and tells you what to do next.
+      <p className="mb-0 mt-5 font-serif text-[17px] text-ink-soft max-w-[330px] leading-[1.6]">
+        First pick your courses, then check your semester dates, then add your deadlines. It
+        takes {SETUP_TIME}.
       </p>
-      <p className="mt-3 font-serif italic text-[14px] text-muted max-w-[320px] leading-[1.6]">
-        Pick your courses, check the term dates, then get your deadlines in.
-      </p>
-
-      <div className="mt-6">
-        <HandNote color="var(--peach)" size={22} rotate={-3}>
-          ~ about two minutes, then your deadlines
-        </HandNote>
-      </div>
 
       <button
         type="button"
@@ -354,7 +333,7 @@ function Welcome({ onNext }: { onNext: () => void }) {
         Start
       </button>
       <Link href="/guide" className="hand-underline mt-5 font-serif text-[14px] text-muted">
-        or read how it works first
+        How Akada works
       </Link>
     </div>
   );
@@ -400,7 +379,7 @@ function CoursesStep({
       // typed, or is built from the name.
       code: cleanCourseCode(parsed.code || deriveCourseCode(name)),
       name,
-      credits: 4,
+      credits: DEFAULT_CREDITS,
       section: null,
       instructor: null,
       meetingTime: null,
@@ -454,9 +433,9 @@ function CoursesStep({
           Your courses
         </h2>
         <p className="mt-2 font-serif text-[15px] text-ink-soft leading-[1.55]">
-          Search by code or name and choose your section, and it goes on your list below.
-          Not sure of the section? Press Add without one. Not listed? Type the code and
-          name, then Add.
+          At LUMS, search for your course and choose your section. If you do not know your
+          section yet, press Add. At another university, type the code and the name of your
+          course, then press Add.
         </p>
       </div>
 
@@ -514,16 +493,16 @@ function CoursesStep({
               }
             }}
             placeholder="Course name"
-            className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong animate-fade-in"
+            className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-[15px] text-ink outline-none focus:border-line-strong animate-fade-in"
           />
         )}
         {leftOver && query.trim() && (
-          <p role="alert" className="m-0 font-serif text-[13px] italic text-priority">
+          <p role="alert" className="m-0 text-[13px] text-priority">
             &ldquo;{query.trim()}&rdquo; is not on your list yet. Press Add, or clear it to go on.
           </p>
         )}
         {duplicate && (
-          <p role="alert" className="m-0 font-serif text-[13px] italic text-priority">
+          <p role="alert" className="m-0 text-[13px] text-priority">
             {duplicate} is already on your list.
           </p>
         )}
@@ -564,9 +543,9 @@ function CoursesStep({
       )}
 
       {courses.length > 0 && (
-        <p className="m-0 mt-2 px-7 font-serif text-[13px] italic leading-[1.55] text-muted">
-          Each course gets a weekly study goal of two hours per credit. Change it any
-          time on the course.
+        <p className="m-0 mt-2 px-7 text-[13px] leading-[1.55] text-muted">
+          Each course starts with a study goal of two hours a week per credit. You can change it
+          later.
         </p>
       )}
 
@@ -641,13 +620,14 @@ function SemesterStep({
           ← Back
         </button>
         <h2 className="font-serif font-medium text-[30px] tracking-[-0.02em] m-0">
-          Your term
+          Your semester
         </h2>
         <p className="mt-2 font-serif text-[15px] text-ink-soft leading-[1.55]">
-          Week numbers and countdowns run off these dates.{' '}
+          Choose your semester.{' '}
           {semesters[0] && semesters[0].start > isoDate()
-            ? `${semesters[0].label} is next, so it is already picked.`
-            : 'The one under way is already picked.'}
+            ? 'We picked the next one for you.'
+            : 'We picked the one that is on now.'}{' '}
+          These are the LUMS dates. At another university, press Other dates.
         </p>
       </div>
 
@@ -701,7 +681,7 @@ function SemesterStep({
           <button
             type="button"
             onClick={() => setCustom(true)}
-            className="self-start rounded-full border border-dashed border-line-strong bg-transparent px-3.5 py-2 font-serif text-[13px] text-muted transition-colors hover:text-ink"
+            className="self-start rounded-full border border-dashed border-line-strong bg-transparent px-3.5 py-2 text-[13.5px] text-ink-soft transition-colors hover:text-ink"
           >
             + Other dates
           </button>
@@ -709,10 +689,10 @@ function SemesterStep({
 
         <div className="mt-4 py-5 px-[22px] bg-paper rounded-[14px] border border-line">
           <p className="eyebrow m-0 text-muted">
-            Term length
+            Semester length
           </p>
-          <p className="mt-1.5 mb-0 font-serif font-medium italic text-[22px]">
-            {weeks !== null ? `${weeks} weeks` : 'Select a term'}
+          <p className="mt-1.5 mb-0 font-serif font-medium text-[22px]">
+            {weeks !== null ? `${weeks} weeks` : 'Choose a semester'}
           </p>
         </div>
       </div>
@@ -731,96 +711,79 @@ function SemesterStep({
   );
 }
 
-/* ─── Routine step (daily goal) ─── */
 /* ─── Deadlines step ─── */
 /**
- * The step that makes the rest of the app work. Up next, Coming, the reading
- * hours and recall all read the deadlines, so setup ends by getting them in
+ * The step that makes the rest of the app work. Up next, Coming and the
+ * reading left all read the deadlines, so setup ends by getting them in
  * rather than by leaving the reader on an empty page.
+ *
+ * It shows what Claude does before it says anything about Claude, then says
+ * what it costs: a free account, and a phone number for a new one. Students
+ * who met that on Claude's own page left there.
  */
 function DeadlinesStep({
+  course,
+  start,
   onClaude,
   onManual,
   onLater,
 }: {
+  course?: DraftCourse;
+  start?: string;
   onClaude: () => void;
   onManual: () => void;
   onLater: () => void;
 }) {
   return (
-    <div className="flex-1 flex flex-col animate-fade-in">
-      <div className="px-7 pt-6">
-        <HandNote color="var(--sage)" size={20} rotate={-2}>
-          courses in ✓
-        </HandNote>
-        <h2 className="mt-3 font-serif font-medium text-[30px] tracking-[-0.02em] m-0">
-          Now, what&apos;s due
-        </h2>
-        <p className="mt-2 font-serif text-[15px] text-ink-soft leading-[1.55]">
-          Everything Akada tells you, what to do next, how many hours of reading are
-          ahead, when the midterm is, runs off your deadlines. There are two ways to get
-          them in.
-        </p>
-      </div>
-
-      <div className="px-7 pt-7 flex flex-col gap-3">
-        <DeadlineChoice
-          title="Hand Claude your course outlines"
-          body="Claude is a separate AI app, like ChatGPT, and a free account is enough. Link it to Akada, send one outline, then check the deadlines it adds. Allow about ten minutes for your first course."
-          action="Show me how"
-          onClick={onClaude}
-          primary
-        />
-        <DeadlineChoice
-          title="Add them yourself"
-          body="No Claude needed, and nothing in Akada is missing without it. Type each one in. Give readings their page count and exams their weight, and Akada can do more with them."
-          action="Add the first one"
-          onClick={onManual}
+    <div className="flex-1 flex flex-col animate-fade-in px-7 pb-5 pt-5">
+      <h2 className="font-serif font-medium text-[30px] leading-[1.15] tracking-[-0.02em] m-0">
+        Now, what&apos;s due
+      </h2>
+      <div className="mt-3.5">
+        <OutlinePicture
+          code={course?.code ?? 'Course'}
+          color={course?.color ?? 'var(--sage)'}
+          start={start}
         />
       </div>
 
-      <div className="px-7 pt-6 pb-7 mt-auto">
-        <button
-          type="button"
-          onClick={onLater}
-          className="w-full py-3 text-[13px] text-muted font-serif italic"
-        >
-          Later, take me to Today
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function DeadlineChoice({
-  title,
-  body,
-  action,
-  onClick,
-  primary,
-}: {
-  title: string;
-  body: string;
-  action: string;
-  onClick: () => void;
-  primary?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-full rounded-[14px] border px-[22px] py-5 text-left transition-colors hover:border-line-strong"
-      style={{
-        background: primary ? 'var(--paper)' : 'transparent',
-        borderColor: primary ? 'var(--line-strong)' : 'var(--line)',
-      }}
-    >
-      <p className="m-0 font-serif text-[19px] font-medium tracking-[-0.01em] text-ink">{title}</p>
-      <p className="m-0 mt-1.5 text-[13px] leading-[1.55] text-ink-soft">{body}</p>
-      <p className="m-0 mt-3 font-serif text-[14px] text-ink">
-        <span className="hand-underline">{action}</span> →
+      <button
+        type="button"
+        onClick={onClaude}
+        aria-describedby="claude-needs"
+        className="mt-4 min-h-[56px] w-full rounded-2xl bg-primary px-6 text-[15px] font-medium text-primary-contrast"
+      >
+        Let Claude fill it in
+      </button>
+      <p lang="ur-Latn" className="m-0 mt-2.5 font-serif text-[16px] italic leading-[1.4] text-ink">
+        Outline Claude ko do, saari dates yahan khud aa jayengi.
       </p>
-    </button>
+      <p id="claude-needs" className="m-0 mt-1.5 font-serif text-[14px] leading-[1.5] text-ink-soft">
+        Claude is an AI app like ChatGPT. You need an account there. It is free, and it asks
+        new people for a phone number. A personal ChatGPT account can&apos;t do this part. It
+        takes {SETUP_TIME}.
+      </p>
+
+      <button
+        type="button"
+        onClick={onManual}
+        aria-describedby="manual-needs"
+        className="mt-5 min-h-[52px] w-full rounded-2xl border border-line-strong px-6 text-[15px] font-medium text-ink transition-colors hover:bg-bg-tint"
+      >
+        Type them in myself
+      </button>
+      <p id="manual-needs" className="m-0 mt-2 font-serif text-[14px] leading-[1.5] text-ink-soft">
+        About a minute each. Quizzes made for you need Claude.
+      </p>
+
+      <button
+        type="button"
+        onClick={onLater}
+        className="mt-1 min-h-[44px] self-center bg-transparent font-serif text-[14px] text-muted"
+      >
+        <span className="hand-underline">Later, take me to Today</span>
+      </button>
+    </div>
   );
 }
 

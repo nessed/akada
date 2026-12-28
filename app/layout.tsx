@@ -11,10 +11,8 @@ import SWRRoot from '@/components/SWRRoot';
 import TimerDocumentTitle from '@/components/TimerDocumentTitle';
 import TimerHotkeys from '@/components/TimerHotkeys';
 import TimerEndedNotice from '@/components/TimerEndedNotice';
-import Celebrations from '@/components/Celebrations';
-import PaperDoodle from '@/components/notebook/PaperDoodle';
-import SmoothScroll from '@/components/SmoothScroll';
 import TapSounds from '@/components/TapSounds';
+import ScreenCount from '@/components/ScreenCount';
 import { SITE_URL } from '@/lib/site-url';
 import './globals.css';
 
@@ -38,7 +36,6 @@ const mono = localFont({
     { path: './fonts/ibm-plex-mono-latin-400-normal.woff2', weight: '400' },
     { path: './fonts/ibm-plex-mono-latin-500-normal.woff2', weight: '500' },
     { path: './fonts/ibm-plex-mono-latin-600-normal.woff2', weight: '600' },
-    { path: './fonts/ibm-plex-mono-latin-700-normal.woff2', weight: '700' },
   ],
   variable: '--font-mono',
   display: 'swap',
@@ -98,6 +95,9 @@ const caveat = localFont({
   variable: '--font-hand',
   display: 'swap',
   adjustFontFallback: false,
+  // A word or two on a few screens and none on the public pages, so it loads
+  // where it is used.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -107,7 +107,7 @@ export const metadata: Metadata = {
     template: '%s - Akada',
   },
   description:
-    'Plan courses, manage assignments, log focused study sessions, and track academic progress.',
+    'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
   applicationName: 'Akada',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
@@ -118,7 +118,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Akada - Study Planner',
     description:
-      'A calm academic planner for courses, tasks, study timers, and progress tracking.',
+      'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
     type: 'website',
     siteName: 'Akada',
   },
@@ -126,7 +126,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Akada - Study Planner',
     description:
-      'A calm academic planner for courses, tasks, study timers, and progress tracking.',
+      'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
   },
   icons: {
     icon: [
@@ -174,8 +174,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {/* P and K reach the running clock from every screen. See the
                 component: they bind nothing unless a sitting is running. */}
             <TimerHotkeys />
-            {/* A goal met or a milestone crossed, once the clock is stopped. */}
-            <Celebrations />
             <NoticeProvider>
               <TimerEndedNotice />
               <UndoProvider>
@@ -184,9 +182,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </NoticeProvider>
           </TimerProvider>
         </SWRRoot>
-        <PaperDoodle />
-        <SmoothScroll />
         <TapSounds />
+        <ScreenCount />
       </body>
     </html>
   );

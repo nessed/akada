@@ -9,7 +9,7 @@ import AkadaMark from '@/components/notebook/AkadaMark';
 export const DOC_PAGES = [
   { href: '/guide', title: 'How Akada works' },
   { href: '/claude', title: 'Akada in Claude' },
-  { href: '/docs', title: 'Connector reference' },
+  { href: '/docs', title: 'What Claude can do' },
   { href: '/privacy', title: 'Privacy' },
   { href: '/terms', title: 'Terms' },
 ] as const;
@@ -111,7 +111,6 @@ export default function DocRail() {
       </nav>
 
       <div className="mt-auto flex flex-col gap-2 pt-10">
-        <p className="m-0 -rotate-2 font-hand text-[19px] text-muted">new here?</p>
         <Link
           href="/auth?mode=signup"
           className="rounded-[12px] bg-primary px-4 py-3 text-center text-[14.5px] font-medium text-primary-contrast"

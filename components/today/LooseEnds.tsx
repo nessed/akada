@@ -7,7 +7,7 @@ import type { Course, Task } from '@/lib/data';
  * What is waiting on the reader and is not work: exams whose day has gone
  * that were never ticked, and grading schemes Claude proposed that sit on a
  * course page nobody has opened, and graded work with no date, which nothing
- * on Today can count down to. One line each, in the pencil's voice, at
+ * on Today can count down to. One line each, at
  * the foot of the day's column, and nothing at all when there is nothing.
  */
 export default function LooseEnds({
@@ -33,12 +33,12 @@ export default function LooseEnds({
 
   return (
     <section>
-      <p className="eyebrow m-0 text-ink-soft">Loose ends</p>
-      <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0 font-serif text-[14.5px] leading-[1.5] text-ink-soft">
+      <p className="eyebrow m-0 text-ink-soft">To sort out</p>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0 text-[13.5px] leading-[1.5] text-ink-soft">
         {satExams.length > 0 && (
           <li>
-            {satExams.length === 1 ? 'An exam has' : `${satExams.length} exams have`} been and gone:{' '}
-            <span className="italic">
+            {satExams.length === 1 ? 'This exam is over' : `${satExams.length} exams are over`}:{' '}
+            <span>
               {named.join(', ')}
               {more > 0 && ` and ${more} more`}
             </span>
@@ -54,7 +54,7 @@ export default function LooseEnds({
         )}
         {waiting.length > 0 && (
           <li>
-            {waiting.length === 1 ? 'A grading scheme is' : 'Grading schemes are'} waiting for your yes in{' '}
+            Check what Claude added about grading in{' '}
             {waiting.map((c, i) => (
               <span key={c.id}>
                 {i > 0 && (i === waiting.length - 1 ? ' and ' : ', ')}
@@ -72,12 +72,14 @@ export default function LooseEnds({
         {undated.length > 0 && (
           <li>
             No date yet for{' '}
-            <span className="italic">
+            <span>
               {heaviest.map(nameOf).join(', ')}
               {moreUndated > 0 && ` and ${moreUndated} more`}
             </span>
             .{' '}
-            <Link href="/tasks" className="hand-underline px-0.5 text-ink no-underline touch:py-2">
+            <Link
+              href={undated.length === 1 ? `/tasks?task=${encodeURIComponent(undated[0].id)}` : '/tasks'}
+              className="hand-underline px-0.5 text-ink no-underline touch:py-2">
               Add {undated.length === 1 ? 'it' : 'them'} when you know
             </Link>
           </li>

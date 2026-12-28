@@ -40,39 +40,37 @@ interface Spec {
   /** Expected per hour of focus spent in those zones. */
   perHour: number;
   seconds: number;
-  /** How the recap says it. */
-  phrase: string;
   /** Which is worth mentioning when several happened. */
   weight: number;
 }
 
 export const EVENTS: Record<EventKind, Spec> = {
-  whale: { zones: [0, 1], perHour: 0.3, seconds: 35, phrase: 'a whale went over', weight: 500 },
-  storm: { zones: [2, 3], perHour: 0.25, seconds: 75, phrase: 'the water lit up', weight: 400 },
-  eye: { zones: [2, 3], perHour: 0.12, seconds: 16, phrase: "a giant squid's eye, briefly", weight: 700 },
-  leviathan: { zones: [3, 4], perHour: 0.005, seconds: 40, phrase: 'something very large went past', weight: 1000 },
-  turtle: { zones: [0, 1], perHour: 0.2, seconds: 34, phrase: 'a turtle came to look at the jelly', weight: 300 },
-  siphonophore: { zones: [1, 2], perHour: 0.05, seconds: 90, phrase: 'a siphonophore longer than the page', weight: 600 },
-  lure: { zones: [2, 3], perHour: 0.12, seconds: 24, phrase: 'a light in the dark, and teeth', weight: 350 },
-  dumbo: { zones: [3, 4], perHour: 0.1, seconds: 45, phrase: 'a dumbo octopus', weight: 450 },
+  whale: { zones: [0, 1], perHour: 0.3, seconds: 35, weight: 500 },
+  storm: { zones: [2, 3], perHour: 0.25, seconds: 75, weight: 400 },
+  eye: { zones: [2, 3], perHour: 0.12, seconds: 16, weight: 700 },
+  leviathan: { zones: [3, 4], perHour: 0.005, seconds: 40, weight: 1000 },
+  turtle: { zones: [0, 1], perHour: 0.2, seconds: 34, weight: 300 },
+  siphonophore: { zones: [1, 2], perHour: 0.05, seconds: 90, weight: 600 },
+  lure: { zones: [2, 3], perHour: 0.12, seconds: 24, weight: 350 },
+  dumbo: { zones: [3, 4], perHour: 0.1, seconds: 45, weight: 450 },
   // Arrives over its span, then stays on the floor for the rest of the sitting.
-  whalefall: { zones: [3, 4], perHour: 0.04, seconds: 20, phrase: 'a whale fall on the floor', weight: 800 },
-  oarfish: { zones: [1, 2], perHour: 0.006, seconds: 60, phrase: 'an oarfish, hanging in the dark', weight: 1100 },
+  whalefall: { zones: [3, 4], perHour: 0.04, seconds: 20, weight: 800 },
+  oarfish: { zones: [1, 2], perHour: 0.006, seconds: 60, weight: 1100 },
   // A surface animal, so only in the first of the light.
-  manowar: { zones: [0], perHour: 0.8, seconds: 50, phrase: "a Portuguese man o' war drifted over", weight: 250 },
+  manowar: { zones: [0], perHour: 0.8, seconds: 50, weight: 250 },
   // The trench's own (`sightings-hadal.ts`), so a long night down there has
   // something happen most hours.
-  fishfall: { zones: [3, 4], perHour: 0.3, seconds: 90, phrase: 'a dead fish fell, and the amphipods came for it', weight: 650 },
-  mudslide: { zones: [4], perHour: 0.2, seconds: 75, phrase: 'a slide of silt came down the wall', weight: 550 },
-  supergiant: { zones: [3, 4], perHour: 0.15, seconds: 70, phrase: 'a supergiant amphipod walked by', weight: 600 },
-  snailfish: { zones: [4], perHour: 0.2, seconds: 80, phrase: 'the snailfish gathered', weight: 500 },
+  fishfall: { zones: [3, 4], perHour: 0.3, seconds: 90, weight: 650 },
+  mudslide: { zones: [4], perHour: 0.2, seconds: 75, weight: 550 },
+  supergiant: { zones: [3, 4], perHour: 0.15, seconds: 70, weight: 600 },
+  snailfish: { zones: [4], perHour: 0.2, seconds: 80, weight: 500 },
   // The first two hours' own (`sightings-early.ts`), so the water every
   // sitting passes through has something happen about once an hour too.
-  dolphins: { zones: [0], perHour: 0.7, seconds: 40, phrase: 'a pod of dolphins went by', weight: 450 },
-  manta: { zones: [0, 1], perHour: 0.3, seconds: 45, phrase: 'a manta ray glided over', weight: 550 },
-  whaleshark: { zones: [0, 1], perHour: 0.15, seconds: 60, phrase: 'a whale shark, slow and spotted', weight: 750 },
-  spermwhale: { zones: [2], perHour: 0.25, seconds: 55, phrase: 'a sperm whale came down to hunt', weight: 850 },
-  vampire: { zones: [1, 2], perHour: 0.25, seconds: 40, phrase: 'a vampire squid turned itself inside out', weight: 650 },
+  dolphins: { zones: [0], perHour: 0.7, seconds: 40, weight: 450 },
+  manta: { zones: [0, 1], perHour: 0.3, seconds: 45, weight: 550 },
+  whaleshark: { zones: [0, 1], perHour: 0.15, seconds: 60, weight: 750 },
+  spermwhale: { zones: [2], perHour: 0.25, seconds: 55, weight: 850 },
+  vampire: { zones: [1, 2], perHour: 0.25, seconds: 40, weight: 650 },
 };
 const ORDER: EventKind[] = ['leviathan', 'eye', 'storm', 'whale'];
 /* The second roll, added after the first had been out in the world: its

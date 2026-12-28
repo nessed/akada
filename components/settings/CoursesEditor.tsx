@@ -15,6 +15,8 @@ import {
   hasDuplicateCourseCodes,
 } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
+import CreditsPicker from '@/components/CreditsPicker';
+import { weeklyGoalForCredits } from '@/lib/catalog';
 import WeeklyGoalSlider from '@/components/WeeklyGoalSlider';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import ReorderList from '@/components/ReorderList';
@@ -36,13 +38,14 @@ interface DraftCourse {
   name: string;
   color: string;
   tint: string;
-  credits: number;
+  /** Null when the course has none set. */
+  credits: number | null;
   weeklyGoalHours: number;
 }
 
 /**
  * Courses already on the list, edited in place: the code, the name, the
- * accent and the weekly goal.
+ * accent, the credits and the weekly goal.
  *
  * Adding is deliberately not here. There is one add-course flow in the app,
  * the catalog-backed one on the dashboard, and this view hands the reader to
@@ -67,7 +70,7 @@ export default function CoursesEditor({
         name: c.name,
         color: c.color,
         tint: c.tint || PASTEL_PALETTE[0].tint,
-        credits: typeof c.credits === 'number' && c.credits > 0 ? c.credits : 4,
+        credits: typeof c.credits === 'number' && c.credits > 0 ? c.credits : null,
         weeklyGoalHours: clampWeeklyGoalHours(c.weeklyGoalHours),
       })),
     [courses],
@@ -150,8 +153,8 @@ export default function CoursesEditor({
       if (timerCourseId && removed.some((course) => course.id === timerCourseId)) {
         setError(
           active
-            ? 'Stop or discard the active timer before deleting that course.'
-            : 'Save or discard the pending timer log before deleting that course.',
+            ? 'The timer is running on that course. Stop it first.'
+            : 'A session on that course is not saved yet. Save or discard it first.',
         );
         return false;
       }
@@ -185,7 +188,7 @@ export default function CoursesEditor({
         await updateCourseOptimistic(d.id, payload);
       }
       if (orderFailed) {
-        setError('Everything else saved. The order did not.');
+        setError('Saved, but the new order was not saved.');
         return false;
       }
       return true;
@@ -229,20 +232,19 @@ export default function CoursesEditor({
           onChange={(e) => update(i, { code: e.target.value.toUpperCase() })}
           placeholder="CODE"
           aria-label="Course code"
-          className="eyebrow w-[84px] border-0 border-b border-line bg-transparent px-0.5 py-1 outline-none"
-          style={{ color: c.color }}
+          className="eyebrow w-[84px] touch:w-[96px] border-0 border-b border-line bg-transparent px-0.5 py-1 !text-ink outline-none"
         />
         <input
           value={c.name}
           onChange={(e) => update(i, { name: e.target.value })}
           placeholder="Course name"
           aria-label="Course name"
-          className="flex-1 border-0 border-b border-line bg-transparent px-0.5 py-1 font-serif text-[15px] font-medium text-ink outline-none"
+          className="min-w-0 flex-1 border-0 border-b border-line bg-transparent px-0.5 py-1 font-serif text-[15px] font-medium text-ink outline-none"
         />
       </div>
 
-      <div className="mt-4 flex items-center gap-3">
-        <div className="flex flex-1 flex-wrap gap-2">
+      <div className="mt-4 flex items-center gap-3 touch:flex-wrap touch:justify-end">
+        <div className="flex flex-1 flex-wrap gap-2 touch:basis-full touch:gap-x-1 touch:gap-y-0">
           {PASTEL_PALETTE.map((p) => {
             const sel = c.color === p.value;
             return (
@@ -252,10 +254,14 @@ export default function CoursesEditor({
                 onClick={() => update(i, { color: p.value, tint: p.tint })}
                 aria-label={p.name}
                 aria-pressed={sel}
-                className="flex h-[18px] w-[18px] items-center justify-center rounded-full"
-                style={{ background: p.value }}
+                className="flex h-[18px] w-[18px] items-center justify-center bg-transparent p-0 touch:h-11 touch:w-11"
               >
-                {sel && <HandCheck size={11} color="var(--paper)" strokeWidth={2} />}
+                <span
+                  className="flex h-[18px] w-[18px] items-center justify-center rounded-full touch:h-6 touch:w-6"
+                  style={{ background: p.value }}
+                >
+                  {sel && <HandCheck size={11} color="var(--paper)" strokeWidth={2} />}
+                </span>
               </button>
             );
           })}
@@ -264,10 +270,28 @@ export default function CoursesEditor({
           type="button"
           onClick={() => remove(i)}
           disabled={drafts.length === 1}
-          className="font-serif text-[11px] italic text-muted-soft disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-[11px] text-muted touch:h-11 touch:px-2 touch:text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          remove
+          Remove
         </button>
+      </div>
+
+      <div className="mt-4">
+        <span className="eyebrow mb-1.5 block">Credits</span>
+        <CreditsPicker
+          value={c.credits}
+          // A goal still at the usual two hours a credit moves with it. One
+          // the reader set stays where they put it.
+          onChange={(credits) =>
+            update(i, {
+              credits,
+              ...(c.weeklyGoalHours === weeklyGoalForCredits(c.credits)
+                ? { weeklyGoalHours: weeklyGoalForCredits(credits) }
+                : {}),
+            })
+          }
+          label={`Credits for ${c.code || c.name || `course ${i + 1}`}`}
+        />
       </div>
 
       <div className="mt-4">
@@ -305,8 +329,8 @@ export default function CoursesEditor({
         )}
 
         {drafts.length === 0 && (
-          <p className="py-6 text-center font-serif text-[13px] italic text-muted-soft">
-            Nothing on the list yet.
+          <p className="py-6 text-center text-[13px] text-muted">
+            No courses yet.
           </p>
         )}
 
@@ -324,7 +348,7 @@ export default function CoursesEditor({
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-center font-serif text-[12px] italic text-priority">
+        <p role="alert" className="mt-3 text-center text-[12px] text-priority">
           {error}
         </p>
       )}

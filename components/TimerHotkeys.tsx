@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTimerState } from '@/lib/timer-context';
 import ConfirmSheet from './ConfirmSheet';
 import { isLogSheetMounted } from './PendingSessionLogSheet';
@@ -55,6 +55,7 @@ function blinkPage() {
 
 export default function TimerHotkeys() {
   const router = useRouter();
+  const onTimer = usePathname() === '/timer';
   const { active, onBreak, endBreak, startBreak, pause, resume, stop, cancel, start, restartBlock } = useTimerState();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
@@ -86,7 +87,12 @@ export default function TimerHotkeys() {
         event.preventDefault();
         blinkPage();
         startBreak();
+      } else if ((key === 'k' || key === 'r') && document.querySelector('[aria-modal="true"]')) {
+        // Both ask a question, and never on top of a sheet already asking one.
+        return;
       } else if (key === 'k') {
+        // The timer screen answers it there, the same way it answers F.
+        if (onTimer) return;
         // Ends the sitting, so it asks first.
         event.preventDefault();
         setConfirmingFinish(true);
@@ -100,7 +106,7 @@ export default function TimerHotkeys() {
 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, onBreak, endBreak, startBreak, pause, resume]);
+  }, [active, onBreak, onTimer, endBreak, startBreak, pause, resume]);
 
   // Once a break has gone by, a reset can go back to where it ended rather
   // than throwing the blocks already done away with this one. On a break
@@ -126,23 +132,23 @@ export default function TimerHotkeys() {
     <>
       <ConfirmSheet
         open={confirmingReset && !!active}
-        title={afterBreak ? 'Start over from where?' : 'Start this sitting over?'}
+        title={afterBreak ? 'Start what again?' : 'Start this session again?'}
         body={
           afterBreak
-            ? 'This block goes back to zero and the blocks before it stay. Or the whole sitting goes, and none of it is saved.'
-            : "The time so far won't be saved. The clock starts again from zero on the same task."
+            ? 'Start this block again and keep the blocks before it, or start the whole session again. A whole session that you start again is not saved.'
+            : "The time so far will not be saved. The timer starts again from zero."
         }
         confirmLabel={afterBreak ? 'This block' : 'Reset'}
         cancelLabel="Keep going"
-        altLabel={afterBreak ? 'Whole sitting' : undefined}
+        altLabel={afterBreak ? 'Whole session' : undefined}
         onAlt={afterBreak ? resetSitting : undefined}
         onCancel={() => setConfirmingReset(false)}
         onConfirm={afterBreak ? resetBlock : resetSitting}
       />
       <ConfirmSheet
         open={confirmingFinish && !!active}
-        title="Finish this sitting?"
-        body="The clock stops and you'll log it next."
+        title="Finish this session?"
+        body="The timer stops, then you can save the session."
         confirmLabel="Finish"
         cancelLabel="Keep going"
         onCancel={() => setConfirmingFinish(false)}

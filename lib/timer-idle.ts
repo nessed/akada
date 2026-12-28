@@ -3,14 +3,14 @@
  *
  * The timer's own heartbeat keeps a tab alive while it is open, so "the page
  * was seen" says nothing about whether anybody was at it: a laptop left open
- * on the timer through dinner used to log an eight-hour sitting, which then
- * set the longest-sitting record, struck "One sitting 3h" and made its reader
- * a night owl. Input is the better witness. The timer keeps `lastInputAt`
+ * on the timer through dinner used to log an eight-hour sitting that
+ * nobody studied. Input is the better witness. The timer keeps `lastInputAt`
  * (a pointer, a key, a scroll, a touch, the page coming back into view, any
  * timer action) apart from `lastSeenAt`, and these rules read it.
  *
- * Tripping never throws a sitting away. It is held, and the log sheet opens
- * pre-trimmed to the quiet point with a way to keep the full time instead.
+ * Tripping never throws a sitting away. It is held, and the log sheet has
+ * both lengths: the full one, and the one cut at the quiet point. Which it
+ * opens on is `lengthToLog`.
  */
 
 /** A block that has run past its target with no input for this long is held. */
@@ -64,4 +64,30 @@ export function quietPoint(state: IdleState, stoppedAt: number): number | null {
   // resume, a break ending) is itself input, so this only guards bad data.
   const at = Math.max(state.startedAt, state.lastInputAt, end != null && end < stoppedAt ? end : 0);
   return stoppedAt - at >= QUIET_MIN_MS ? at : null;
+}
+
+/** The two lengths a sitting that went quiet can be logged at. */
+export type LoggedLength = 'full' | 'quiet';
+
+/**
+ * Which length the log sheet is on, or null while only the reader can say.
+ *
+ * A block that ran over says what was meant, so it opens cut where it went
+ * quiet. An untimed sitting has no such evidence: an hour with nothing touched
+ * is a laptop left open, or a textbook beside a phone lying face down, and
+ * either guess logs the other one wrong. So neither is chosen for them.
+ */
+export function lengthToLog(log: {
+  recoveryReason?: string;
+  quiet?: object;
+  segments: { targetSeconds: number | null }[];
+  /** What the reader has already chosen. */
+  length?: LoggedLength;
+}): LoggedLength | null {
+  if (!log.quiet) return 'full';
+  if (log.length) return log.length;
+  const untimed = log.segments.at(-1)?.targetSeconds == null;
+  const doubtful = Boolean(log.recoveryReason) && log.recoveryReason !== 'pause';
+  if (untimed && doubtful) return null;
+  return log.recoveryReason === 'idle' ? 'quiet' : 'full';
 }

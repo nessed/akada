@@ -1,13 +1,13 @@
 import type { Course, Session, Task, WeakPoint } from '@/lib/data/types';
 import { countdowns, isOverdue, isPastExam, readingBacklog, readingRateDetail } from '@/lib/derive';
 import { readHabits } from '@/lib/progression/habits';
-import type { CourseRecall, RecallReading } from '@/lib/recall';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { shiftDate, weekOf } from '@/lib/student-day';
 import { readUpNext, type UpNextCandidate, type UpNextQuiet } from '@/lib/up-next';
 import { orLine, pickLine, plain, quietCopy, whyOf, type UpNextWhy } from '@/lib/up-next-copy';
 import { sizeSession } from '@/lib/up-next-session';
 import type { TermStanding } from '@/lib/terms';
+import { LONG_SITTING_SECONDS } from '@/lib/timer-idle';
 import { daysBetween } from '@/lib/utils';
 
 /**
@@ -16,11 +16,10 @@ import { daysBetween } from '@/lib/utils';
  *
  * Nothing here is new judgement. Up next is readUpNext, sized by
  * sizeSession and worded by the same lines Today prints under its title; the
- * countdowns are countdowns, the pace is readingRateDetail, recall is
- * whatever readRecall said. What this adds is the join the app never makes in
- * one place: an exam next to how much of its course is settled in recall and
- * how many weak points are open on it, a week's hours next to each course's
- * goal and how long since it was touched, and the loose ends (a quiz waiting
+ * countdowns are countdowns, the pace is readingRateDetail. What this adds
+ * is the join the app never makes in one place: an exam next to how many weak
+ * points are open on its course, a week's hours next to each course's goal
+ * and how long since it was touched, and the loose ends (a quiz waiting
  * to be marked, a grading scheme waiting to be accepted, a course with
  * nothing on its list) that sit on four different screens.
  *
@@ -56,9 +55,11 @@ export interface BriefingInput {
    * folds it into the figures that count up but never into the pick.
    */
   live?: Session | null;
-  recall: RecallReading;
-  /** False when the project has nowhere to store recall answers yet. */
-  recallStored: boolean;
+  /**
+   * Time kept on notes read through under a task, which the pace beside the
+   * reading backlog counts on Today (and the length of a session does not).
+   */
+  notes?: { taskId: string | null; reads?: { seconds: number }[] | null }[];
   /** Open weak points, or null where the table is not there yet. */
   weakPoints: WeakPoint[] | null;
   /** Recent quizzes, or null where the table is not there yet. */
@@ -74,8 +75,6 @@ export interface ComingExam {
   task: Task;
   course: Course | undefined;
   days: number;
-  /** The course's recall, which is how much of it would come back today. */
-  recall: Pick<CourseRecall, 'kept' | 'settled' | 'due'> | null;
   openWeakPoints: number | null;
   hasScheme: boolean;
 }
@@ -147,7 +146,6 @@ export interface Briefing {
   dueSoon: Task[];
   coming: ComingExam[];
   week: { from: string; to: string; daysLeft: number; hours: number; goalHours: number; todayHours: number; courses: CourseWeek[] };
-  recall: { stored: boolean; due: number; queue: number; byCourse: CourseRecall[] };
   reading: { readings: number; pages: number; withoutPages: number; hours: number; pagesPerHour: number; measured: boolean };
   weakPoints: { available: boolean; open: number; byCourse: Map<string, number> };
   quizzesAwaitingMarking: BriefingQuiz[];
@@ -172,7 +170,7 @@ const COMING_LIMIT = 5;
 
 const hoursOf = (seconds: number) => Math.round((seconds / 3600) * 10) / 10;
 
-export function readBriefing({ today, courses, tasks, sessions, live, recall, recallStored, weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
+export function readBriefing({ today, courses, tasks, sessions, live, notes = [], weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
   const between = standing === 'between';
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const open = tasks.filter((t) => !t.completed);
@@ -202,10 +200,9 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
   // nobody's. So the pick and its line are Today's, and the length is the one
   // Today starts from before the evening trims it.
   const up = readUpNext({ today, courses, tasks, sessions: logged });
-  const pace = readingRateDetail(tasks, logged);
-  const habits = readHabits(courses, logged, tasks);
+  const habits = readHabits(courses, logged);
   const minutesFor = (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>) =>
-    sizeSession(c, { habits, pace, tonight: null, lastUsedMinutes: null, returning: up.returning }).minutes;
+    sizeSession(c, { habits, tonight: null, lastUsedMinutes: null, returning: up.returning }).minutes;
   const offer = (c: UpNextCandidate, reason: string): BriefingUpNextOffer => ({
     task: c.task,
     course: c.course,
@@ -245,17 +242,13 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
     openWeak.set(point.courseId, (openWeak.get(point.courseId) ?? 0) + 1);
   }
 
-  const coming = countdowns(tasks, courses, today, COMING_LIMIT).map(({ task, course, days }) => {
-    const kept = recall.byCourse.get(task.courseId);
-    return {
-      task,
-      course,
-      days,
-      recall: kept ? { kept: kept.kept, settled: kept.settled, due: kept.due } : null,
-      openWeakPoints: weakPoints ? openWeak.get(task.courseId) ?? 0 : null,
-      hasScheme: (course?.assessments?.length ?? 0) > 0,
-    };
-  });
+  const coming = countdowns(tasks, courses, today, COMING_LIMIT).map(({ task, course, days }) => ({
+    task,
+    course,
+    days,
+    openWeakPoints: weakPoints ? openWeak.get(task.courseId) ?? 0 : null,
+    hasScheme: (course?.assessments?.length ?? 0) > 0,
+  }));
 
   // The week, per course, beside each course's goal and its last sitting.
   const week = weekOf(today);
@@ -269,14 +262,18 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
     if (s.date === today) todaySeconds += s.durationSeconds;
   }
   const courseWeeks: CourseWeek[] = courses.map((course) => {
-    const hours = hoursOf(weekSeconds.get(course.id) ?? 0);
+    const seconds = weekSeconds.get(course.id) ?? 0;
     const goalHours = standing === 'on' ? Number(course.weeklyGoalHours) || 0 : 0;
+    // Off the seconds, not the rounded hours: 9h 57m of 10 is not a week
+    // done, and neither figure may round it into one.
+    const short = goalHours * 3600 - seconds;
+    const hours = short > 0 && hoursOf(seconds) >= goalHours ? Math.floor(seconds / 360) / 10 : hoursOf(seconds);
     const last = lastStudied.get(course.id) ?? null;
     return {
       course,
       hours,
       goalHours,
-      shortBy: Math.max(0, Math.round((goalHours - hours) * 10) / 10),
+      shortBy: short > 0 ? Math.max(0.1, hoursOf(short)) : 0,
       lastStudied: last,
       daysSinceStudied: last ? daysBetween(last, today) : null,
       openTasks: open.filter((t) => t.courseId === course.id).length,
@@ -284,13 +281,20 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
   });
 
   const backlog = readingBacklog(tasks);
+  const readingPace = readingRateDetail(tasks, logged, notes);
   const pages = backlog.reduce((acc, t) => acc + (t.pages || 0), 0);
 
   // The last four weeks and the last 28 days, which is what "how does this
   // student actually work" rests on.
   const since28 = shiftDate(today, -27);
   const recent = logged.filter((s) => s.date >= since28 && s.date <= today);
-  const lengths = recent.map((s) => s.durationSeconds).sort((a, b) => a - b);
+  // Their hours count; their length does not. A timer closed for the reader,
+  // or left on past four hours, is not how long they sit (readHabits leaves
+  // out the same ones).
+  const lengths = recent
+    .filter((s) => !s.recovery && s.durationSeconds <= LONG_SITTING_SECONDS)
+    .map((s) => s.durationSeconds)
+    .sort((a, b) => a - b);
   const mid = Math.floor(lengths.length / 2);
   const median = lengths.length === 0 ? null : lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
   const weeklyHours = [-4, -3, -2, -1].map((offset) => {
@@ -333,19 +337,13 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
       todayHours: hoursOf(todaySeconds),
       courses: courseWeeks,
     },
-    recall: {
-      stored: recallStored,
-      due: recall.due.length,
-      queue: recall.queue.length,
-      byCourse: [...recall.byCourse.values()],
-    },
     reading: {
       readings: backlog.length,
       pages,
       withoutPages: backlog.filter((t) => !t.pages).length,
-      hours: Math.round((pages / pace.pagesPerHour) * 10) / 10,
-      pagesPerHour: pace.pagesPerHour,
-      measured: pace.measured,
+      hours: Math.round((pages / readingPace.pagesPerHour) * 10) / 10,
+      pagesPerHour: readingPace.pagesPerHour,
+      measured: readingPace.measured,
     },
     weakPoints: {
       available: weakPoints !== null,

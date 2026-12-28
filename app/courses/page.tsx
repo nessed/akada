@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import HourStrokes from '@/components/HourStrokes';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import { useCourses, useSessions, useTasks } from '@/lib/data-hooks';
@@ -14,7 +14,7 @@ import type { Course } from '@/lib/data';
 import { isOverdue } from '@/lib/derive';
 import { atRest } from '@/lib/terms';
 import { useTerm } from '@/lib/use-term';
-import { formatHM, isoDate, resolveTint, startOfWeek, totalSeconds } from '@/lib/utils';
+import { formatHM, hourCount, isoDate, resolveTint, startOfWeek, totalSeconds } from '@/lib/utils';
 
 /**
  * The courses index.
@@ -65,7 +65,7 @@ export default function CoursesPage() {
   if (coursesLoading || sessionsLoading || tasksLoading) {
     return (
       <PageShell wide>
-        <LoadingIndicator label="Reading your courses" />
+        <PageLoading label="Loading" />
       </PageShell>
     );
   }
@@ -83,9 +83,9 @@ export default function CoursesPage() {
   return (
     <PageShell wide>
       <header className="mb-9">
-          <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mb-1.5 text-[13.5px] text-muted">
             {rows.length} {rows.length === 1 ? 'course' : 'courses'} · {formatHM(termTotal)} this
-            term · {formatHM(weekTotal)}
+            semester · {formatHM(weekTotal)}
             {weekGoal > 0 && ` of ${weekGoal}h`} this week
           </p>
           <h1 className="m-0 font-serif text-[32px] font-medium leading-[1.05] tracking-[-0.025em] md:text-[36px]">
@@ -95,12 +95,12 @@ export default function CoursesPage() {
 
       {rows.length === 0 ? (
         <div className="deckle border border-dashed border-line-strong bg-paper px-7 py-10 text-center">
-          <p className="m-0 font-serif text-[20px] text-ink-soft">No courses this term yet.</p>
+          <p className="m-0 font-serif text-[20px] text-ink-soft">No courses this semester yet.</p>
           <Link
             href="/dashboard?add=course"
             className="mt-4 inline-flex h-11 items-center rounded-[10px] bg-primary px-5 text-[14px] font-medium text-primary-contrast no-underline"
           >
-            Add the first one
+            Add a course
           </Link>
         </div>
       ) : (
@@ -205,13 +205,13 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
           }}
         >
           <span className="min-w-0">
-            <span className="eyebrow block truncate pr-8 text-ink-soft">{course.code}</span>
-            <span className="mt-1.5 line-clamp-4 font-serif text-[15px] font-medium leading-[1.2] tracking-[-0.01em] text-ink md:text-[17px]">
+            <span className="eyebrow block truncate text-ink-soft md:pr-14">{course.code}</span>
+            <span className="mt-1.5 line-clamp-4 hyphens-auto break-words font-serif text-[14px] font-medium leading-[1.2] tracking-[-0.015em] text-ink min-[390px]:text-[15px] md:text-[17px] xl:text-[15px]">
               {course.name}
             </span>
           </span>
           <span className="block">
-            <span className="block font-mono text-[10.5px] text-muted">
+            <span className="block font-mono text-[11px] text-ink-soft">
               <span className="text-ink">{formatHM(weekSeconds)}</span>
               {course.weeklyGoalHours > 0 && ` / ${course.weeklyGoalHours}h`}
             </span>
@@ -223,7 +223,7 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
               width={5}
               max={10}
               className="mt-1.5 !gap-1"
-              label={`${course.code}, ${formatHM(weekSeconds)} of ${course.weeklyGoalHours} hours this week`}
+              label={`${course.code}, ${formatHM(weekSeconds)} of ${hourCount(course.weeklyGoalHours)} this week`}
             />}
           </span>
         </Link>
@@ -231,14 +231,15 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
           type="button"
           onClick={(e) => onStart({ task: null, course, anchor: e.currentTarget })}
           aria-label={`Start a timer on ${course.code}`}
-          className="absolute right-2 top-2 flex h-8 touch:h-10 items-center gap-1.5 rounded-[8px] bg-paper px-2.5 text-[12px] font-medium text-ink-soft transition-opacity hover:text-ink focus-visible:opacity-100 md:mouse:opacity-0 md:group-hover:opacity-100"
+          className="absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-paper text-[12px] font-medium text-ink-soft transition-opacity hover:text-ink focus-visible:opacity-100 md:bottom-auto md:top-2 md:h-8 md:w-auto md:rounded-[8px] md:border-0 md:px-2.5 md:touch:h-10 md:mouse:opacity-0 md:group-hover:opacity-100"
         >
-          {/* A word, not a bare circle: on a book cover a play mark with no
-              label read as anything at all. */}
-          <svg aria-hidden width="8" height="8" viewBox="0 0 24 24" fill="currentColor">
+          {/* The word where there is room for it. On a phone's narrow cover it
+              lay over the hours and the strokes, so there it is the round
+              play mark a task row has. */}
+          <svg aria-hidden width="8" height="8" className="ml-0.5 h-2.5 w-2.5 md:ml-0 md:h-2 md:w-2" viewBox="0 0 24 24" fill="currentColor">
             <path d="M7 5l12 7-12 7V5z" />
           </svg>
-          Start
+          <span className="hidden md:inline">Start</span>
         </button>
       </div>
     </div>
@@ -258,7 +259,7 @@ function AddBook() {
         href="/dashboard?add=course"
         className="grid h-[94%] w-full place-items-center rounded-[3px_8px_8px_3px] border border-dashed border-line-strong text-center no-underline transition-colors hover:bg-bg-tint"
       >
-        <span className="font-serif text-[14px] italic text-muted">
+        <span className="font-serif text-[14px] text-muted">
           <span aria-hidden className="block text-[22px] not-italic leading-none">+</span>
           Add a course
         </span>
@@ -271,7 +272,7 @@ function Label({ row, today }: { row: Row; today: string }) {
   const { termSeconds, openCount, overdue, last } = row;
   return (
     <p className="m-0 min-w-0 text-[12px] leading-[1.45] text-muted">
-      <span className="block truncate font-serif italic text-[13px]">
+      <span className="block truncate text-[13px]">
         {openCount > 0 ? (
           <>
             <span className="text-ink-soft">{openCount} open</span>
@@ -284,7 +285,7 @@ function Label({ row, today }: { row: Row; today: string }) {
       <span className="block truncate">
         <span className="font-mono text-[11px]">{formatHM(termSeconds)}</span>
         {' · '}
-        {last ? relative(last, today) : 'not sat yet'}
+        {last ? relative(last, today) : 'not studied yet'}
       </span>
     </p>
   );

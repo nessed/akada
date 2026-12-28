@@ -4,9 +4,16 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Course, Semester } from '@/lib/data';
 import { db } from '@/lib/data';
-import { useSemesters, createSemesterOptimistic, deleteSemesterOptimistic } from '@/lib/data-hooks';
+import {
+  useSemesters,
+  useSessions,
+  createSemesterOptimistic,
+  deleteSemesterOptimistic,
+  updateSemesterDates,
+} from '@/lib/data-hooks';
+import { useTimerState } from '@/lib/timer-context';
 import { formatHM, isoDate, totalSeconds } from '@/lib/utils';
-import { nextTerm, termRange, upcomingTerms, type Term } from '@/lib/terms';
+import { nextTerm, termDatesProblem, termRange, upcomingTerms, type Term } from '@/lib/terms';
 import { cleanText, isIsoDate } from '@/lib/planner-safety';
 import LoadingIndicator, { ButtonSpinner } from './LoadingIndicator';
 import ConfirmSheet from './ConfirmSheet';
@@ -16,7 +23,19 @@ import HandCheck from './notebook/HandCheck';
 import { SettingGroup, SettingRow } from './settings/SettingsPrimitives';
 
 /**
- * Settings → Term. The active semester is what Dashboard, Tasks and
+ * A session on the clock, or waiting to be saved, belongs to a course in this
+ * term. Changing terms takes that course off the list underneath it, so the
+ * session is dealt with first, as when deleting its course.
+ */
+function useSessionInTheWay(): string | null {
+  const { active, pendingLog } = useTimerState();
+  if (active) return 'A session is still running. Finish it or discard it first.';
+  if (pendingLog) return 'You have a session to save. Save it or discard it first.';
+  return null;
+}
+
+/**
+ * Settings → Semester. The active semester is what Dashboard, Tasks and
  * Timer write into; "Start new semester" switches that pointer, so the
  * courses you add right after belong to the new term instead of piling into
  * the old one. Past semesters stay reachable here, read-only, tap one to
@@ -27,11 +46,13 @@ export default function SemesterManager() {
   const router = useRouter();
   const { semesters, isLoading } = useSemesters();
   const [starting, setStarting] = useState(false);
+  const [editingDates, setEditingDates] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // The semester waiting on its typed confirmation.
   const [pendingDelete, setPendingDelete] = useState<Semester | null>(null);
   const [error, setError] = useState('');
+  const sessionInTheWay = useSessionInTheWay();
 
   // Today's "Start Spring 2027" lands on the form it names, not a row above it.
   useEffect(() => {
@@ -42,6 +63,11 @@ export default function SemesterManager() {
   const past = semesters.filter((s) => !s.isActive);
   const transitionNeedsCare = semesterNeedsStartConfirmation(active);
 
+  function askToDelete(semester: Semester) {
+    setError(sessionInTheWay ?? '');
+    if (!sessionInTheWay) setPendingDelete(semester);
+  }
+
   async function deleteSemester(semester: Semester) {
     setError('');
     setDeletingId(semester.id);
@@ -49,25 +75,55 @@ export default function SemesterManager() {
       await deleteSemesterOptimistic(semester.id);
       setViewingId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'That semester is still here.');
+      setError(err instanceof Error ? err.message : 'The semester was not deleted.');
     } finally {
       setDeletingId(null);
       setPendingDelete(null);
     }
   }
 
+  // Drawn on the archive page as well, which has a delete of its own.
+  const confirmDelete = (
+    <ConfirmSheet
+      open={pendingDelete !== null}
+      title={pendingDelete ? `Delete ${pendingDelete.label}?` : ''}
+      body="This also deletes its courses, tasks and study sessions. You cannot undo it."
+      confirmLabel="Delete"
+      requirePhrase="delete this semester"
+      busy={deletingId !== null}
+      onCancel={() => setPendingDelete(null)}
+      onConfirm={() => {
+        if (pendingDelete) deleteSemester(pendingDelete);
+      }}
+    />
+  );
+  const problem = error && (
+    <p role="alert" className="mt-3 text-[13px] text-priority">{error}</p>
+  );
+
   if (viewingId) {
     const semester = semesters.find((s) => s.id === viewingId);
     if (semester) {
       return (
-        <SemesterArchive
-          semester={semester}
-          onBack={() => setViewingId(null)}
-          onDelete={() => setPendingDelete(semester)}
-          deleting={deletingId === semester.id}
-        />
+        <>
+          {confirmDelete}
+          <SemesterArchive
+            semester={semester}
+            onBack={() => {
+              setError('');
+              setViewingId(null);
+            }}
+            onDelete={() => askToDelete(semester)}
+            deleting={deletingId === semester.id}
+          />
+          {problem}
+        </>
       );
     }
+  }
+
+  if (editingDates && active) {
+    return <SemesterDatesForm semester={active} onDone={() => setEditingDates(false)} />;
   }
 
   if (starting) {
@@ -82,24 +138,13 @@ export default function SemesterManager() {
 
   return (
     <div className="animate-fade-in">
-      <ConfirmSheet
-        open={pendingDelete !== null}
-        title={pendingDelete ? `Delete ${pendingDelete.label}?` : ''}
-        body="Its courses, tasks and study sessions go with it."
-        confirmLabel="Delete"
-        requirePhrase="delete this semester"
-        busy={deletingId !== null}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) deleteSemester(pendingDelete);
-        }}
-      />
+      {confirmDelete}
 
       {/* The same eyebrow-and-ruled-sheet rhythm as every other section of
           Settings. It used to be a filled button, a red-bordered delete
           straight under it and a card of its own radius, the one section
           that looked like a different app. */}
-      <SettingGroup label="This term" first>
+      <SettingGroup label="This semester" first>
         <div className="px-[18px] py-3.5 [&+*]:border-t [&+*]:border-line-soft">
           {active ? (
             <>
@@ -112,18 +157,24 @@ export default function SemesterManager() {
             </>
           ) : (
             !isLoading && (
-              <p className="m-0 font-serif text-[13px] italic text-muted-soft">Not started yet.</p>
+              <p className="m-0 text-[13px] text-muted">Not started yet.</p>
             )
           )}
         </div>
+        {active && (
+          <SettingRow
+            label={active.startDate && active.endDate ? 'Change the dates' : 'Add the dates'}
+            onClick={() => setEditingDates(true)}
+          />
+        )}
         <SettingRow
           label="Start a new semester"
           sub={
             transitionNeedsCare
               ? active?.endDate
-                ? `${active.label} runs through ${formatSemesterDate(active.endDate)}.`
-                : `${active?.label ?? 'This term'} has no end date to check against.`
-              : 'This term’s pages stay where they are.'
+                ? `${active.label} ends on ${formatSemesterDate(active.endDate)}.`
+                : `${active?.label ?? 'This semester'} has no end date.`
+              : 'Your old semester stays saved.'
           }
           onClick={() => setStarting(true)}
         />
@@ -147,19 +198,111 @@ export default function SemesterManager() {
       )}
 
       {active && (
-        <SettingGroup label="Careful">
+        <SettingGroup label="Delete">
           <SettingRow
             label={deletingId === active.id ? 'Deleting…' : `Delete ${active.label}`}
-            sub="Its courses, tasks and sessions go with it"
+            sub="Also deletes its courses, tasks and sessions"
             tone="warn"
             onClick={() => {
-              if (deletingId !== active.id) setPendingDelete(active);
+              if (deletingId !== active.id) askToDelete(active);
             }}
           />
         </SettingGroup>
       )}
 
-      {error && <p role="alert" className="mt-3 text-[13px] text-priority font-serif italic">{error}</p>}
+      {problem}
+    </div>
+  );
+}
+
+/** The two ends of the semester the planner is on. */
+function SemesterDatesForm({ semester, onDone }: { semester: Semester; onDone: () => void }) {
+  const { sessions } = useSessions();
+  const [startDate, setStartDate] = useState(semester.startDate ?? '');
+  const [endDate, setEndDate] = useState(semester.endDate ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const problem = termDatesProblem(startDate, endDate);
+  const outside = problem
+    ? 0
+    : sessions.filter((session) => session.date < startDate || session.date > endDate).length;
+
+  async function save() {
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await updateSemesterDates(semester.id, startDate, endDate);
+      onDone();
+    } catch (err) {
+      console.error('Failed to save the semester dates:', err);
+      setError('The dates were not saved. Try again.');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="animate-fade-in">
+      <BackButton onClick={onDone} />
+      <h3 className="m-0 font-serif text-[22px] font-medium tracking-[-0.02em]">
+        Dates for {semester.label}
+      </h3>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <div>
+          <p className="eyebrow m-0 mb-2">First day</p>
+          <DatePicker
+            value={startDate}
+            allowClear={false}
+            placeholder="First day"
+            label="first day"
+            onChange={(next) => {
+              setStartDate(next);
+              setError('');
+            }}
+          />
+        </div>
+        <div>
+          <p className="eyebrow m-0 mb-2">Last day</p>
+          <DatePicker
+            value={endDate}
+            allowClear={false}
+            placeholder="Last day"
+            label="last day"
+            onChange={(next) => {
+              setEndDate(next);
+              setError('');
+            }}
+          />
+        </div>
+      </div>
+      {outside > 0 && (
+        <p className="mb-0 mt-3 text-[13px] leading-[1.5] text-muted">
+          {outside} {outside === 1 ? 'session is' : 'sessions are'} outside these dates.{' '}
+          {outside === 1 ? 'It stays' : 'They stay'} saved.
+        </p>
+      )}
+      {error && <p role="alert" className="mb-0 mt-3 text-[13px] text-priority">{error}</p>}
+      <div className="mt-6 flex gap-3">
+        <button
+          type="button"
+          onClick={onDone}
+          className="min-h-[52px] flex-1 rounded-2xl border border-line-strong text-[14px] font-medium text-ink-soft"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving}
+          className="min-h-[52px] flex-1 rounded-2xl bg-primary text-[14px] font-medium text-primary-contrast disabled:opacity-40"
+        >
+          {saving ? 'Saving' : 'Save'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -183,6 +326,7 @@ function StartSemesterForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [confirmingStart, setConfirmingStart] = useState(false);
+  const sessionInTheWay = useSessionInTheWay();
 
   const datesValid =
     !addDates ||
@@ -211,7 +355,8 @@ function StartSemesterForm({
   }
 
   function start() {
-    setError('');
+    setError(sessionInTheWay ?? '');
+    if (sessionInTheWay) return;
     if (!cleanText(label, 60)) {
       setError('Give this semester a name.');
       return;
@@ -240,10 +385,10 @@ function StartSemesterForm({
     <div className="animate-fade-in">
       <ConfirmSheet
         open={confirmingStart}
-        title="Begin a new term early?"
+        title="Start a new semester early?"
         body={startConfirmationCopy(activeSemester)}
-        confirmLabel="Start new term"
-        cancelLabel="Keep current term"
+        confirmLabel="Start new semester"
+        cancelLabel="Keep this one"
         busy={saving}
         onCancel={() => setConfirmingStart(false)}
         onConfirm={() => void createSemester()}
@@ -252,25 +397,25 @@ function StartSemesterForm({
       <h3 className="m-0 font-serif text-[22px] font-medium tracking-[-0.02em]">
         Start new semester
       </h3>
-      <p className="mt-1.5 mb-0 font-serif text-[13px] italic text-muted">
-        A fresh page. Nothing before it is touched.
+      <p className="mt-1.5 mb-0 text-[13px] text-muted">
+        Your old semesters stay saved.
       </p>
 
       {semesterNeedsStartConfirmation(activeSemester) && (
-        <p className="mt-4 mb-0 border-l-2 border-warn/60 pl-3 font-serif text-[13px] italic leading-[1.5] text-warn">
+        <p className="mt-4 mb-0 text-[13px] leading-[1.5] text-warn">
           {activeSemester?.endDate
-            ? `${activeSemester.label} is still on its academic timeline.`
-            : `${activeSemester?.label} has no end date, so its timeline cannot be checked.`}
+            ? `${activeSemester.label} has not ended yet.`
+            : `${activeSemester?.label} has no end date, so it may not have ended yet.`}
         </p>
       )}
 
       <div className="mt-5">
         <div className="flex items-center justify-between gap-3">
           <p className="eyebrow m-0 text-muted">
-            Term presets
+            Choose a semester
           </p>
         </div>
-        <div className="mt-2.5 grid gap-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
           {presets.map((preset) => {
             const selected = selectedPreset === preset.label;
             const suggested = preset.label === suggestedPreset.label;
@@ -289,7 +434,7 @@ function StartSemesterForm({
                 <span className="min-w-0">
                   <span className="block text-[13px] font-medium">
                     {preset.label}
-                    {suggested && <span className="ml-1.5 font-serif italic text-[11px] text-primary">recommended</span>}
+                    {suggested && <span className="ml-1.5 text-[11px] text-primary">recommended</span>}
                   </span>
                   <span className="mt-0.5 block text-[11px] text-muted">{termRange(preset)}</span>
                 </span>
@@ -315,7 +460,7 @@ function StartSemesterForm({
             setSelectedPreset('');
           }}
           placeholder={suggestedPreset.label}
-          className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted-soft"
+          className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted"
         />
       </div>
 
@@ -323,7 +468,7 @@ function StartSemesterForm({
         <button
           type="button"
           onClick={() => setAddDates(true)}
-          className="mt-4 text-[13px] text-ink font-serif italic underline underline-offset-4 decoration-line-strong"
+          className="mt-4 text-[13px] text-ink underline underline-offset-4 decoration-line-strong"
         >
           + Add dates (optional)
         </button>
@@ -338,6 +483,7 @@ function StartSemesterForm({
                 value={startDate}
                 allowClear={false}
                 placeholder="Start"
+                label="first day"
                 onChange={(next) => {
                   setStartDate(next);
                   setSelectedPreset('');
@@ -352,6 +498,7 @@ function StartSemesterForm({
                 value={endDate}
                 allowClear={false}
                 placeholder="End"
+                label="last day"
                 onChange={(next) => {
                   setEndDate(next);
                   setSelectedPreset('');
@@ -362,7 +509,7 @@ function StartSemesterForm({
           <button
             type="button"
             onClick={() => setAddDates(false)}
-            className="mt-3 text-[12px] font-serif italic text-muted underline underline-offset-4 decoration-line-strong"
+            className="mt-3 text-[12px] text-muted underline underline-offset-4 decoration-line-strong"
           >
             Remove dates
           </button>
@@ -370,7 +517,7 @@ function StartSemesterForm({
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-[13px] text-priority font-serif italic">{error}</p>
+        <p role="alert" className="mt-3 text-[13px] text-priority">{error}</p>
       )}
 
       <div className="mt-6 flex gap-3">
@@ -415,11 +562,11 @@ function formatSemesterDate(value: string): string {
 }
 
 function startConfirmationCopy(semester: Semester | null): string {
-  if (!semester) return 'The new term will become the page your planner opens to.';
+  if (!semester) return 'Akada will open on the new semester. Your old one stays saved.';
   if (!semester.endDate) {
-    return `${semester.label} has no end date, so Akada cannot tell whether it is finished. The new term will become active; this term will stay safely in your archive.`;
+    return `${semester.label} has no end date, so it may not have ended yet. Akada will open on the new semester. Your old one stays saved.`;
   }
-  return `${semester.label} is scheduled through ${formatSemesterDate(semester.endDate)}. The new term will become active; this term will stay safely in your archive.`;
+  return `${semester.label} ends on ${formatSemesterDate(semester.endDate)}. Akada will open on the new semester. Your old one stays saved.`;
 }
 
 function SemesterArchive({
@@ -469,16 +616,16 @@ function SemesterArchive({
       <p className="mt-1.5 mb-0 text-[13px] text-muted leading-[1.5]">
         {semester.startDate && semester.endDate
           ? `${semester.startDate} → ${semester.endDate}`
-          : 'No dates kept for this term.'}
+          : 'No dates for this semester.'}
       </p>
 
       {error && (
-        <p role="alert" className="mt-4 text-[13px] text-priority font-serif italic">{error}</p>
+        <p role="alert" className="mt-4 text-[13px] text-priority">{error}</p>
       )}
 
       {courses === null && !error ? (
         <div className="mt-5">
-          <LoadingIndicator compact label="Opening semester archive" className="mb-4" />
+          <LoadingIndicator compact label="Loading" className="mb-4" />
           <div className="animate-pulse opacity-40" aria-hidden>
             <div className="h-16 bg-paper border border-line rounded-xl mb-2" />
             <div className="h-16 bg-paper border border-line rounded-xl" />
@@ -489,7 +636,7 @@ function SemesterArchive({
           <>
             <div className="mt-5 rounded-xl border border-line bg-paper px-4 py-3.5">
               <p className="eyebrow m-0 text-muted">
-                Total logged
+                Total study time
               </p>
               <p className="mt-1 mb-0 font-mono font-semibold text-[22px] text-ink">
                 {formatHM(Math.round((totalHours ?? 0) * 3600))}
@@ -500,8 +647,8 @@ function SemesterArchive({
               Courses
             </p>
             {courses.length === 0 ? (
-              <p className="font-serif text-[13px] italic text-muted-soft">
-                This term was left blank.
+              <p className="text-[13px] text-muted">
+                No courses in this semester.
               </p>
             ) : (
               <div className="overflow-hidden rounded-xl border border-line bg-paper">

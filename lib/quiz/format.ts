@@ -31,6 +31,13 @@ Why: ...
 Model answer: What a full-marks answer says. Hidden until it is marked; you mark against it.
 Marks: 4
 
+4. A question that tests a weak point already in Akada.
+A) ...
+B) ...
+Answer: B
+Why: ...
+Weak point: the id of that weak point, from get_weak_points
+
 RULES
 1. The first line is "# " and the title. The line after it, if it is not a question, is kept as the context line.
 2. Number questions "1.", "2.", ... at the start of the line. A question can run over several lines until its first option.
@@ -39,7 +46,8 @@ RULES
 5. "Why: " is optional but wanted. It is shown after the student answers, so explain the idea, not just the letter.
 6. A written question has no options. Instead it has "Model answer: " (required) and optionally "Marks: " with a whole number from 1 to 20 (default 1). Use them for explain, compare, derive or apply questions. Multiple-choice questions are marked in Akada the moment the student hands in; written ones wait for you: when the student comes back, call get_quiz to read what they wrote and grade_quiz to mark it.
 7. Plain words. $inline LaTeX$ is fine. No "All of the above" or "None of the above".
-8. Between 1 and 50 questions, in any mix. Leave a blank line between questions.`;
+8. Between 1 and 50 questions, in any mix. Leave a blank line between questions.
+9. "Weak point: " is optional: the id of the weak point a question tests, exactly as get_weak_points gave it, on its own line at the end of the question. When the student gets a multiple-choice question with one right, Akada marks that weak point fixed by itself. Never make an id up; a question that tests no known weak point has no such line.`;
 
 export const QUIZ_TITLE_MAX = 300;
 export const QUIZ_TEXT_MAX = 100_000;
@@ -61,8 +69,26 @@ const ANSWER = /^\s*\**answer\**\s*[:：]\**\s*\(?([A-Fa-f])\)?\b/i;
 const WHY = /^\s*\**(why|explanation|because)\**\s*[:：]\**\s*(.*)$/i;
 const MODEL = /^\s*\**(model answer|mark scheme|rubric)\**\s*[:：]\**\s*(.*)$/i;
 const MARKS = /^\s*\**marks?\**\s*[:：]\**\s*(\d{1,3})\s*$/i;
+// Any text after the colon is taken off the question; only an id is kept.
+const WEAK = /^\s*\**weak[\s_-]*points?(?:[\s_-]*id)?\**\s*[:：]\**\s*(.*)$/i;
 export const WRITTEN_MARKS_MAX = 20;
 const TITLE = /^\s*#\s+(.+)$/;
+
+/**
+ * A weak point's id as a question carries it, or undefined. Only its shape is
+ * checked here: whether it is one of the student's is settled when the quiz
+ * is handed in, and one that is not is ignored.
+ */
+function cleanWeakPointId(value: unknown): string | undefined {
+  const id = typeof value === 'string' ? value.trim() : '';
+  return /^[\w-]{1,64}$/.test(id) ? id : undefined;
+}
+
+/** `weakPointId` when there is one, for spreading into a question. */
+const tied = (value: unknown): Pick<QuizQuestion, 'weakPointId'> => {
+  const weakPointId = cleanWeakPointId(value);
+  return weakPointId ? { weakPointId } : {};
+};
 
 /**
  * Reads a quiz written in QUIZ_FORMAT_RULES. Every problem is reported with
@@ -74,7 +100,7 @@ export function parseQuiz(text: string): ParseResult {
   let title = '';
   let context = '';
   const questions: QuizQuestion[] = [];
-  type Draft = { n: number; prompt: string[]; options: string[]; letters: string[]; answer: string | null; why: string[]; model: string[]; marks: number | null; mode: 'prompt' | 'options' | 'why' | 'model' };
+  type Draft = { n: number; prompt: string[]; options: string[]; letters: string[]; answer: string | null; why: string[]; model: string[]; marks: number | null; weak: string; mode: 'prompt' | 'options' | 'why' | 'model' };
   let draft: Draft | null = null;
 
   const close = () => {
@@ -92,7 +118,7 @@ export function parseQuiz(text: string): ParseResult {
       const marks = d.marks ?? 1;
       if (marks < 1 || marks > WRITTEN_MARKS_MAX) errors.push(`${label}: marks must be between 1 and ${WRITTEN_MARKS_MAX}.`);
       const explain = d.why.join(' ').replace(/\s+/g, ' ').trim();
-      questions.push({ kind: 'open', prompt, options: [], answer: -1, modelAnswer, marks, ...(explain ? { explain } : {}) });
+      questions.push({ kind: 'open', prompt, options: [], answer: -1, modelAnswer, marks, ...(explain ? { explain } : {}), ...tied(d.weak) });
       return;
     }
     if (modelAnswer || d.marks !== null) errors.push(`${label}: "Model answer" and "Marks" are for written questions, which have no options.`);
@@ -105,7 +131,7 @@ export function parseQuiz(text: string): ParseResult {
     if (d.answer && answer < 0) errors.push(`${label}: the answer ${d.answer} is not one of its options.`);
     if (d.options.some((o) => !o.trim())) errors.push(`${label}: an option is empty.`);
     const explain = d.why.join(' ').replace(/\s+/g, ' ').trim();
-    questions.push({ prompt, options: d.options.map((o) => o.trim()), answer: Math.max(0, answer), ...(explain ? { explain } : {}) });
+    questions.push({ prompt, options: d.options.map((o) => o.trim()), answer: Math.max(0, answer), ...(explain ? { explain } : {}), ...tied(d.weak) });
   };
 
   for (const raw of lines) {
@@ -122,7 +148,7 @@ export function parseQuiz(text: string): ParseResult {
     const q = QUESTION.exec(line);
     if (q) {
       close();
-      draft = { n: Number(q[1]), prompt: [q[2]], options: [], letters: [], answer: null, why: [], model: [], marks: null, mode: 'prompt' };
+      draft = { n: Number(q[1]), prompt: [q[2]], options: [], letters: [], answer: null, why: [], model: [], marks: null, weak: '', mode: 'prompt' };
       continue;
     }
     if (!draft) {
@@ -146,6 +172,12 @@ export function parseQuiz(text: string): ParseResult {
     const mk = MARKS.exec(line);
     if (mk) {
       d.marks = Number(mk[1]);
+      d.mode = 'options';
+      continue;
+    }
+    const wp = WEAK.exec(line);
+    if (wp && (d.mode !== 'prompt' || /^[0-9a-f-]{36}$/i.test(wp[1].trim()))) {
+      d.weak = wp[1].replace(/[`*]/g, '');
       d.mode = 'options';
       continue;
     }
@@ -201,13 +233,14 @@ export function cleanQuestions(value: unknown): QuizQuestion[] {
         modelAnswer: typeof q.modelAnswer === 'string' ? q.modelAnswer : '',
         marks,
         ...(typeof q.explain === 'string' && q.explain ? { explain: q.explain } : {}),
+        ...tied(q.weakPointId ?? q.weak_point_id),
       });
       continue;
     }
     const options = Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string') : [];
     const answer = Number(q.answer);
     if (typeof q.prompt !== 'string' || options.length < 2 || !Number.isInteger(answer) || answer < 0 || answer >= options.length) continue;
-    out.push({ prompt: q.prompt, options, answer, ...(typeof q.explain === 'string' && q.explain ? { explain: q.explain } : {}) });
+    out.push({ prompt: q.prompt, options, answer, ...(typeof q.explain === 'string' && q.explain ? { explain: q.explain } : {}), ...tied(q.weakPointId ?? q.weak_point_id) });
   }
   return out;
 }
@@ -233,6 +266,15 @@ export function cleanAttempts(value: unknown): QuizAttempt[] {
     out.push(attempt);
   }
   return out.slice(-QUIZ_ATTEMPTS_MAX);
+}
+
+/**
+ * A quiz's attempts with one more. An attempt is known by when it was handed
+ * in, so filing the same one again, after a save whose answer never came
+ * back, replaces it instead of adding a second.
+ */
+export function withAttempt(attempts: unknown, attempt: QuizAttempt): QuizAttempt[] {
+  return cleanAttempts([...cleanAttempts(attempts).filter((a) => a.at !== attempt.at), attempt]);
 }
 
 export const WRITTEN_MAX = 5000;
@@ -281,6 +323,21 @@ export function markQuiz(questions: QuizQuestion[], picks: number[], written: Re
   const kept = cleanWritten(Object.fromEntries(Object.entries(written).filter(([k]) => questions[Number(k)] && isWritten(questions[Number(k)]))));
   if (Object.keys(kept).length) attempt.written = kept;
   return attempt;
+}
+
+/**
+ * The weak points an attempt has shown to be fixed: every multiple-choice
+ * question tied to one was answered right. One wrong or blank answer leaves
+ * it open, and a question flagged unclear says nothing either way. Written
+ * answers are Claude's to judge.
+ */
+export function clearedWeakPoints(questions: QuizQuestion[], attempt: Pick<QuizAttempt, 'picks' | 'unclear'>): string[] {
+  const right = new Map<string, boolean>();
+  questions.forEach((q, i) => {
+    if (!q.weakPointId || isWritten(q) || attempt.unclear?.includes(i)) return;
+    right.set(q.weakPointId, (right.get(q.weakPointId) ?? true) && attempt.picks[i] === q.answer);
+  });
+  return [...right].filter(([, ok]) => ok).map(([id]) => id);
 }
 
 /**

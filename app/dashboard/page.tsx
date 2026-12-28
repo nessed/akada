@@ -5,13 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
-import NextMarkLine from '@/components/progression/NextMarkLine';
-import Marginalia from '@/components/progression/Marginalia';
-import { useProgression } from '@/lib/progression/use-progression';
-import RecallDeck from '@/components/recall/RecallDeck';
-import BeforeExamPanel from '@/components/today/BeforeExamPanel';
-import { useRecall } from '@/lib/recall/use-recall';
-import type { RecallState } from '@/lib/recall';
+import WeakPointsToday from '@/components/today/WeakPointsToday';
 import WithLiveSessions from '@/components/WithLiveSessions';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
@@ -25,25 +19,28 @@ import { UpNext, UpNextQuiet } from '@/components/today/UpNext';
 import DatePicker from '@/components/DatePicker';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
-import HandCheck from '@/components/notebook/HandCheck';
 import { useNotice } from '@/components/Notice';
 import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
+import { clearTaskDraft, loadTaskDraft, saveTaskDraft } from '@/lib/task-draft';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
 import BetweenTerms from '@/components/today/BetweenTerms';
+import FillIn from '@/components/today/FillIn';
 import LooseEnds from '@/components/today/LooseEnds';
 import { atRest } from '@/lib/terms';
-import { awaitsDate, isOverdue, isPastExam } from '@/lib/derive';
+import { awaitsDate, FINALS_ASK_DAYS, finalsToAsk, isOverdue, isPastExam } from '@/lib/derive';
 import { useTerm } from '@/lib/use-term';
 import CourseSearchInput from '@/components/CourseSearchInput';
+import CreditsPicker from '@/components/CreditsPicker';
 import type { Course, Task } from '@/lib/data';
 import { useUpNext } from '@/lib/use-up-next';
-import { recallFirst, setAsideKeys, type UpNextCandidate } from '@/lib/up-next';
+import { setAsideKeys, type UpNextCandidate } from '@/lib/up-next';
 import { choose, readUpNextDay, setAside, takeBack } from '@/lib/up-next-day';
 import type { CatalogCourse } from '@/lib/catalog';
-import { courseFromCatalog, deriveCourseCode, parseCourseInput, weeklyGoalForCredits } from '@/lib/catalog';
+import { courseFromCatalog, DEFAULT_CREDITS, deriveCourseCode, parseCourseInput, weeklyGoalForCredits } from '@/lib/catalog';
 import {
   addDays,
   daysBetween,
@@ -62,6 +59,7 @@ import {
 import { useTimerState } from '@/lib/timer-context';
 import WeeklyGoalSlider from '@/components/WeeklyGoalSlider';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
@@ -84,6 +82,8 @@ type PendingTimer = { courseId: string; taskId: string | null } & (
   | { then: 'start'; targetSeconds: number | null }
   | { then: 'pick'; task: Task | null; course: Course; anchor: HTMLElement; minutes?: number | null }
 );
+
+const FINAL_TITLE = 'Final exam';
 
 /** The quiet uppercase caption every other form in the app labels a field with. */
 function SheetField({ label, children }: { label: string; children: React.ReactNode }) {
@@ -111,7 +111,7 @@ export default function DashboardPage() {
 function DashboardFallback() {
   return (
     <PageShell>
-      <LoadingIndicator compact label="Loading your planner" className="mb-6" />
+      <LoadingIndicator compact label="Loading" className="mb-6" />
     </PageShell>
   );
 }
@@ -148,7 +148,7 @@ function DashboardPageContent() {
 
   // Onboarding gate / auth redirect, fires once SWR has resolved the flag.
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -168,8 +168,19 @@ function DashboardPageContent() {
   const [addingTaskFor, setAddingTaskFor] = useState<string | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDue, setNewTaskDue] = useState('');
-  const [newTaskHigh, setNewTaskHigh] = useState(false);
   const newTaskKind = useKindDraft();
+
+  useEffect(() => {
+    // The final Akada offers is its own words, not something typed and lost.
+    if (!addingTaskFor || newTaskTitle === FINAL_TITLE) return;
+    saveTaskDraft({
+      title: newTaskTitle,
+      due: newTaskDue,
+      kind: newTaskKind.chosen,
+      pages: newTaskKind.pages,
+      weight: newTaskKind.weight,
+    });
+  }, [addingTaskFor, newTaskTitle, newTaskDue, newTaskKind.chosen, newTaskKind.pages, newTaskKind.weight]);
 
   /** The play mark that opened the start popover, and what it points at. */
   const [startTarget, setStartTarget] = useState<StartTarget | null>(null);
@@ -195,7 +206,8 @@ function DashboardPageContent() {
   const [newCourseName, setNewCourseName] = useState('');
   const [newCourseColor, setNewCourseColor] = useState(PASTEL_PALETTE[0].value);
   const [newCourseTint, setNewCourseTint] = useState(PASTEL_PALETTE[0].tint);
-  const [newCourseGoal, setNewCourseGoal] = useState(8);
+  const [newCourseCredits, setNewCourseCredits] = useState(DEFAULT_CREDITS);
+  const [newCourseGoal, setNewCourseGoal] = useState(weeklyGoalForCredits(DEFAULT_CREDITS));
 
   function beginTimer(courseId: string, taskId: string | null, targetSeconds: number | null = null) {
     start(courseId, taskId, targetSeconds);
@@ -303,7 +315,19 @@ function DashboardPageContent() {
   }
 
   function openAddTaskFor(courseId: string) {
-    newTaskKind.reset();
+    // What was typed and never added is still here, Back or not.
+    const kept = loadTaskDraft();
+    setNewTaskTitle(kept?.title ?? '');
+    setNewTaskDue(kept?.due ?? '');
+    newTaskKind.reset(kept ? { kind: kept.kind ?? undefined, pagesTyped: kept.pages, weightTyped: kept.weight } : undefined);
+    setAddingTaskFor(courseId);
+  }
+
+  /** The new task sheet with a final already written in, so only its date is left. */
+  function openAddFinalFor(courseId: string) {
+    newTaskKind.reset({ kind: 'exam' });
+    setNewTaskTitle(FINAL_TITLE);
+    setNewTaskDue('');
     setAddingTaskFor(courseId);
   }
 
@@ -314,7 +338,7 @@ function DashboardPageContent() {
       await updateTaskOptimistic(task.id, { dueDate: null });
     } catch (error) {
       console.error('Failed to clear the due date:', error);
-      notify('That date did not come off.');
+      notify('The date was not removed. Try again.');
     }
   }
 
@@ -413,13 +437,13 @@ function DashboardPageContent() {
         courseId: addingTaskFor,
         title,
         dueDate: newTaskDue || null,
-        priority: newTaskHigh ? 'high' : 'normal',
+        priority: 'normal',
         ...newTaskKind.fields(title),
       });
+      if (newTaskTitle !== FINAL_TITLE) clearTaskDraft();
       setAddingTaskFor(null);
       setNewTaskTitle('');
       setNewTaskDue('');
-      setNewTaskHigh(false);
       newTaskKind.reset();
     } catch (error) {
       console.error('Failed to add task:', error);
@@ -440,7 +464,8 @@ function DashboardPageContent() {
     setNewCourseName('');
     setNewCourseColor(next.value);
     setNewCourseTint(next.tint);
-    setNewCourseGoal(8);
+    setNewCourseCredits(DEFAULT_CREDITS);
+    setNewCourseGoal(weeklyGoalForCredits(DEFAULT_CREDITS));
     setAddingCourse(true);
   }
 
@@ -486,7 +511,7 @@ function DashboardPageContent() {
       // typed, or is built from the name, and only the card ever shows it.
       code: cleanCourseCode(parsed.code || uniqueCourseCode(deriveCourseCode(name))),
       name,
-      credits: 4,
+      credits: newCourseCredits,
       section: newCourseSection || null,
       instructor: null,
       meetingTime: null,
@@ -550,39 +575,27 @@ function DashboardPageContent() {
      jumping at once when the sitting is logged. Only the drawings read it,
      so only they re-render with the clock; anything that decides something
      (what is up next, which course has gone quiet) still reads the record. */
-  /* What is due to be recalled, within the day's few. Reads the same caches
-     as everything above, plus the recall rows. */
-  const { reading: recall, available: recallAvailable } = useRecall();
-
-  /** After a slip, back to the material: the task it came from, or the course. */
-  function studyRecall(state: RecallState, anchor: HTMLElement) {
-    const course = courses.find((c) => c.id === state.courseId);
-    if (!course) return;
-    openStartFor(state.task, anchor, course);
-  }
-
-
-
   if (loading) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Loading your planner" className="mb-6" />
-        <div className="animate-pulse opacity-40" aria-hidden>
-          <div className="flex items-start justify-between mb-8">
-            <div>
-              <div className="h-3 w-16 bg-line rounded mb-2.5" />
-              <div className="h-8 w-32 bg-line rounded mb-3" />
-              <div className="h-4 w-48 bg-line rounded" />
+        <PageLoading compact label="Loading" className="mb-6">
+          <div className="animate-pulse opacity-40" aria-hidden>
+            <div className="flex items-start justify-between mb-8">
+              <div>
+                <div className="h-3 w-16 bg-line rounded mb-2.5" />
+                <div className="h-8 w-32 bg-line rounded mb-3" />
+                <div className="h-4 w-48 bg-line rounded" />
+              </div>
+              <div className="h-10 w-10 bg-line rounded-full" />
             </div>
-            <div className="h-10 w-10 bg-line rounded-full" />
+            <div className="h-24 bg-paper border border-line rounded-[14px] mb-8" />
+            <div className="flex flex-col gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="h-32 bg-paper border border-line rounded-[14px]" />
+              ))}
+            </div>
           </div>
-          <div className="h-24 bg-paper border border-line rounded-[14px] mb-8" />
-          <div className="flex flex-col gap-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="h-32 bg-paper border border-line rounded-[14px]" />
-            ))}
-          </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }
@@ -608,23 +621,23 @@ function DashboardPageContent() {
   ].join(' ');
   /* What Up next is already showing, its pick and the two under Or, is left
      out of Overdue and Due today below it, so nothing on the screen is said
-     twice. Overdue is oldest first, since the oldest is what has waited
-     longest; it used to be the first five in whatever order they loaded. */
+     twice. Overdue is newest first and three rows: what slipped this week
+     can still be handed in, and the rest is one press away on Tasks. */
   const onUpNext = new Set(
     [up.reading.pick, ...up.reading.others].flatMap((c) => (c?.task ? [c.task.id] : [])),
   );
   const dueTodayRest = todayTasks.filter((t) => !onUpNext.has(t.id));
   const overdueRest = overdueTasks
     .filter((t) => !onUpNext.has(t.id))
-    .sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string));
+    .sort((a, b) => (b.dueDate as string).localeCompare(a.dueDate as string));
   return (
     <PageShell wide>
       {/* The page header. The date is a line of data above the title rather
           than the title itself, "New task" lives here now that the floating
-          button is gone, and search is a field rather than an icon. */}
+          button is gone. Search lives on Tasks, where the list it searches is. */}
       <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mb-1.5 text-[13.5px] text-muted">
             {dateLine}
             {/* Dates are optional on a semester, and a term with none says
                 nothing here. One that is over says so rather than counting
@@ -652,32 +665,14 @@ function DashboardPageContent() {
           <h1 className="m-0 font-serif text-[32px] font-medium leading-[1.05] tracking-[-0.025em] md:text-[36px]">
             Today
           </h1>
-          {/* A note in the margin about how this reader studies, in their
-              own hand. Nothing until the term has taught the app something;
-              see lib/progression/observations.ts. */}
-          <Marginalia className="mt-2.5" />
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => router.push('/tasks?search=1')}
-            className="hidden h-10 w-[260px] items-center gap-2 rounded-[10px] border border-line bg-paper px-3 text-[13px] text-muted transition-colors hover:border-line-strong md:flex"
-          >
-            <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-              <circle cx="11" cy="11" r="6" />
-              <path d="M20 20l-4-4" />
-            </svg>
-            <span className="flex-1 text-left">Search tasks</span>
-          </button>
-          <button
-            type="button"
             onClick={() => {
               if (courses.length === 0) openAddCourse();
-              else {
-                newTaskKind.reset();
-                setAddingTaskFor(courses[0].id);
-              }
+              else openAddTaskFor(courses[0].id);
             }}
             className="h-10 rounded-[10px] border border-line-strong px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
           >
@@ -718,7 +713,6 @@ function DashboardPageContent() {
                 <UpNext
                   view={up}
                   sessions={shown}
-                  recallQueue={recall?.queue ?? []}
                   weakPoints={weakLoaded && weakAvailable ? weakPoints : null}
                   onStart={startPick}
                   onPickLength={pickLength}
@@ -735,7 +729,6 @@ function DashboardPageContent() {
             ) : tasks.length === 0 ? (
               <GettingStarted
                 course={courses[0]}
-                hasSessions={rawSessions.length > 0}
                 onAddTask={() => openAddTaskFor(courses[0].id)}
                 onStart={(el) => openStartFor(null, el, courses[0])}
               />
@@ -743,35 +736,33 @@ function DashboardPageContent() {
               <UpNextQuiet view={up} onStart={startPick} onAddTask={openAddTaskFor} />
             ) : null}
 
+            {/* What is ahead, straight under what to do now: the next dated
+                work with a place kept for the next exam. It used to be under
+                the fold on a laptop and seven screens down on a phone.
+                Between terms there is nothing ahead, and the reading pile the
+                panel would fall back on belongs to a term that is done. */}
+            {!between && <div className="mt-8 flex flex-col gap-5 empty:hidden">
+              <ComingPanel
+                tasks={tasks}
+                courses={courses}
+                onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
+              />
+              {tasks.length > 0 && (
+                <FillIn
+                  courses={courses}
+                  tasks={tasks}
+                  askFinals={progress && progress.daysLeft <= FINALS_ASK_DAYS ? finalsToAsk(courses, tasks, today) : []}
+                  onAddTask={openAddTaskFor}
+                  onAddFinal={openAddFinalFor}
+                />
+              )}
+            </div>}
+
             {/* The rest of the day's work sits under Up next, in the same
-                column: the recall card, Overdue and Due today are what Start
-                is for after this one. Below the fold they left the band's
-                left half empty for as long as the hours ran beside it.
-
-                `#recall` is what the plan's "in recall, just below" points
-                at. It is on this column rather than on a wrapper round the
-                deck, because the deck renders nothing on a day with no cards
-                and an empty wrapper here would still take its share of the
-                divided rhythm; on a day the plan names cards, the deck is
-                this column's first child. */}
-            <div
-              id="recall"
-              className="settle-in mt-8 flex scroll-mt-6 flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7"
-            >
-            {/* Recall. A few things from the term to bring back with the book
-                shut, and nothing at all on a day with none due. Under Up next
-                rather than over it: it is a few minutes, and the day's work
-                is still the day's work. The pick's course goes first, so the
-                card directly under Up next is the one its plan starts with.
-                See lib/recall. */}
-            {!between && <RecallDeck
-              states={recallFirst(recall?.queue ?? [], up.reading.pick?.course.id ?? null)}
-              courses={courses}
-              closing="That's today's recall."
-              onStudy={studyRecall}
-              available={recallAvailable}
-            />}
-
+                column: Overdue and Due today are what Start is for after this
+                one. Below the fold they left the band's left half empty for
+                as long as the hours ran beside it. */}
+            <div className="mt-8 flex flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7">
             {!between && overdueRest.length > 0 && (
               <TaskSection
                 title="Overdue"
@@ -788,7 +779,7 @@ function DashboardPageContent() {
                   </button>
                 }
               >
-                {overdueRest.slice(0, 5).map((task) => (
+                {overdueRest.slice(0, 3).map((task) => (
                   <TaskRow
                     key={task.id}
                     task={task}
@@ -803,12 +794,12 @@ function DashboardPageContent() {
                     ground="page"
                   />
                 ))}
-                {overdueRest.length > 5 && (
+                {overdueRest.length > 3 && (
                   <Link
                     href="/tasks?filter=overdue"
                     className="flex h-11 items-center justify-center text-[12px] text-muted no-underline hover:text-ink"
                   >
-                    {overdueRest.length - 5} more overdue
+                    {overdueRest.length - 3} more overdue
                   </Link>
                 )}
               </TaskSection>
@@ -861,16 +852,6 @@ function DashboardPageContent() {
                 <WithLiveSessions sessions={sessions}>{(shown) => <WeekHours courses={restingCourses} sessions={shown} resting={standing !== 'on'} />}</WithLiveSessions>
               </div>
             )}
-            {/* Next Mark. One quiet line naming the nearest true thing, and
-                nothing when nothing is close. A reward line rather than a
-                to-do, so it sits under the hours it comes from, not over Up
-                next; and it waits for the first session, since before that
-                it is a distance to a tally nobody has met. */}
-            {standing === 'on' && !sessionsLoading && rawSessions.length > 0 && (
-              <div className="mt-4">
-                <NextMarkLine surface="today" href="/stamps" />
-              </div>
-            )}
           </div>
         </div>
         <div aria-hidden className="fold my-8 md:mb-9" />
@@ -880,41 +861,26 @@ function DashboardPageContent() {
             ends on a cutoff rule rather than inside a box. Below xl it is one
             column in reading order. */}
         <div className="grid grid-cols-[minmax(0,1fr)] items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
-          <div className="settle-in flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
+          <div className="flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
 
             {/* The courses: each one's hours this week against its goal and
                 what it has open, a row of four under the fold. */}
             <WithLiveSessions sessions={sessions}>{(shown) => <CourseLine courses={restingCourses} sessions={shown} tasks={tasks} />}</WithLiveSessions>
           </div>
 
-          {/* The readings: what is coming, the week, and the two numbers that
+          {/* The readings: weak points, and the two numbers that
               only matter in passing. The pencil column rule belongs to them,
               so it ends where they do. */}
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
-            <div className="settle-in flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
-            {/* Between terms there is nothing ahead, and the reading pile the
-                panel would fall back on belongs to a term that is done. */}
-            {!between && <ComingPanel
-              tasks={tasks}
-              courses={courses}
-              sessions={sessions}
-              recall={recall}
-              onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
-            />}
-            <BeforeExamPanel tasks={tasks} courses={courses} />
-            </div>
-            <div className="mt-7 flex items-baseline justify-between font-serif text-[12.5px] italic text-muted">
-              {/* Continuity is measured in weeks now, not days. A daily
-                  streak asks a student to study on the Saturday of a wedding
-                  and then punishes them for the wedding. */}
-              <WeeksRunning />
+            <div className="mb-7 empty:hidden">{!between && <WeakPointsToday tasks={tasks} courses={courses} />}</div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-[12.5px] text-muted">
               {progress && (
                 <span>
                   day{' '}
                   <span className="font-mono text-[11px] not-italic tabular-nums text-ink">
                     {progress.day} / {progress.days}
                   </span>{' '}
-                  of the term
+                  of the semester
                 </span>
               )}
             </div>
@@ -989,63 +955,49 @@ function DashboardPageContent() {
               (() => {
                 const course = courses.find((c) => c.id === addingTaskFor);
                 return course ? (
-                  <p className="eyebrow m-0" style={{ color: course.color }}>
+                  <p className="eyebrow m-0 flex items-center gap-2 !text-ink-soft">
+                    <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: course.color }} />
                     {course.code}
                   </p>
                 ) : null;
               })()
             )}
-            <h3 className="mt-1 mb-1.5 font-serif font-medium text-[22px] tracking-[-0.01em]">
+            <h3 className="mt-1 mb-4 font-serif font-medium text-[22px] tracking-[-0.01em]">
               New task
             </h3>
-            <p className="mt-0 mb-4 text-[13px] text-muted font-serif italic">
-              A small thing to remember.
-            </p>
             <input
               autoFocus
               type="text"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder="Task title"
-              className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong"
+              className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif text-ink outline-none focus:border-line-strong"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddTask();
               }}
             />
             {/* Task, Reading or Exam, picked from the title until picked by
-                hand: a reading is what gets turned into hours and asked
-                about later, so the form says it knows the difference. */}
+                hand: a reading is what gets turned into hours, so the form
+                says it knows the difference. */}
             <div className="mt-2.5">
               <KindFields draft={newTaskKind} title={newTaskTitle} />
             </div>
-            <div className="mt-2.5 flex items-center gap-2">
+            <div className="mt-2.5">
               <DatePicker
                 value={newTaskDue}
                 onChange={setNewTaskDue}
                 placeholder="Due date"
                 clearLabel="Open ended"
-                className="flex-1"
+                label="due date"
               />
-              <button
-                type="button"
-                onClick={() => setNewTaskHigh((v) => !v)}
-                aria-pressed={newTaskHigh}
-                className="flex items-center gap-2 bg-transparent px-1 py-2"
-              >
-                <span className="scribble-box flex h-4 w-4 items-center justify-center">
-                  {newTaskHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-                </span>
-                <span
-                  className={`font-hand text-[15px] ${newTaskHigh ? 'text-priority' : 'text-muted-soft'}`}
-                >
-                  !! high
-                </span>
-              </button>
             </div>
             <div className="mt-4 flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setAddingTaskFor(null)}
+                onClick={() => {
+                  if (newTaskTitle !== FINAL_TITLE) clearTaskDraft();
+                  setAddingTaskFor(null);
+                }}
                 className="flex-1 py-3.5 rounded-[10px] bg-transparent border border-line-strong text-ink-soft text-sm font-medium"
               >
                 Cancel
@@ -1081,12 +1033,9 @@ function DashboardPageContent() {
           />
           <div className="relative w-full md:mx-auto md:max-w-xl bg-bg rounded-t-3xl px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up">
             <div className="w-9 h-1 rounded-full bg-line-strong mx-auto mb-[18px]" />
-            <h3 className="mt-0 mb-1.5 font-serif font-medium text-[22px] tracking-[-0.01em]">
+            <h3 className="mt-0 mb-4 font-serif font-medium text-[22px] tracking-[-0.01em]">
               Add a course
             </h3>
-            <p className="mt-0 mb-4 text-[13px] text-muted font-serif italic">
-              One more to the list.
-            </p>
 
             <div className="flex flex-col gap-[18px]">
               <SheetField label="Course">
@@ -1121,11 +1070,25 @@ function DashboardPageContent() {
                     value={newCourseName}
                     onChange={(e) => setNewCourseName(e.target.value)}
                     placeholder="Course name"
-                    className="mt-2.5 w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong animate-fade-in"
+                    className="mt-2.5 w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif text-ink outline-none focus:border-line-strong animate-fade-in"
                     onKeyDown={(e) => { if (e.key === 'Enter') handleAddCourse(); }}
                   />
                 )}
               </SheetField>
+
+              {/* The catalog knows its courses' credits. A typed one is asked. */}
+              {!pickedCourse && canAddCourse && (
+                <SheetField label="Credits">
+                  <CreditsPicker
+                    value={newCourseCredits}
+                    onChange={(credits) => {
+                      setNewCourseCredits(credits);
+                      setNewCourseGoal(weeklyGoalForCredits(credits));
+                    }}
+                    label="Credits for this course"
+                  />
+                </SheetField>
+              )}
 
               <SheetField label="Accent colour">
                 <div className="flex flex-wrap gap-2.5">
@@ -1168,8 +1131,7 @@ function DashboardPageContent() {
                   />
                   <div className="py-3.5 pl-5 pr-4">
                     <p
-                      className="eyebrow m-0"
-                      style={{ color: newCourseColor }}
+                      className="eyebrow m-0 !text-ink-soft"
                     >
                       {draftCourse.code}
                     </p>
@@ -1177,7 +1139,7 @@ function DashboardPageContent() {
                       {draftCourse.name}
                     </h4>
                     {draftPreviewDetail && (
-                      <p className="mt-1.5 mb-0 font-serif text-[11px] italic leading-[1.5] text-muted">
+                      <p className="mt-1.5 mb-0 text-[11px] leading-[1.5] text-muted">
                         {draftPreviewDetail}
                       </p>
                     )}
@@ -1236,22 +1198,6 @@ function DashboardPageContent() {
   );
 }
 
-/**
- * Continuity in weeks. Its own component because the run is read with the
- * sitting on the clock, which moves every second, and only this line needs
- * to move with it.
- */
-function WeeksRunning() {
-  const { progression } = useProgression();
-  const run = progression?.runs.current ?? 0;
-  return (
-    <span>
-      <span className="font-mono text-[11px] not-italic tabular-nums text-ink">{run}</span>{' '}
-      {run === 1 ? 'week' : 'weeks'} running
-    </span>
-  );
-}
-
 /** "18 Dec", the way the date line writes a day. */
 function shortDay(iso: string): string {
   const d = new Date(iso + 'T12:00:00');
@@ -1266,12 +1212,10 @@ function shortDay(iso: string): string {
  */
 function GettingStarted({
   course,
-  hasSessions,
   onAddTask,
   onStart,
 }: {
   course: Course;
-  hasSessions: boolean;
   onAddTask: () => void;
   onStart: (anchor: HTMLElement) => void;
 }) {
@@ -1282,25 +1226,24 @@ function GettingStarted({
     <section>
       <p className="eyebrow m-0 text-ink-soft">Up next</p>
       <p className="m-0 mt-3 max-w-[560px] font-serif text-[22px] leading-[1.3] tracking-[-0.01em] text-ink">
-        Put in what&apos;s due, and this is where Akada tells you what to do next.
+        Add your deadlines and Akada will show you what to study next.
       </p>
-      <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] italic leading-[1.55] text-muted">
-        Let Claude add deadlines from one course outline, then check them here.
-        Or add them yourself, one at a time.
+      <p className="m-0 mt-2 max-w-[520px] text-[14px] leading-[1.55] text-ink-soft">
+        Claude can add them from your course outline, or you can type them.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() =>
             claude.ask({
-              does: 'Let Claude add deadlines from your outline, then check them in Akada.',
+              does: 'Claude reads your course outline and adds every deadline to Akada, with its date and weight.',
               prompt: outlinePrompt(courseCodes),
               reviewOutline: true,
             })
           }
           className="inline-flex h-11 items-center rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast"
         >
-          Get them in with Claude
+          Add with Claude
         </button>
         <button
           type="button"
@@ -1310,19 +1253,16 @@ function GettingStarted({
           Add a deadline
         </button>
       </div>
-      {!hasSessions && (
-        <p className="m-0 mt-5 flex flex-wrap items-center gap-x-1.5 font-serif text-[14px] text-ink-soft">
-          Studying right now?
-          <button
-            type="button"
-            onClick={(event) => onStart(event.currentTarget)}
-            className="hand-underline bg-transparent px-0.5 text-ink"
-          >
-            Start a timer on {course.code}
-          </button>
-          <span className="italic text-muted">and the hours start counting.</span>
-        </p>
-      )}
+      <p className="m-0 mt-5 flex flex-wrap items-center gap-x-1.5 font-serif text-[14px] text-ink-soft">
+        Studying right now?
+        <button
+          type="button"
+          onClick={(event) => onStart(event.currentTarget)}
+          className="hand-underline bg-transparent px-0.5 text-ink"
+        >
+          Start a timer on {course.code}
+        </button>
+      </p>
     </section>
   );
 }
@@ -1330,8 +1270,8 @@ function GettingStarted({
 function EmptyPanel({ action, onAction }: { action: string; onAction: () => void }) {
   return (
     <div className="py-8 text-center">
-      <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        The page is blank. Add your first course...
+      <p className="m-0 text-[15px] text-ink-soft">
+        No courses yet. Add your first course.
       </p>
       <button
         type="button"

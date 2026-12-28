@@ -76,17 +76,15 @@ export function findSameWeakPoint<T extends Comparable>(existing: T[], item: Com
   return existing.find((row) => nearlySameSummary(row.summary, item.summary));
 }
 
-/** Most often missed first, then most recently. */
+/** How many weak points a course shows, and asks to be quizzed on, before the rest. */
+export const WORST = 5;
+
+/**
+ * Worst first: most often missed, then most recently. So one seen once, long
+ * ago, is at the very bottom.
+ */
 export function rankWeakPoints<T extends Pick<WeakPoint, 'timesMissed' | 'lastSeenAt'>>(list: T[]): T[] {
   return [...list].sort((a, b) => b.timesMissed - a.timesMissed || b.lastSeenAt.localeCompare(a.lastSeenAt));
-}
-
-/** "1.2" before "1.10" before "2", and anything with no section last. */
-export function compareSections(a: string, b: string): number {
-  if (!a && !b) return 0;
-  if (!a) return 1;
-  if (!b) return -1;
-  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 }
 
 /** Whether a row sits in a section or under it: "1" takes "1.3", "1.3" takes "1.3.2". */
@@ -96,21 +94,7 @@ export function inSection(rowSection: string, wanted: string): boolean {
   return row === want || row.startsWith(`${want}.`);
 }
 
-/** Ranked weak points in section order, each section's rows most-missed first. */
-export function groupBySection<T extends Pick<WeakPoint, 'section' | 'timesMissed' | 'lastSeenAt'>>(list: T[]): { section: string; items: T[] }[] {
-  const groups = new Map<string, T[]>();
-  for (const item of rankWeakPoints(list)) {
-    const key = item.section.trim();
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return [...groups.entries()].sort(([a], [b]) => compareSections(a, b)).map(([section, items]) => ({ section, items }));
-}
-
-/**
- * The nearest unfinished exam in each course that falls between today and
- * `days` from now, nearest first: the courses whose weak points are worth
- * putting in front of the reader on Today.
- */
+/** The nearest unfinished exam in each course from today to `days` from now, nearest first. */
 export function examsWithin<T extends Pick<Task, 'courseId' | 'kind' | 'completed' | 'dueDate'>>(tasks: T[], today: string, days = 7): { exam: T; days: number }[] {
   const nearest = new Map<string, T>();
   for (const task of tasks) {
@@ -123,4 +107,26 @@ export function examsWithin<T extends Pick<Task, 'courseId' | 'kind' | 'complete
   return [...nearest.values()]
     .map((exam) => ({ exam, days: daysBetween(today, exam.dueDate as string) }))
     .sort((a, b) => a.days - b.days);
+}
+
+/**
+ * The courses with something open, in the order Today shows them: an exam
+ * inside a week first, nearest first, then the course with the most open.
+ * `open` is open weak points only.
+ */
+export function weakPointCourses<
+  W extends Pick<WeakPoint, 'courseId'>,
+  T extends Pick<Task, 'courseId' | 'kind' | 'completed' | 'dueDate'>,
+>(open: W[], tasks: T[], today: string): { courseId: string; exam: T | null; days: number | null; points: W[] }[] {
+  const byCourse = new Map<string, W[]>();
+  for (const w of open) byCourse.set(w.courseId, [...(byCourse.get(w.courseId) ?? []), w]);
+  const exams = new Map(examsWithin(tasks, today).map((e) => [e.exam.courseId, e]));
+  return [...byCourse]
+    .map(([courseId, points]) => ({
+      courseId,
+      exam: exams.get(courseId)?.exam ?? null,
+      days: exams.get(courseId)?.days ?? null,
+      points,
+    }))
+    .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity) || b.points.length - a.points.length);
 }

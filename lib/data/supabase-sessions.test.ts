@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Session } from './types';
+import type { Session, StudyNotes } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -94,4 +94,157 @@ test('a score the database check refuses costs the score, not the sitting', asyn
   assert.equal(f.inserts.length, 2);
   assert.equal(saved.durationSeconds, 2700);
   assert.equal(saved.score, undefined);
+});
+
+test('a chain already read is not asked for again', async () => {
+  const sessionRows = [
+    { id: 's1', course_id: 'pol', task_id: null, date: '2026-09-01', duration_seconds: 600, note: '', created_at: '2026-09-01T10:00:00Z' },
+  ];
+  const segments = [
+    { id: 'g1', session_id: 's1', kind: 'focus', ordinal: 0, started_at: '2026-09-01T09:50:00Z', seconds: 600, target_seconds: null, note: '' },
+  ];
+  const windows: string[] = [];
+  const client = {
+    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    from(table: string) {
+      let from = '';
+      const b: Record<string, unknown> = {
+        then(done: (value: unknown) => void) {
+          if (table === 'session_segments') windows.push(from);
+          const data = table === 'sessions' ? sessionRows : segments.filter((s) => s.started_at >= from);
+          done({ data, count: data.length, error: null });
+        },
+      };
+      for (const name of ['select', 'eq', 'order', 'range']) b[name] = () => b;
+      b.gte = (_column: string, value: string) => {
+        from = value;
+        return b;
+      };
+      return b;
+    },
+  };
+  const adapter = (await adapterWith(client)) as unknown as {
+    activeSemesterId(): Promise<string>;
+    getSessions(): Promise<Session[]>;
+  };
+  adapter.activeSemesterId = async () => 'term';
+  assert.equal((await adapter.getSessions())[0].segments?.length, 1);
+  assert.equal((await adapter.getSessions())[0].segments?.length, 1);
+  assert.equal(windows.length, 1);
+
+  // A sitting logged since is asked about from its own date, not the term's.
+  sessionRows.unshift({ id: 's2', course_id: 'pol', task_id: null, date: '2026-09-20', duration_seconds: 300, note: '', created_at: '2026-09-20T10:00:00Z' });
+  segments.push({ id: 'g2', session_id: 's2', kind: 'focus', ordinal: 0, started_at: '2026-09-20T09:55:00Z', seconds: 300, target_seconds: null, note: '' });
+  const both = await adapter.getSessions();
+  assert.deepEqual(both.map((s) => s.segments?.length), [1, 1]);
+  assert.equal(windows[1], '2026-09-18T00:00:00.000Z');
+});
+
+/** A notes table that records what each read asked for. */
+function fakeNotes(rows: Row[], tooOld = false) {
+  const reads: { columns: string; ids?: string[] }[] = [];
+  return {
+    reads,
+    client: {
+      auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+      from() {
+        const read: { columns: string; ids?: string[] } = { columns: '' };
+        const b = {
+          select(columns: string) {
+            read.columns = columns;
+            return b;
+          },
+          eq: () => b,
+          order: () => b,
+          in(_column: string, ids: string[]) {
+            read.ids = ids;
+            return b;
+          },
+          then(done: (value: unknown) => void) {
+            reads.push(read);
+            if (tooOld && read.columns.includes('task_id')) {
+              return done({ data: null, error: { code: '42703', message: 'column does not exist' } });
+            }
+            const picked = rows.filter((r) => !read.ids || read.ids.includes(r.id as string));
+            const data = picked.map((r) =>
+              read.columns === '*' ? { ...r } : Object.fromEntries(read.columns.split(', ').map((c) => [c, r[c]])),
+            );
+            done({ data, error: null });
+          },
+        };
+        return b;
+      },
+    },
+  };
+}
+
+async function noteAdapter(client: unknown) {
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://127.0.0.1:9';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test';
+  const { SupabaseAdapter } = await import('./supabase-adapter');
+  const adapter = new SupabaseAdapter() as unknown as Record<string, unknown>;
+  adapter.supabase = client;
+  adapter.userId = async () => 'u';
+  return adapter as unknown as { getNotes(): Promise<StudyNotes> };
+}
+
+const note = (id: string, markdown: string, at: string): Row => ({
+  id,
+  course_id: null,
+  title: id,
+  markdown,
+  checks: {},
+  source: 'app',
+  task_id: null,
+  reads: [],
+  created_at: at,
+  updated_at: at,
+});
+
+test('a note is fetched whole once, then only when it changes', async () => {
+  const rows = [note('a', 'first', '2026-09-01T00:00:00Z'), note('b', 'second', '2026-09-02T00:00:00Z')];
+  const f = fakeNotes(rows);
+  const adapter = await noteAdapter(f.client);
+  await adapter.getNotes();
+  rows[0].title = 'renamed';
+  const again = await adapter.getNotes();
+  assert.equal(f.reads.length, 2);
+  assert.equal(f.reads[1].columns.includes('markdown'), false);
+  assert.deepEqual(again.notes.map((n) => [n.title, n.markdown]), [['renamed', 'first'], ['b', 'second']]);
+
+  rows[1].markdown = 'rewritten';
+  rows[1].updated_at = '2026-09-03T00:00:00Z';
+  rows.push(note('c', 'third', '2026-09-03T00:00:00Z'));
+  rows.shift();
+  const after = await adapter.getNotes();
+  assert.deepEqual(f.reads[3].ids, ['b', 'c']);
+  assert.deepEqual(after.notes.map((n) => n.markdown), ['rewritten', 'third']);
+});
+
+test('a database without a named column is read whole, as before', async () => {
+  const f = fakeNotes([note('a', 'first', '2026-09-01T00:00:00Z')], true);
+  const adapter = await noteAdapter(f.client);
+  await adapter.getNotes();
+  assert.equal((await adapter.getNotes()).notes[0].markdown, 'first');
+  assert.equal(f.reads.at(-1)?.columns, '*');
+});
+
+test('a session another device logged first is not reported as saved', async () => {
+  const there = { id: 's0', created_at: '2026-09-22T20:00:00Z', course_id: 'pol', task_id: null, date: '2026-09-22', duration_seconds: 6600, note: 'on the phone' };
+  // The unique index on sitting_id refuses the insert; the row can be read.
+  const b: Record<string, unknown> = {
+    single: async () => ({ data: null, error: { code: '23505', message: 'duplicate key' } }),
+    maybeSingle: async () => ({ data: there, error: null }),
+  };
+  for (const step of ['insert', 'select', 'eq']) b[step] = () => b;
+  const adapter = await adapterWith({ from: () => b });
+  const { AlreadyLoggedError } = await import('./already-logged');
+
+  await assert.rejects(
+    adapter.addSession(sitting({ sittingId: 'x', durationSeconds: 9000, note: 'on the laptop' })),
+    (error) => error instanceof AlreadyLoggedError && error.session.id === 's0' && error.session.durationSeconds === 6600,
+  );
+  // The same save arriving twice is only a retry.
+  const again = await adapter.addSession(sitting({ sittingId: 'x', durationSeconds: 6600, note: 'on the phone' }));
+  assert.equal(again.id, 's0');
 });

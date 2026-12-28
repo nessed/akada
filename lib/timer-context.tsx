@@ -12,8 +12,10 @@ import {
 import {
   MAX_BREAK_SECONDS,
   MAX_SESSION_SECONDS,
+  SHORT_LOG_SECONDS,
   clampBreakSeconds,
   clampSessionSeconds,
+  isForgottenLog,
   sanitizeSegments,
   totalBreakSeconds,
 } from './session-safety';
@@ -32,8 +34,7 @@ import {
   type TimerCycle,
 } from './pomodoro';
 import { playSound } from './sounds';
-import { logSessionFollowed } from './progression/log';
-import { idleTripped, quietPoint } from './timer-idle';
+import { idleTripped, quietPoint, type LoggedLength } from './timer-idle';
 import { announceEnded, endedMessage } from './timer-ended';
 import { isoDate } from './utils';
 
@@ -139,8 +140,8 @@ interface PendingTimerLog {
   recoveryReason?: 'idle' | 'away' | 'max' | 'break' | 'pause';
   /**
    * The same sitting cut at the moment it went quiet, when that was a while
-   * before it stopped: offered on the log sheet as the length to log, and
-   * the default when the idle rule is what closed it.
+   * before it stopped: the other length the log sheet can save it at. Which
+   * one it opens on is `lengthToLog` in lib/timer-idle.ts.
    */
   quiet?: {
     at: number;
@@ -148,6 +149,8 @@ interface PendingTimerLog {
     breakSeconds: number;
     segments: SessionSegment[];
   };
+  /** Which of the two the reader chose, kept here so it outlives the sheet and the tab. */
+  length?: LoggedLength;
   /** The sitting's id, so the database keeps one session for it however many sheets save it. */
   sittingId?: string;
 }
@@ -193,16 +196,6 @@ interface TimerContextValue {
    * this one if it has a length to keep rounds against.
    */
   setPomodoro: (on: boolean) => void;
-  /**
-   * Write what the block that just ended covered, onto that block.
-   *
-   * Only means anything on a break, which is the point: the question is
-   * asked while the answer is still there, rather than at the end of the
-   * sitting when the first block was two hours and two breaks ago.
-   */
-  noteLastBlock: (note: string) => void;
-  /** What has been written about the block the current break follows. */
-  lastBlockNote: string;
   pause: () => void;
   resume: () => void;
   cancel: () => void;
@@ -213,6 +206,8 @@ interface TimerContextValue {
    */
   restartBlock: () => void;
   clearPendingLog: () => void;
+  /** Which length of a sitting that went quiet to log. */
+  chooseLength: (length: LoggedLength) => void;
   clearTimerState: () => void;
   stop: () => PendingTimerLog | null;
   /**
@@ -695,6 +690,7 @@ function sanitizePendingLog(value: unknown): PendingTimerLog | null {
         ? log.recoveryReason
         : undefined,
     quiet: sanitizeQuiet(log.quiet, durationSeconds),
+    ...(log.length === 'full' || log.length === 'quiet' ? { length: log.length } : {}),
     ...(typeof log.sittingId === 'string' && log.sittingId.trim() ? { sittingId: log.sittingId } : {}),
   };
 }
@@ -736,7 +732,10 @@ function loadPendingLog(): PendingTimerLog | null {
     const raw = readStorage(PENDING_STORAGE_KEY);
     if (!raw) return null;
     const parsed = sanitizePendingLog(JSON.parse(raw));
-    if (!parsed) savePendingLog(null);
+    if (!parsed || isForgottenLog(parsed, Date.now())) {
+      savePendingLog(null);
+      return null;
+    }
     return parsed;
   } catch {
     savePendingLog(null);
@@ -927,6 +926,9 @@ function buildPendingLog(
   // A sitting that was nothing but a break has no hours to log and nothing
   // worth keeping the shape of.
   if (durationSeconds <= 0) return null;
+  // Closed by the timer with under a minute on it: nothing to ask about later.
+  // A reader who presses Finish is there to answer, so theirs still asks.
+  if (recoveryReason && durationSeconds < SHORT_LOG_SECONDS) return null;
   // The same sitting cut where it went quiet, when that was a while ago.
   const at = quietPoint(safeState, stoppedAt);
   let quiet: PendingTimerLog['quiet'];
@@ -1080,7 +1082,10 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (current) {
         // Refreshes and accidental closes should preserve the timer. A later
         // hydrate decides whether the absence was short enough to keep running.
-        saveActive({ ...current, lastSeenAt: Date.now() });
+        // Only while it is still stored: signing out wipes the device and then
+        // leaves the page, and writing it back here handed a running clock to
+        // whoever signed in next.
+        saveActiveIfCurrent({ ...current, lastSeenAt: Date.now() });
       }
     };
 
@@ -1390,9 +1395,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     playSound('start');
     breakNoticeRef.current = null;
     if (next.cycle) rearmCycle(next);
-    // A new sitting is what "did the line work?" means. Fails silently and
-    // does nothing at all if no Next Mark was shown recently.
-    void logSessionFollowed(courseId);
     activeRef.current = next;
     setActive(next);
     saveActive(next);
@@ -1501,36 +1503,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     }
     applyActive(next);
   }, [applyActive]);
-
-  /**
-   * The block a note written now belongs to: the last focus stretch in the
-   * chain. Finding it by walking back rather than assuming `length - 1`,
-   * because a break of zero seconds is dropped rather than recorded and the
-   * positions do not always alternate.
-   */
-  const noteLastBlock = useCallback(
-    (note: string) => {
-      const running = activeRef.current;
-      if (!running || running.phase !== 'break') return;
-      let index = -1;
-      for (let i = running.segments.length - 1; i >= 0; i -= 1) {
-        if (running.segments[i].kind === 'focus') {
-          index = i;
-          break;
-        }
-      }
-      if (index === -1) return;
-      const current = running.segments[index].note ?? '';
-      if (current === note) return;
-      applyActive({
-        ...running,
-        segments: running.segments.map((segment, i) =>
-          i === index ? { ...segment, note } : segment,
-        ),
-      });
-    },
-    [applyActive],
-  );
 
   /** Re-arm the break length mid-sitting. Null stops the sitting taking them. */
   const setBreakLength = useCallback(
@@ -1756,10 +1728,18 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     } else {
       // Finishing something that was all break leaves no sheet to open, and
       // used to leave the reader on a screen that quietly sent them home.
-      announceEnded('That sitting had no study time in it, so there was nothing to log.');
+      announceEnded('That session had no study time, so there is nothing to save.');
     }
     return result;
   }, [recoverStaleRunningTimer]);
+
+  const chooseLength = useCallback((length: LoggedLength) => {
+    if (!pendingLogRef.current) return;
+    const next = { ...pendingLogRef.current, length };
+    pendingLogRef.current = next;
+    setPendingLog(next);
+    savePendingLog(next);
+  }, []);
 
   const clearPendingLog = useCallback(() => {
     pendingLogRef.current = null;
@@ -1817,16 +1797,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     [active, elapsedSeconds],
   );
 
-  /* Seeds the field on the break screen, so a reload mid-break comes back to
-     what was already typed rather than to an empty line. */
-  const lastBlockNote = useMemo(() => {
-    if (!active || active.phase !== 'break') return '';
-    for (let i = active.segments.length - 1; i >= 0; i -= 1) {
-      if (active.segments[i].kind === 'focus') return active.segments[i].note ?? '';
-    }
-    return '';
-  }, [active]);
-
   const onBreak = active?.phase === 'break';
   const breakTarget = active?.breakSeconds ?? null;
   const state = useMemo<TimerStateValue>(
@@ -1842,13 +1812,12 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       endBreak,
       setBreakLength,
       setPomodoro,
-      noteLastBlock,
-      lastBlockNote,
       pause,
       resume,
       cancel,
       restartBlock,
       clearPendingLog,
+      chooseLength,
       clearTimerState,
       stop,
       adopt,
@@ -1866,13 +1835,12 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       endBreak,
       setBreakLength,
       setPomodoro,
-      noteLastBlock,
-      lastBlockNote,
       pause,
       resume,
       cancel,
       restartBlock,
       clearPendingLog,
+      chooseLength,
       clearTimerState,
       stop,
       adopt,

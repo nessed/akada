@@ -6,7 +6,7 @@
 .notes { --shadow-float: 0 18px 48px rgba(26, 25, 21, 0.14), 0 2px 6px rgba(26, 25, 21, 0.05); }
 :root[data-theme='night'] .notes { --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.2); }
 
-.notes .standfirst { margin: 0 0 6px; font: italic 13.5px/1.5 var(--font-serif); color: var(--muted); }
+.notes .standfirst { margin: 0 0 6px; font: 13px/1.5 var(--font-sans); color: var(--muted); }
 .notes .screen-title { margin: 0; font: 500 32px/1.05 var(--font-serif); letter-spacing: -.025em; color: var(--ink); }
 @media (min-width: 768px) { .notes .screen-title { font-size: 36px; } }
 .notes .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -25,12 +25,16 @@
 .notes .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
 .notes .page-head .actions { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; }
 .notes .page-head .standfirst { margin: 0; }
-@media (max-width: 767px) { .notes .page-head { flex-direction: column; align-items: stretch; gap: 10px; } .notes .page-head .actions { margin-left: -10px; } }
+@media (max-width: 767px) { .notes .page-head { flex-direction: column; align-items: stretch; gap: 10px; } }
 .notes .back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 18px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
 :where(:root:not([data-input='touch'])) .notes .back:hover { color: var(--ink); }
 
 /* The library: the note last read leads the page, then rows written on the
    page with a hairline between them. */
+/* The quizzes nobody has taken yet, over the note last read. */
+.notes .to-take { margin: 4px 0 30px; }
+.notes .to-take h2 { margin: 0 0 4px; }
+
 .notes .lead { display: grid; gap: 28px; margin: 4px 0 32px; }
 @media (min-width: 900px) { .notes .lead { grid-template-columns: minmax(0, 1fr) 220px; gap: 56px; align-items: end; } }
 .notes .lead-main { min-width: 0; animation: notes-fade-up .4s cubic-bezier(.2, .7, .2, 1) both; }
@@ -39,7 +43,7 @@
 .notes .lead-title { background-image: linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, transparent) 0 100%); background-repeat: no-repeat; background-size: 0% .42em; background-position: 0 92%; transition: background-size .5s cubic-bezier(.2, .7, .2, 1); }
 :where(:root:not([data-input='touch'])) .notes .lead-title:hover,
 .notes .lead-title:focus-visible { background-size: 100% .42em; outline: none; }
-.notes .lead-meta { margin: 10px 0 0; font: italic 13.5px/1.5 var(--font-serif); color: var(--muted); }
+.notes .lead-meta { margin: 10px 0 0; font: 13px/1.5 var(--font-sans); color: var(--muted); }
 .notes .lead-meta em { color: var(--ink-soft); }
 .notes .lead-course { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; font-style: normal; vertical-align: 1px; }
 .notes .lead-course .eyebrow { color: var(--ink-soft); }
@@ -87,10 +91,10 @@
 .notes .shelf-row .body { min-width: 0; flex: 1; }
 .notes .shelf-row .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 17px/1.3 var(--font-serif); color: var(--ink); letter-spacing: -.01em; }
 .notes .shelf-row .sub { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notes .shelf-row .gist { font: italic 13px/1.4 var(--font-serif); color: var(--muted); }
+.notes .shelf-row .gist { font: 13px/1.4 var(--font-sans); color: var(--muted); }
 .notes .shelf-row .sub mark { background: linear-gradient(180deg, var(--highlight-yellow) 0 100%) no-repeat 0 calc(100% - 1px) / 100% 7px; color: var(--ink); font-style: normal; padding: 0 1px; }
 .notes .shelf-row .mins { flex: none; min-width: 44px; text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.notes .shelf-row .mins em { font: italic 12.5px var(--font-serif); }
+.notes .shelf-row .mins em { font: 13px/1.4 var(--font-sans); }
 .notes .shelf-row .read-through { display: inline-flex; color: var(--sage); }
 .notes .shelf-row .mini { display: flex; gap: 2px; flex: none; }
 .notes .shelf-row .mini span { width: 3px; height: 12px; border-radius: 1px; background: var(--line); }
@@ -106,7 +110,7 @@
 @media (hover: none) { .notes .shelf-row .row-tools { opacity: 1; } }
 :root[data-input='touch'] .notes .shelf-row .row-tools { opacity: 1; }
 :root[data-input='touch'] .notes .shelf-row .row-tool { width: 40px; height: 40px; }
-@media (max-width: 640px) { .notes .shelf-row .mini { display: none; } .notes .shelf-row .row-tool:not(.del) { display: none; } }
+@media (max-width: 640px) { .notes .shelf-row .mini { display: none; } .notes .shelf-row:not(.quiz-row) .row-tools, .notes .shelf-row .row-tool:not(.del) { display: none; } }
 .notes .keys-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); }
 .notes .keys-foot > span { display: inline-flex; align-items: center; gap: 6px; }
 .notes .keys-foot .kbd + .kbd { margin-left: -3px; }
@@ -119,7 +123,7 @@
 .notes .empty .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .notes .empty .keys { margin-top: 40px; display: grid; gap: 10px; font-size: 12.5px; color: var(--muted); }
 .notes .empty .keys div { display: flex; gap: 10px; align-items: center; }
-.notes .link { border: 0; background: none; padding: 0; font: italic 13.5px/1.5 var(--font-serif); color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.notes .link { border: 0; background: none; padding: 0; font: 13px/1.5 var(--font-sans); color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
 :where(:root:not([data-input='touch'])) .notes .link:hover { color: var(--ink); }
 
 /* Reader */
@@ -153,7 +157,7 @@
 .notes .strokes-label { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .notes .strokes-label b { font-family: var(--font-mono); font-weight: 500; color: var(--ink-soft); }
 .notes .note-end { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--line); text-align: center; color: var(--ink-soft); }
-.notes .note-end .next { margin: 0; font: italic 13.5px/1.5 var(--font-serif); color: var(--muted); }
+.notes .note-end .next { margin: 0; font: 13px/1.5 var(--font-sans); color: var(--muted); }
 
 .notes .popover { position: absolute; right: 0; top: 46px; z-index: 60; width: 248px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-float); animation: notes-fade-up .18s cubic-bezier(.2, .7, .2, 1); }
 .notes .set-group + .set-group { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
@@ -163,7 +167,7 @@
 :where(:root:not([data-input='touch'])) .notes .choice:hover { color: var(--ink); background: var(--bg-tint); }
 .notes .choice[aria-pressed='true'] { color: var(--ink); font-weight: 500; }
 .notes .choice[aria-pressed='true'] span { background-image: linear-gradient(180deg, var(--highlight-yellow) 0 100%); background-repeat: no-repeat; background-size: 100% 7px; background-position: 0 calc(100% - 1px); padding: 0 2px; }
-.notes .set-note { margin: 12px 0 0; font: italic 12.5px/1.45 var(--font-serif); color: var(--muted); }
+.notes .set-note { margin: 12px 0 0; font: 13px/1.45 var(--font-sans); color: var(--muted); }
 
 /* Editor */
 .notes .editor-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 12px; flex-wrap: wrap; }
@@ -196,7 +200,7 @@
 .notes .sheet .toc-link { padding: 10px 0; font-size: 15px; }
 .notes .slip-wrap { position: fixed; inset: auto 0 calc(5.5rem + env(safe-area-inset-bottom)) 0; z-index: 75; display: flex; justify-content: center; padding: 0 22px; pointer-events: none; }
 @media (min-width: 768px) { .notes .slip-wrap { bottom: 28px; padding-left: calc(var(--rail, 0px) + 22px); } }
-.notes .slip { display: flex; align-items: center; gap: 14px; max-width: 460px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--paper) 96%, transparent); box-shadow: 0 18px 48px rgba(26, 25, 21, 0.16); backdrop-filter: blur(6px); font: italic 13px/1.5 var(--font-serif); color: var(--ink-soft); pointer-events: auto; animation: notes-fade-up .22s ease-out; }
+.notes .slip { display: flex; align-items: center; gap: 14px; max-width: 460px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--paper) 96%, transparent); box-shadow: 0 18px 48px rgba(26, 25, 21, 0.16); backdrop-filter: blur(6px); font: 13px/1.5 var(--font-sans); color: var(--ink-soft); pointer-events: auto; animation: notes-fade-up .22s ease-out; }
 .notes .slip button { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--bg-tint); font: 500 12.5px/1 var(--font-sans); color: var(--ink); cursor: pointer; }
 .notes .drop-veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(3px); pointer-events: none; }
 .notes .drop-veil div { display: grid; place-items: center; gap: 10px; width: min(520px, 100%); padding: 56px 24px; border: 1.5px dashed var(--line-strong); border-radius: 18px 16px 19px 16px / 16px 19px 16px 18px; background: var(--paper); text-align: center; }
@@ -246,7 +250,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 }
 .notes .markdown-body h2 { font-size: 1.55em; margin: 2.2em 0 .6em; }
 .notes .markdown-body h3 { font-size: 1.2em; margin: 1.8em 0 .5em; }
-.notes .markdown-body h4 { font-family: var(--font-sans); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); margin: 2em 0 .6em; }
+.notes .markdown-body h4 { font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--muted); margin: 2em 0 .6em; }
 .notes .markdown-body strong { font-weight: 600; }
 .notes .markdown-body a { color: var(--ink); text-decoration: none; background-image: var(--underline-svg); background-repeat: no-repeat; background-size: 100% 5px; background-position: 0 100%; padding-bottom: 2px; }
 :where(:root:not([data-input='touch'])) .notes .markdown-body a:hover { background-image: linear-gradient(180deg, var(--highlight-yellow) 0 100%); background-size: 100% .45em; background-position: 0 calc(100% - .12em); }
@@ -295,7 +299,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .md-callout[data-kind='SOURCE'] { background: transparent; padding: .2em 0 .2em 1.2em; border-radius: 0; border-left: 2px solid var(--lav); }
 .notes .md-callout[data-kind='SOURCE'] .md-callout-content { font-style: italic; color: var(--ink-soft); }
 .notes .md-callout[data-kind='CHECK'] { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-.notes .md-check-prompt { margin: 0 !important; font-style: italic; color: var(--muted); }
+.notes .md-check-prompt { margin: 0 !important; color: var(--muted); }
 .notes .md-check-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: .9em 0 0 -8px; }
 .notes .md-ghost { height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink-soft); font: 500 13px/1 var(--font-sans); }
 :where(:root:not([data-input='touch'])) .notes .md-ghost:hover { background: var(--bg-tint); color: var(--ink); }
@@ -314,7 +318,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .markdown-body table { width: 100%; min-width: max-content; border-collapse: collapse; font-family: var(--font-sans); font-size: .8em; line-height: 1.5; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
 .notes .markdown-body th,
 .notes .markdown-body td { padding: .7em 1em .7em 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
-.notes .markdown-body th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); border-bottom-color: var(--line); padding-top: .9em; }
+.notes .markdown-body th { font-size: 12px; font-weight: 600; color: var(--muted); border-bottom-color: var(--line); padding-top: .9em; }
 .notes .markdown-body tr:last-child td { border-bottom: 0; }
 :where(:root:not([data-input='touch'])) .notes .markdown-body tbody tr:hover td { background: color-mix(in srgb, var(--bg-tint) 55%, transparent); }
 
@@ -470,7 +474,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .nf-where { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; max-width: min(46vw, 520px); }
 .notes .nf-course { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .notes .nf-course .eyebrow { color: var(--ink-soft); }
-.notes .nf-section { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 14px/1.4 var(--font-serif); color: var(--ink-soft); animation: nf-settle .34s cubic-bezier(.2, .7, .2, 1); }
+.notes .nf-section { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 13px/1.4 var(--font-sans); color: var(--ink-soft); animation: nf-settle .34s cubic-bezier(.2, .7, .2, 1); }
 .notes .nf-tool { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; transition: color .15s, background .15s; }
 :where(:root:not([data-input='touch'])) .notes .nf-tool:hover:not(:disabled) { color: var(--ink); background: var(--bg-tint); }
 .notes .nf-tool:disabled { opacity: .35; cursor: default; }
@@ -503,7 +507,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .nf-mark[data-state='past'] .nf-mark-stroke { background: var(--muted); }
 .notes .nf-mark[data-state='on'] .nf-mark-stroke { width: 30px; background: var(--ink); }
 :where(:root:not([data-input='touch'])) .notes .nf-mark:hover .nf-mark-stroke { width: 24px; background: var(--ink-soft); }
-.notes .nf-mark-label { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 4px; background: var(--bg); font: italic 13px/1.3 var(--font-serif); color: var(--muted); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s, color .15s; pointer-events: none; }
+.notes .nf-mark-label { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 4px; background: var(--bg); font: 13px/1.3 var(--font-sans); color: var(--muted); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s, color .15s; pointer-events: none; }
 :where(:root:not([data-input='touch'])) .notes .nf-margin:hover .nf-mark-label { opacity: .7; transform: none; }
 :where(:root:not([data-input='touch'])) .notes .nf-mark:hover .nf-mark-label,
 .notes .nf-mark:focus-visible .nf-mark-label { opacity: 1; transform: none; color: var(--ink); }
@@ -512,15 +516,15 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 
 .notes .nf-foot { position: absolute; inset: auto 0 calc(18px + env(safe-area-inset-bottom)) 0; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 30px; pointer-events: none; }
 .notes .nf-count { font: 500 12px/1 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-.notes .nf-count span { margin: 0 2px; color: var(--muted-soft); }
+.notes .nf-count span { margin: 0 2px; color: var(--muted); }
 .notes .nf-left { margin-left: auto; color: var(--muted) !important; }
 @media (max-width: 767px) { .notes .nf-foot { padding: 0 18px; } .notes .nf-count { display: none; } }
 
 .notes .nf-end { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 72px; padding-top: 36px; border-top: 1px solid var(--line); text-align: center; color: var(--ink-soft); }
-.notes .nf-sat { margin: 0; font: italic 13.5px/1.5 var(--font-serif); color: var(--muted); }
+.notes .nf-sat { margin: 0; font: 13px/1.5 var(--font-sans); color: var(--muted); }
 .notes .nf-sat b { font: 500 12.5px var(--font-mono); color: var(--ink-soft); }
 .notes .nf-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
-.notes .nf-next-title { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; font: italic 14px var(--font-serif); color: var(--ink); }
+.notes .nf-next-title { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; font: 13px/1.4 var(--font-sans); color: var(--ink); }
 
 @keyframes nf-in { from { opacity: 0; } }
 @keyframes nf-out { to { opacity: 0; } }
@@ -543,7 +547,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 :where(:root:not([data-input='touch'])) .notes .study-row:hover:not(:disabled) { background: var(--bg-tint); }
 .notes .study-row:disabled { opacity: .5; cursor: default; }
 .notes .study-new { justify-content: flex-start; gap: 8px; font-family: var(--font-sans); font-size: 13px; color: var(--ink-soft); }
-.notes .study-new em { font: italic 14px var(--font-serif); color: var(--ink); }
+.notes .study-new em { font: 13px/1.4 var(--font-sans); color: var(--ink); }
 .notes .study-sub { display: block; margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .notes .study-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .notes .study-task-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -554,20 +558,11 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .study-just { display: block; margin-top: 14px; }
 .notes .nf-tools .study-pop { top: 44px; }
 
-.notes .standfirst .timing { color: var(--ink-soft); }
-
-.notes .nf-resume { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 9px 9px 9px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--paper) 96%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(6px); font: italic 13px/1.4 var(--font-serif); color: var(--muted); transform: translateX(-50%); animation: nf-chip .4s .3s cubic-bezier(.2, .7, .2, 1) both; }
+.notes .nf-resume { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 9px 9px 9px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--paper) 96%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(6px); font: 13px/1.4 var(--font-sans); color: var(--muted); transform: translateX(-50%); animation: nf-chip .4s .3s cubic-bezier(.2, .7, .2, 1) both; }
 .notes .nf-resume em { color: var(--ink); }
 .notes .nf-resume button { flex: none; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--bg-tint); font: 500 12.5px/1 var(--font-sans); color: var(--ink); cursor: pointer; }
-.notes .nf-timing { margin-left: 14px; color: var(--muted); }
 @keyframes nf-chip { from { opacity: 0; transform: translate(-50%, 10px); } }
 
-/* What the timed reads have taught, above the keys. */
-.notes .pace-line { margin: 36px 0 0; font: italic 13px/1.5 var(--font-serif); color: var(--muted); }
-.notes .pace-known { display: grid; gap: 6px; }
-.notes .pace-known p { margin: 0; font: italic 14px/1.5 var(--font-serif); color: var(--ink-soft); }
-.notes .pace-known b { font: 500 12.5px var(--font-mono); font-style: normal; color: var(--ink); }
-.notes .pace-line + .keys-foot { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .notes .nf-resume { animation: none; } }
 
 /* The reader's head carries eight actions now; the standfirst gets the full
@@ -589,21 +584,11 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .quiz-shelf-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 8px; }
 .notes .quiz-shelf-head .standfirst { margin: 0; }
 .notes .quiz-shelf .shelf-row { color: inherit; text-decoration: none; }
-.notes .quiz-shelf .shelf-row .mins em { font: italic 12.5px var(--font-serif); color: var(--muted); }
+.notes .quiz-shelf .shelf-row .mins em { font: 13px/1.4 var(--font-sans); color: var(--muted); }
 
 .notes.quiz article { max-width: 720px; }
-.notes .quiz-context { margin: 8px 0 0; font: italic 14px/1.5 var(--font-serif); color: var(--muted); }
+.notes .quiz-context { margin: 8px 0 0; font: 13px/1.5 var(--font-sans); color: var(--muted); }
 
-/* The timer the assistant judged the paper should take. It runs from the
-   moment the paper opens; turning it off is a quiet italic link, the same
-   hand as "unclear?" below, not a switch. Time running low is a warm color
-   shift on the digits themselves, never a flashing or shaking indicator. */
-.notes .quiz-timer { display: flex; align-items: center; gap: 16px; margin: 6px 0 24px; }
-.notes .quiz-timer-face { font-family: var(--font-mono); font-size: 21px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); font-variant-numeric: tabular-nums; transition: color .3s; }
-.notes .quiz-timer[data-urgent] .quiz-timer-face { color: var(--peach); }
-.notes .quiz-timer-toggle { padding: 0; border: 0; background: none; font: italic 13px var(--font-serif); color: var(--muted-soft); cursor: pointer; transition: color .15s; }
-:where(:root:not([data-input='touch'])) .notes .quiz-timer-toggle:hover { color: var(--ink-soft); }
-.notes .quiz-timer-toggle[aria-checked='false'] { color: var(--ink-soft); text-decoration: underline wavy var(--line-strong); text-underline-offset: 4px; }
 .notes .quiz-mark { display: flex; align-items: center; gap: 28px; margin: -4px 0 28px; animation: notes-fade-up .35s cubic-bezier(.2, .7, .2, 1) both; }
 .notes .quiz-mark .strokes { margin-top: 0; }
 .notes .quiz-mark .strokes-label em { color: var(--ink-soft); }
@@ -613,11 +598,15 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .quiz-history .strokes { margin-top: 0; gap: 3px; }
 .notes .quiz-history .strokes span { width: 4px; height: 14px; }
 .notes .quiz-score { min-width: 40px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.notes .quiz-when { font: italic 12.5px var(--font-serif); color: var(--muted); }
+.notes .quiz-when { font: 13px/1.4 var(--font-sans); color: var(--muted); }
 
 .notes .quiz-list { margin: 0; padding: 0; list-style: none; }
 .notes .quiz-q { padding: 26px 0; border-top: 1px solid var(--line-soft); }
 .notes .quiz-prompt { display: flex; gap: 14px; margin: 0 0 14px; font: 17px/1.55 var(--font-serif); color: var(--ink); }
+/* One child beside the number, however many spans of maths the question has:
+   loose in the flex row each span became a column of its own. */
+.notes .quiz-prompt-text { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.notes .quiz-prompt-text .katex-display { overflow-x: auto; overflow-y: hidden; }
 .notes .quiz-n { flex: none; min-width: 20px; padding-top: 3px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .notes .quiz-q[data-state='got'] .quiz-n { color: var(--sage); }
 .notes .quiz-q[data-state='miss'] .quiz-n { color: var(--peach); }
@@ -636,13 +625,13 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .quiz-option[data-state='wrong'] .quiz-letter { border-color: var(--peach); background: var(--peach-tint); color: var(--ink-soft); }
 .notes .quiz-option[data-state='wrong'] .quiz-option-text { background-image: linear-gradient(180deg, var(--peach-tint) 0 100%); background-size: 100% .5em; }
 .notes .quiz-q[data-state] .quiz-option:not([data-state]) { opacity: .55; }
-.notes .quiz-why { margin: 12px 0 0 34px; max-width: 58ch; font: italic 14px/1.55 var(--font-serif); color: var(--muted); animation: notes-fade-up .3s cubic-bezier(.2, .7, .2, 1) both; }
+.notes .quiz-why { margin: 12px 0 0 34px; max-width: 58ch; font: 13px/1.55 var(--font-sans); color: var(--muted); animation: notes-fade-up .3s cubic-bezier(.2, .7, .2, 1) both; }
 .notes .quiz-why b { font-style: normal; font-weight: 500; color: var(--ink-soft); }
-.notes .quiz-flag { display: block; margin: 8px 0 0 34px; padding: 0; border: 0; background: none; font: italic 13px var(--font-serif); color: var(--muted-soft); cursor: pointer; transition: color .15s; }
+.notes .quiz-flag { display: block; margin: 8px 0 0 34px; padding: 0; border: 0; background: none; font: 13px/1.4 var(--font-sans); color: var(--muted); cursor: pointer; transition: color .15s; }
 :where(:root:not([data-input='touch'])) .notes .quiz-flag:hover { color: var(--ink-soft); }
 .notes .quiz-flag[aria-pressed='true'] { color: var(--ink-soft); text-decoration: underline wavy var(--line-strong); text-underline-offset: 4px; }
 .notes .quiz-q[data-unclear] .quiz-prompt { color: var(--ink-soft); }
-.notes .quiz-q[data-state='unclear'] .quiz-n { color: var(--muted-soft); }
+.notes .quiz-q[data-state='unclear'] .quiz-n { color: var(--muted); }
 .notes .quiz-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 26px 0 40px; border-top: 1px solid var(--line-soft); }
 .notes .quiz-foot .standfirst { margin: 0; }
 @media (max-width: 640px) {
@@ -661,20 +650,20 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .quiz-mark-hand { display: grid; gap: 2px; justify-items: start; }
 .notes .quiz-past { display: flex; align-items: center; gap: 14px; margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; cursor: pointer; }
 :where(:root:not([data-input='touch'])) .notes .quiz-past:hover { background: var(--bg-tint); }
-.notes .quiz-marks { margin-left: 10px; font: italic 13px var(--font-serif); color: var(--muted); white-space: nowrap; }
+.notes .quiz-marks { margin-left: 10px; font: 13px/1.4 var(--font-sans); color: var(--muted); white-space: nowrap; }
 .notes .quiz-q[data-state='part'] .quiz-n { color: var(--sage); }
 .notes .quiz-q[data-state='wait'] .quiz-n { color: var(--muted); }
 /* The answer is written on ruled lines, the way the page is. */
 .notes .quiz-answer,
 .notes .quiz-answer-read { display: block; width: calc(100% - 34px); margin-left: 34px; padding: 2px 2px 6px; border: 0; background-color: transparent; background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--line) 29px 30px); background-attachment: local; font: 16px/30px var(--font-serif); color: var(--ink); resize: vertical; outline: none; white-space: pre-wrap; }
 .notes .quiz-answer { min-height: 122px; overflow: hidden; resize: none; }
-.notes .quiz-answer::placeholder { color: var(--muted-soft); font-style: italic; }
+.notes .quiz-answer::placeholder { color: var(--muted); }
 .notes .quiz-answer:focus { background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--line-strong) 29px 30px); }
 .notes .quiz-answer-read em { color: var(--muted); }
 .notes .quiz-feedback { margin: 14px 0 0 34px; max-width: 60ch; animation: notes-fade-up .3s cubic-bezier(.2, .7, .2, 1) both; }
 .notes .quiz-feedback p { margin: 4px 0 0; font: 14.5px/1.6 var(--font-serif); color: var(--ink-soft); }
 .notes .quiz-feedback details { margin-top: 10px; }
-.notes .quiz-feedback summary { cursor: pointer; font: italic 13px var(--font-serif); color: var(--muted); }
+.notes .quiz-feedback summary { cursor: pointer; font: 13px/1.4 var(--font-sans); color: var(--muted); }
 :where(:root:not([data-input='touch'])) .notes .quiz-feedback summary:hover { color: var(--ink); }
 .notes .quiz-feedback details p { padding-left: 12px; border-left: 2px solid var(--sage-tint); white-space: pre-wrap; }
 @media (max-width: 640px) {
@@ -687,6 +676,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
    the foot, an eyebrow with its count in mono, so the page is what is left. */
 .notes .marks.kinds + .marks { position: relative; margin-left: 0; padding-left: 14px; }
 .notes .marks.kinds + .marks::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; border-left: 1px solid var(--line); }
+@media (max-width: 767px) { .notes .marks.kinds + .marks { padding-left: 0; } .notes .marks.kinds + .marks::before { display: none; } }
 .notes .shelf-done { padding-top: 30px; }
 .notes .done-fold { display: inline-flex; align-items: center; gap: 8px; margin: 0 -8px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }
 :where(:root:not([data-input='touch'])) .notes .done-fold:hover { background: var(--bg-tint); color: var(--ink); }
@@ -694,7 +684,7 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .shelf-done ~ li .shelf-row { opacity: .72; }
 :where(:root:not([data-input='touch'])) .notes .shelf-done ~ li .shelf-row:hover { opacity: 1; }
 .notes .quiz-row { color: inherit; text-decoration: none; }
-.notes .quiz-row .mins em { font: italic 12.5px var(--font-serif); color: var(--muted); }
+.notes .quiz-row .mins em { font: 13px/1.4 var(--font-sans); color: var(--muted); }
 .notes .quiz-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 28px 0 0; }
 .notes .quiz-hint .standfirst { margin: 0; }
 
@@ -712,3 +702,50 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 /* The highlighter's marks, painted by the browser under the ink. */
 .notes ::highlight(akada-pen),
 .notes ::highlight(akada-pen-live) { background-color: var(--highlight-yellow); color: inherit; }
+
+/* A finger's sizes. The chips, tabs and tools above are drawn for a cursor;
+   on touch each takes 44px and the gap that keeps a press on the one meant. */
+:root[data-input='touch'] .notes :is(.btn, .mark, .choice, .tab, .insert, .nf-leave, .nf-tool, .nf-clock, .study-actions .btn) { height: 44px; }
+:root[data-input='touch'] .notes :is(.btn-icon, .nf-tool, .mark, .tab, .choice) { min-width: 44px; }
+:root[data-input='touch'] .notes :is(.shelf-row .row-tool) { width: 44px; height: 44px; }
+:root[data-input='touch'] .notes :is(.marks, .choice-row, .tabs, .inserts) { gap: 8px; }
+:root[data-input='touch'] .notes .study-row { min-height: 48px; }
+:root[data-input='touch'] .notes .search input { height: 44px; }
+:root[data-input='touch'] .notes .toc-link { padding: 11px 0; }
+:root[data-input='touch'] .notes .toc-link.level-3 { padding-left: 14px; }
+:root[data-input='touch'] .notes .quiz-options { gap: 8px; }
+:root[data-input='touch'] .notes .quiz-option { min-height: 44px; }
+:root[data-input='touch'] .notes .quiz-flag { margin-top: 18px; }
+:root[data-input='touch'] .notes .nf-size .nf-tool { min-width: 40px; }
+/* The parts to insert are one line that slides, or they fill a small screen
+   before the note has a word in it. */
+@media (max-width: 767px) {
+  :root[data-input='touch'] .notes .inserts { flex-wrap: nowrap; overflow-x: auto; margin-inline: -22px; padding-inline: 22px; scrollbar-width: none; }
+  :root[data-input='touch'] .notes .insert { flex: none; }
+}
+:root[data-input='touch'] .notes .btn-icon { width: 44px; }
+/* The tools over a note say what they are wherever nothing hovers: the word
+   under the icon, four to a line on a phone. */
+.notes .tool-word { display: none; }
+:root[data-input='touch'] .notes .page-head .actions .btn-icon { flex-direction: column; gap: 3px; height: 52px; width: 76px; }
+:root[data-input='touch'] .notes .tool-word { display: block; font: 11px/1.2 var(--font-sans); white-space: nowrap; }
+@media (max-width: 767px) {
+  .notes .page-head .actions .btn-icon { flex-direction: column; gap: 3px; height: 52px; }
+  .notes .tool-word { display: block; font: 11px/1.2 var(--font-sans); white-space: nowrap; }
+  .notes .reader .page-head .actions { margin-inline: -10px; }
+  .notes .page-head .actions > :is(.btn-icon, div:has(> .btn-icon)), :root[data-input='touch'] .notes .page-head .actions > .btn-icon { width: auto; min-width: 0; flex: 0 0 calc(25% - 3px); }
+  .notes .nf-tool:has(> .tool-word) { align-content: center; gap: 3px; min-width: 40px; }
+  .notes :is(.btn-icon, .nf-tool)[aria-pressed='true']:has(> .tool-word) { background-size: 32px 4px; background-position: center calc(100% - 3px); }
+  /* No room for the pens' words in the bar: they are switched on from the
+     note, where they have them, and only one that is on shows here. */
+  .notes .nf-pen[aria-pressed='false'] { display: none; }
+  .notes .page-head .actions > div > .btn-icon, :root[data-input='touch'] .notes .page-head .actions > div > .btn-icon { min-width: 0; width: 100%; }
+}
+/* Under 16px an iPhone zooms the page into a field and leaves it there. */
+:root[data-input='touch'] .notes :is(input, textarea) { font-size: 16px; }
+/* On a phone the save pair sits above the bottom bar, and the note went on
+   showing in the strip between the two. Paper fills it. */
+@media (max-width: 767px) {
+  .notes .editor-foot::after { content: ''; position: absolute; inset: 100% -22px auto; height: calc(96px + env(safe-area-inset-bottom)); background: var(--bg); pointer-events: none; }
+  .notes .nf-left { padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 92%, transparent); }
+}

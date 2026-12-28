@@ -150,10 +150,11 @@ export const config = {
      * Match all request paths except:
      * - _next/static (static files)
      * - _next/image (image optimization)
+     * - _vercel (the count of opened screens posts there, signed out or in)
      * - anything with a file extension: manifest, robots, sitemap, icons,
      *   fonts. isPublicPath already lets these through, so matching them only
      *   spent a function invocation on each.
      */
-    '/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)',
+    '/((?!_next/static|_next/image|_vercel/|.*\\.[a-zA-Z0-9]+$).*)',
   ],
 };

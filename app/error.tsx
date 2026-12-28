@@ -18,14 +18,11 @@ export default function AppError({
   return (
     <div className="min-h-[100dvh] bg-bg flex items-center justify-center px-6">
       <div className="w-full max-w-sm text-center">
-        <p className="eyebrow m-0 text-muted">
+        <h1 className="m-0 font-serif text-[30px] font-medium tracking-[-0.02em] text-ink">
           Something went wrong
-        </p>
-        <h1 className="mt-3 mb-0 font-serif text-[30px] font-medium tracking-[-0.02em] text-ink">
-          Akada hit a snag.
         </h1>
         <p className="mt-3 mb-0 text-sm leading-[1.6] text-muted">
-          Your planner data is still safe. Try reloading this screen.
+          Your saved work is safe. Try again.
         </p>
         <button
           type="button"

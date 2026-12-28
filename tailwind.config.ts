@@ -98,6 +98,8 @@ const config: Config = {
       addVariant('touch', ':where(:root[data-input="touch"]) &');
       addVariant('mouse', ':where(:root:not([data-input="touch"])) &');
       addVariant('hover', ':where(:root:not([data-input="touch"])) &:hover');
+      /* A phone on its side: wide, and too short to stack a page down. */
+      addVariant('turned', '@media (orientation: landscape) and (max-height: 500px)');
     }),
   ],
 };

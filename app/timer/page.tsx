@@ -8,7 +8,6 @@ import { useAquariumSound } from '@/lib/use-aquarium-sound';
 import SoundMenu from '@/components/SoundMenu';
 import SavePicture from '@/components/SavePicture';
 import {
-  BLOCK_NOTE_MAX,
   BREAK_LENGTHS,
   clampSessionSeconds,
   isLoggableDuration,
@@ -16,10 +15,9 @@ import {
 import PendingSessionLogSheet from '@/components/PendingSessionLogSheet';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import { announceEnded } from '@/lib/timer-ended';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import { useNotice } from '@/components/Notice';
 import StudyFan from '@/components/StudyFan';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import dynamic from 'next/dynamic';
 import type { ClearRect, OceanClock } from '@/components/OceanScene';
@@ -31,23 +29,19 @@ import { QUIET, tankScene } from '@/lib/ocean/tank';
 import { jellyForBlock } from '@/lib/ocean/lineage';
 import { HUES } from '@/lib/ocean/palette';
 import SessionChain from '@/components/SessionChain';
-import NextMarkLine from '@/components/progression/NextMarkLine';
-import TallyMarks from '@/components/progression/TallyMarks';
-import { MARKS_PER_PAGE } from '@/lib/progression';
-import { useProgression } from '@/lib/progression/use-progression';
-import { useCourses, useTasks } from '@/lib/data-hooks';
+import { useTasks } from '@/lib/data-hooks';
+import { useSittingCourse } from '@/lib/use-sitting-course';
 import { clockFace, formatHM } from '@/lib/utils';
 import { hasEarlierBlock, stretchFace } from '@/lib/timer-face';
 import { readRound } from '@/lib/pomodoro';
-import { NIGHT_UNDERLINE, usePreferences } from '@/lib/preferences';
+import { usePreferences } from '@/lib/preferences';
 
 /* The deep is fetched only by someone who has chosen it. */
 const OceanScene = dynamic(() => import('@/components/OceanScene'), { ssr: false });
 
 /* Where the open screen's chrome sits, as shares of it: the header, the face
    and the controls. Animals that wander over them go faint there. */
-/* The block frame's corners: the course code, the time range, the tally.
-   The wash thins to bare paper there and animals keep out. */
+/* The block frame's corners: the course code and the time range. The wash thins to bare paper there and animals keep out. */
 const FRAME_POOLS: ClearRect[] = [
   { x: -0.05, y: -0.1, w: 0.33, h: 0.2 },
   { x: 0.72, y: -0.1, w: 0.33, h: 0.2 },
@@ -120,13 +114,11 @@ export default function TimerPage() {
     focusSeconds: liveFocus,
     onBreak: liveOnBreak,
     breakTarget: liveBreakTarget,
-    lastBlockNote,
     extend,
     startBreak,
     endBreak,
     setBreakLength,
     setPomodoro,
-    noteLastBlock,
     pause,
     resume,
     cancel,
@@ -137,16 +129,9 @@ export default function TimerPage() {
   /* Finish and Discard both end the sitting, so both ask first. */
   const [asking, setAsking] = useState<'finish' | 'discard' | null>(null);
 
-  const { courses } = useCourses();
   const { tasks } = useTasks();
   const { notify } = useNotice();
   const aquarium = useAquariumSound();
-  /* The record with this sitting folded in. The course's open page is drawn
-     in the corner of the frame and fills as the reader sits; a mark that
-     lands mid-block draws itself in there and then, which is the whole
-     point of reading the clock rather than the log. */
-  const { progression, sitting } = useProgression();
-
   /* The hook already refuses to fail silently — but a `title` is a tooltip,
      and a phone has no cursor to hover with, so on the device most likely to
      have the audio blocked the reason reached nobody. It is said out loud
@@ -190,7 +175,7 @@ export default function TimerPage() {
   }, []);
   const chromeRef = useRef<HTMLDivElement | null>(null);
 
-  /* The Keep the picture sheet, from the picture button in the header. */
+  /* The Save a picture sheet, from the picture button in the header. */
   const [pictureOpen, setPictureOpen] = useState(false);
 
   /* The screen as it stood the moment Finish was pressed. Stopping empties
@@ -237,10 +222,7 @@ export default function TimerPage() {
     [setAquariumScene, tank.fizz, tank.roar, tank.rumble, tank.clicks, tank.rain],
   );
 
-  const course = useMemo(
-    () => (timerCourseId ? courses.find((c) => c.id === timerCourseId) ?? null : null),
-    [courses, timerCourseId],
-  );
+  const { course, gone } = useSittingCourse(timerCourseId);
   const task = useMemo(
     () => (timerTaskId ? tasks.find((t) => t.id === timerTaskId) ?? null : null),
     [tasks, timerTaskId],
@@ -286,7 +268,7 @@ export default function TimerPage() {
     }
     const durationSeconds = clampSessionSeconds(result.durationSeconds);
     if (!isLoggableDuration(durationSeconds)) {
-      announceEnded('That sitting was too short to log.');
+      announceEnded('That session was too short to save.');
       clearPendingLog();
       router.replace('/dashboard');
     }
@@ -294,7 +276,7 @@ export default function TimerPage() {
 
   /* Dead ends. A timer pointing at a course that has since been deleted, or
      an account with no courses at all, used to leave this screen spinning on
-     "Loading your timer" with the browser's back button as the only way out.
+     "Loading" with the browser's back button as the only way out.
      Both cases now land somewhere the reader can act. */
   useEffect(() => {
     // Nothing is known about the timer until the provider has read storage,
@@ -306,13 +288,13 @@ export default function TimerPage() {
       router.replace('/dashboard');
       return;
     }
-    if (timerCourseId && courses.length > 0 && !course) {
-      announceEnded('The timer was for a course that no longer exists, so it was cleared.');
+    if (gone) {
+      announceEnded('That course was deleted, so the timer was cleared.');
       cancel();
       clearPendingLog();
       router.replace('/dashboard');
     }
-  }, [cancel, clearPendingLog, course, courses.length, hydrated, liveActive, pendingLog, router, timerCourseId]);
+  }, [cancel, clearPendingLog, gone, hydrated, liveActive, pendingLog, router]);
 
   const isPaused = active?.isPaused ?? false;
 
@@ -351,15 +333,21 @@ export default function TimerPage() {
   const showTotal = active != null && hasEarlierBlock(active.segments);
 
   /* Space pauses, F finishes, Escape goes back. Typed into a field they mean
-     what the field means, so the handler stands down for one. B is not here:
-     it takes a break from every screen, so it lives in TimerHotkeys. */
+     what the field means, so the handler stands down for one, and for any
+     sheet in front of the timer (R's question among them). Space on
+     a button reached with the keyboard presses that button. B is not here:
+     it takes a break from every screen, so it lives in TimerHotkeys. K does
+     too, and is F's twin here: TimerHotkeys leaves it to this handler, so
+     the clock is always stopped by handleStop. */
   useEffect(() => {
     if (!liveActive) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (asking) return;
+      if (asking || document.querySelector('[aria-modal="true"]')) return;
       if (e.key === ' ') {
+        if (el?.closest('button, a, summary')?.matches(':focus-visible')) return;
         e.preventDefault();
         // On a break the one thing Space can mean is ending it. Pausing a
         // break is a control nobody reaches for and it reads as stopping. The
@@ -367,7 +355,7 @@ export default function TimerPage() {
         if (onBreak) endBreak();
         else if (liveActive.isPaused) resume();
         else pause();
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (/^[fk]$/i.test(e.key)) {
         e.preventDefault();
         setAsking('finish');
       } else if (e.key === 'Escape') {
@@ -383,12 +371,13 @@ export default function TimerPage() {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center">
         <div className="flex flex-col items-center">
-          <LoadingIndicator compact label="Loading your timer" className="mb-8" />
-          <div className="flex animate-pulse flex-col items-center opacity-40" aria-hidden>
-            <div className="mb-2 h-5 w-20 rounded bg-line" />
-            <div className="mb-10 h-8 w-48 rounded bg-line" />
-            <div className="h-[200px] w-[340px] rounded-[14px] border-[1.5px] border-dashed border-line" />
-          </div>
+          <PageLoading compact label="Loading" className="mb-8">
+            <div className="flex animate-pulse flex-col items-center opacity-40" aria-hidden>
+              <div className="mb-2 h-5 w-20 rounded bg-line" />
+              <div className="mb-10 h-8 w-48 rounded bg-line" />
+              <div className="h-[200px] w-[340px] rounded-[14px] border-[1.5px] border-dashed border-line" />
+            </div>
+          </PageLoading>
         </div>
       </div>
     );
@@ -396,13 +385,6 @@ export default function TimerPage() {
 
   const color = course?.color ?? '#A8B89B';
   const code = course?.code ?? 'Session';
-  const pageRecord = course ? (progression?.pages.get(course.id) ?? null) : null;
-  const tally =
-    sitting && course && sitting.courseId === course.id
-      ? sitting.tally
-      : pageRecord
-        ? { inked: pageRecord.onPage, fresh: 0 }
-        : null;
   /* Two different starts. The frame's window is the stretch on the clock; the
      open screen's "since" is the whole sitting, breaks and all. */
   const sittingStartedAt = active?.sittingStartedAt ?? wallNow;
@@ -568,8 +550,8 @@ export default function TimerPage() {
      still the daylight ink and the switch read as dark on dark. */
   const night = !isBlock;
   const ink = night ? '#EFE9DC' : 'var(--ink)';
-  const inkSoft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const inkFaint = night ? '#958D7E' : 'var(--muted)';
+  const inkSoft = night ? '#D8D0C0' : 'var(--ink-soft)';
+  const inkFaint = night ? '#B8B0A0' : 'var(--muted)';
   const hoverBg = night ? '#24211C' : 'var(--bg-tint)';
 
   const modeButton = (label: string, on: boolean, go: () => void) => (
@@ -607,7 +589,7 @@ export default function TimerPage() {
      middle of a break is meaningless; the length of the break is the one
      thing worth reaching for, so it takes the place rather than joining it. */
   const breakSwitch = (
-    <div className="flex gap-1">
+    <div className="flex justify-center gap-1">
       {BREAK_LENGTHS.map((n) =>
         modeButton(`${n}m`, breakTarget === n * 60, () => setBreakLength(n * 60)),
       )}
@@ -625,8 +607,8 @@ export default function TimerPage() {
       onClick={() => setPomodoro(!pomodoroOn)}
       role="switch"
       aria-checked={pomodoroOn}
-      title={pomodoroOn ? 'Pomodoro on: blocks and breaks roll on by themselves' : 'Turn the pomodoro on'}
-      className="flex h-10 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.97]"
+      title={pomodoroOn ? 'Pomodoro is on: blocks and breaks start by themselves' : 'Turn the pomodoro on'}
+      className="flex h-10 items-center gap-2 rounded-[10px] px-2 text-[13px] font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.97] md:px-3"
       style={{ color: pomodoroOn ? ink : inkSoft }}
       onPointerEnter={(e) => {
         if (e.pointerType !== 'mouse') return;
@@ -645,7 +627,8 @@ export default function TimerPage() {
       </span>
       <span>Pomodoro</span>
       {round ? (
-        <span className="font-mono text-[11px] tabular-nums" style={{ color: inkFaint }}>
+        // A phone's header has no room for it, and the frame says it already.
+        <span className="hidden font-mono text-[11px] tabular-nums md:inline" style={{ color: inkFaint }}>
           {round.round}/{round.of}
         </span>
       ) : null}
@@ -672,7 +655,7 @@ export default function TimerPage() {
     <button
       type="button"
       onClick={() => setAsking('discard')}
-      style={night ? { color: '#CC8462' } : undefined}
+      style={night ? { color: '#D28D6B' } : undefined}
       className="h-11 rounded-[10px] px-4 text-[13px] font-medium text-warn transition-[background-color,transform] duration-200 ease-out hover:bg-warnTint active:scale-[0.97]"
     >
       Discard
@@ -681,6 +664,9 @@ export default function TimerPage() {
 
   const restControls = (
     <div className="flex flex-wrap items-center justify-center gap-2">
+      {/* The header has no room for these on an upright phone, and a thumb
+          reaches them here. */}
+      <div className="w-full md:hidden turned:hidden">{breakSwitch}</div>
       <button
         type="button"
         onClick={endBreak}
@@ -759,47 +745,8 @@ export default function TimerPage() {
     </div>
   );
 
-  /* The question asked where the answer still is.
-     A sitting's own note is written at the end, by which point the first
-     block is two hours and two breaks ago and gets remembered as "algorithms,
-     I think". A break is five minutes with nothing to do in them, so the
-     block that just ended is asked about here instead.
-
-     A line to write on rather than a field to fill in: no box, no label, the
-     question itself set faintly in the serif on the hand-drawn rule. There is
-     nothing to save and nothing to submit, because every keystroke is already
-     on the block it belongs to.
-
-     Only drawn when there is a block to attach it to. Tapping Break the
-     instant a session starts leaves a focus stretch too short to record, and
-     a line that silently swallowed what was typed into it would be worse than
-     no line. */
-  const blockNoteLine =
-    resting && blocksDone > 0 ? (
-      <input
-        type="text"
-        value={lastBlockNote}
-        onChange={(event) => noteLastBlock(event.target.value)}
-        maxLength={BLOCK_NOTE_MAX}
-        placeholder="what did that cover?"
-        aria-label="What the block you just finished covered"
-        className="hand-underline w-full max-w-[340px] bg-transparent text-center font-serif italic text-[14px] leading-[1.5] outline-none placeholder:text-muted-soft"
-        style={
-          night
-            ? ({
-                color: '#EFE9DC',
-                // The open screen inverts with literal values, and the rule's
-                // ink lives inside a data URI, so the night paper's url is
-                // swapped in whole.
-                '--underline-svg': NIGHT_UNDERLINE,
-              } as React.CSSProperties)
-            : undefined
-        }
-      />
-    ) : null;
-
   const header = (
-    <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),16px)] md:pt-5">
+    <div className="flex items-center justify-between pl-[max(env(safe-area-inset-left),12px)] pr-[max(env(safe-area-inset-right),12px)] pt-[max(env(safe-area-inset-top),12px)] md:px-5 md:pt-5 turned:pl-[max(env(safe-area-inset-left),12px)] turned:pr-[max(env(safe-area-inset-right),12px)] turned:pt-2">
       <button
         type="button"
         onClick={() => router.push('/dashboard')}
@@ -819,8 +766,12 @@ export default function TimerPage() {
           key={resting ? 'switch-rest' : 'switch-focus'}
           className={`flex items-center gap-1 animate-settle ${live ? '' : 'pointer-events-none'}`}
         >
-          {resting ? breakSwitch : null}
-          {resting ? <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} /> : null}
+          {resting ? (
+            <div className="hidden items-center gap-1 md:flex turned:flex">
+              {breakSwitch}
+              <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} />
+            </div>
+          ) : null}
           {pomodoroSwitch}
         </div>
       ) : (
@@ -831,8 +782,8 @@ export default function TimerPage() {
         <button
           type="button"
           onClick={() => setPictureOpen(true)}
-          aria-label="Keep the picture"
-          title="Keep the picture"
+          aria-label="Save a picture"
+          title="Save a picture"
           style={{ color: inkSoft }}
           className="grid h-10 w-10 place-items-center rounded-[10px] transition-colors"
         >
@@ -887,8 +838,8 @@ export default function TimerPage() {
     <>
       <ConfirmSheet
         open={asking === 'finish'}
-        title="Finish this sitting?"
-        body="The clock stops and you'll log it next."
+        title="Finish this session?"
+        body="The timer stops, then you can save the session."
         confirmLabel="Finish"
         cancelLabel="Keep going"
         onCancel={() => setAsking(null)}
@@ -899,8 +850,8 @@ export default function TimerPage() {
       />
       <ConfirmSheet
         open={asking === 'discard'}
-        title="Discard this sitting?"
-        body="The time so far won't be saved."
+        title="Discard this session?"
+        body="This time will not be saved."
         confirmLabel="Discard"
         cancelLabel="Keep going"
         onCancel={() => setAsking(null)}
@@ -945,7 +896,6 @@ export default function TimerPage() {
               progress={progress}
               seed={drawingSeed}
               color={heroColor}
-              species="ocean"
               body={heroBody}
               light
               padTop={96}
@@ -959,13 +909,9 @@ export default function TimerPage() {
             progress={progress}
             seed={fanSeed}
             color={color}
-            species="ocean"
             light
-            depth={10}
-            tripleP={0.3}
-            trunkWidth={15}
-            // The fan reaches up under the header; the jelly's bell hangs
-            // from the top, so it is given the header's height to hang below.
+            // The bell hangs from the top, so it is given the header's
+            // height to hang below.
             padTop={96}
             widthFill={0.94}
             resting={pausedFocus}
@@ -978,11 +924,11 @@ export default function TimerPage() {
             hand that reaches into it lands on a branch rather than on a sheet
             of glass laid over one. */}
         <div className="pointer-events-none relative flex min-h-[100dvh] flex-col">
-          <div className="pointer-events-auto">{immersive ? exitChip : header}</div>
+          <div className="ink-halo-night pointer-events-auto">{immersive ? exitChip : header}</div>
           <div className="flex-1" />
           <div
             ref={chromeRef}
-            className="pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
+            className="ink-halo-night pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
           >
             <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle">
               <p className="eyebrow m-0 mb-2" style={{ color }}>
@@ -1006,7 +952,7 @@ export default function TimerPage() {
                 style={{
                   ...clockEase,
                   opacity: pausedFocus ? 0.5 : 1,
-                  color: breakOver ? '#CC8462' : undefined,
+                  color: breakOver ? '#D28D6B' : undefined,
                 }}
                 aria-label={
                   resting
@@ -1018,7 +964,7 @@ export default function TimerPage() {
                   {faceText}
                 </span>
               </p>
-              <p className="m-0 mt-3 font-serif italic text-[13.5px]" style={{ color: '#958D7E' }}>
+              <p className="m-0 mt-3 text-[13.5px]" style={{ color: '#9C9484' }}>
                 {resting ? (
                   <>
                     {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} break
@@ -1045,39 +991,13 @@ export default function TimerPage() {
                 {pausedMark}
               </p>
               {showTotal ? (
-                <p className="m-0 mt-1.5 text-[12.5px]" style={{ color: '#958D7E' }}>
+                <p className="m-0 mt-1.5 text-[12.5px]" style={{ color: '#9C9484' }}>
                   <span className="font-mono tabular-nums" style={{ color: '#C8C0B0' }}>
                     {clockFace(focusSeconds)}
                   </span>{' '}
-                  <span className="font-serif italic">in this session</span>
+                  <span className="font-serif">in this session</span>
                 </p>
               ) : null}
-              {/* The course's page, the same one the block frame carries in
-                  its margin. It fills as the reader sits and a mark that
-                  lands inks itself in where they can see it. The empty marks
-                  take an explicit dark rule: this screen inverts with literal
-                  values, so the paper's own line would be the daylight one. */}
-              {tally && (
-                <span className="mt-4 flex items-center gap-2.5">
-                  <TallyMarks
-                    inked={tally.inked}
-                    total={MARKS_PER_PAGE}
-                    fresh={tally.fresh}
-                    color={color}
-                    trackColor="#4A4438"
-                    size={14}
-                  />
-                  <span className="font-mono text-[10.5px] tracking-[0.06em]" style={{ color: '#958D7E' }}>
-                    {tally.inked} / {MARKS_PER_PAGE}
-                  </span>
-                </span>
-              )}
-
-              {/* What the sitting has done, and only that. This screen holds
-                  one thing and is not given a prompt; a mark that landed
-                  while the reader sat is not a prompt, it is the record. */}
-              <NextMarkLine surface="timer" night onlyLanded align="start" className="mt-3" />
-              {blockNoteLine ? <div className="mt-5 max-w-[280px]">{blockNoteLine}</div> : null}
 
               {resting && liveChain.length > 1 ? (
                 <SessionChain
@@ -1102,13 +1022,12 @@ export default function TimerPage() {
     <div className="flex min-h-[100dvh] flex-col bg-bg">
       {immersive ? exitChip : header}
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-8 px-5 pb-10">
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 pb-[max(env(safe-area-inset-bottom),24px)] md:gap-8 md:pb-10 turned:flex-row turned:gap-6 turned:pb-3 turned:pl-[max(env(safe-area-inset-left),20px)] turned:pr-[max(env(safe-area-inset-right),20px)]">
         {/* The frame. The fan is scaled so it exactly fills this box at the
             target, which is what makes "touched the top" mean "done". */}
         <div
-          className="deckle relative w-full max-w-[800px] overflow-hidden border border-line bg-paper"
+          className="timer-frame deckle relative w-full max-w-[800px] overflow-hidden border border-line bg-paper turned:w-1/2"
           style={{
-            height: 'min(50vh, 450px)',
             /* A page from the notebook: faint rules, a margin, and the one
                warm shadow a sheet lying on the desk would throw. */
             backgroundImage:
@@ -1129,7 +1048,7 @@ export default function TimerPage() {
               code beside it in ink-soft. */}
           <span className="absolute left-5 top-4 z-10 flex items-center gap-2">
             <span aria-hidden className="block h-[3px] w-4 rounded-sm" style={{ background: color }} />
-            <span className="eyebrow text-ink-soft">
+            <span className="ink-halo eyebrow text-ink-soft">
               {code}
               {resting
                 ? round?.long
@@ -1140,26 +1059,9 @@ export default function TimerPage() {
                   : ''}
             </span>
           </span>
-          <span className="absolute right-9 top-4 z-10 font-mono text-[10.5px] tracking-[0.06em] text-muted">
+          <span className="ink-halo absolute right-9 top-4 z-10 font-mono text-[10.5px] tracking-[0.06em] text-muted">
             {hhmm(stretchStartedAt)} to {hhmm(stretchEndsAt)}
           </span>
-          {/* The course's open page, in the margin of the frame. It reads the
-              sitting on the clock, so a mark inked twelve minutes into this
-              block draws itself in twelve minutes into this block. */}
-          {tally && (
-            <span className="absolute bottom-3.5 left-5 z-10 flex items-center gap-2">
-              <TallyMarks
-                inked={tally.inked}
-                total={MARKS_PER_PAGE}
-                fresh={tally.fresh}
-                color={color}
-                size={13}
-              />
-              <span className="font-mono text-[10.5px] tracking-[0.06em] text-muted">
-                {tally.inked} / {MARKS_PER_PAGE}
-              </span>
-            </span>
-          )}
           {/* Standing on a drawn ground, with the rest of its shape sketched
               in pencil above it for the ink to fill. */}
           {sittingKey && timerCourseId ? (
@@ -1179,7 +1081,6 @@ export default function TimerPage() {
               className="!absolute inset-0 h-full w-full"
             >
               <StudyFan
-                species="ocean"
                 body={heroBody}
                 progress={progress}
                 seed={drawingSeed}
@@ -1195,13 +1096,10 @@ export default function TimerPage() {
             </OceanScene>
           ) : (
             <StudyFan
-              species="ocean"
               body={heroBody}
               progress={progress}
               seed={drawingSeed}
               color={heroColor}
-              depth={7}
-              trunkWidth={12}
               padTop={46}
               baseOffset={24}
               sketch
@@ -1212,9 +1110,11 @@ export default function TimerPage() {
           )}
         </div>
 
+        {/* Under the frame, or beside it on a phone turned on its side. */}
+        <div className="contents turned:flex turned:w-1/2 turned:flex-col turned:items-center turned:gap-4">
         <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle text-center">
           <p
-            className={`m-0 font-mono text-[64px] font-medium leading-none tracking-[-0.035em] tabular-nums md:text-[88px] ${
+            className={`m-0 font-mono text-[64px] font-medium leading-none tracking-[-0.035em] tabular-nums md:text-[88px] turned:text-[52px] ${
               breakOver ? 'text-warn' : ''
             }`}
             style={{ ...clockEase, opacity: pausedFocus ? 0.5 : 1 }}
@@ -1226,7 +1126,7 @@ export default function TimerPage() {
           >
             <span className={pausedFocus ? 'held-breath' : undefined}>{faceText}</span>
           </p>
-          <p className="m-0 mt-3 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mt-3 text-[13.5px] text-muted">
             {resting ? (
               <>
                 {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} {breakWord}
@@ -1245,38 +1145,27 @@ export default function TimerPage() {
           {showTotal ? (
             <p className="m-0 mt-1.5 text-[12.5px] text-muted">
               <span className="font-mono tabular-nums text-ink-soft">{clockFace(focusSeconds)}</span>{' '}
-              <span className="font-serif italic">in this session</span>
+              <span className="font-serif">in this session</span>
             </p>
           ) : null}
         </div>
 
         {controls}
 
-        {/* Next Mark, quietly, under the controls. It says what this sitting
-            is approaching and stays silent when nothing is near. It is kept
-            off the open-mode night screen on purpose: that screen exists to
-            hold one thing, and this would be a second one.
-
-            A break takes the same slot rather than adding one: what the
-            sitting has come to so far is the thing to look at while resting,
-            and what it is approaching is not. */}
-        {blockNoteLine}
-
         {resting && liveChain.length > 1 ? (
           <SessionChain
             segments={liveChain}
             color={color}
-            className={`w-full max-w-[340px] ${blockNoteLine ? '' : '-mt-4'}`}
+            className="-mt-4 w-full max-w-[340px]"
           />
-        ) : (
-          <NextMarkLine surface="timer" className="-mt-4" />
-        )}
+        ) : null}
 
-        <p className="key-hint m-0 -mt-3 font-mono text-[11px] text-muted-soft">
+        <p className="key-hint m-0 -mt-3 font-mono text-[11px] text-muted">
           {resting
             ? 'Space back · F finish · R reset · Esc back'
             : `Space ${isPaused ? (heldFresh ? 'start' : 'resume') : 'pause'} · B ${breakFromPause ? 'count as break' : 'break'} · F finish · R reset · Esc back`}
         </p>
+        </div>
       </div>
 
       {confirmSheets}

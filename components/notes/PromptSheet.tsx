@@ -27,11 +27,11 @@ export default function PromptSheet({ onClose, onPasteAnswer }: { onClose: () =>
   };
 
   return (
-    <Sheet title="Notes from your AI" onClose={onClose}>
+    <Sheet title="Use another AI app" onClose={onClose}>
       <ol className="prompt-steps">
         <li>Copy the prompt.</li>
-        <li>Paste it into ChatGPT, Claude or whatever you use, with your summary or notes under it.</li>
-        <li>Copy the answer and paste it back here. It comes out as a proper note, callouts and checks included.</li>
+        <li>Paste it into ChatGPT, Claude or another AI app. Add your own notes under it.</li>
+        <li>Copy the answer and paste it back here. Akada turns it into a note.</li>
       </ol>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
         <button type="button" className="btn btn-primary" onClick={copy}>
@@ -44,24 +44,24 @@ export default function PromptSheet({ onClose, onPasteAnswer }: { onClose: () =>
         </button>
       </div>
       <p className="set-note" style={{ marginTop: 16 }}>
-        Using Claude with Akada connected? Skip all this and{' '}
+        Is Claude connected to Akada? Then you can{' '}
         <button
           type="button"
           className="link"
           onClick={() => {
             onClose();
             claude.ask({
-              does: 'Claude writes a study note from what you give it and saves it straight onto this shelf.',
+              does: 'Claude writes a study note from what you give it and saves it in Akada.',
               prompt: notePrompt(null),
             });
           }}
         >
-          have Claude save the note
-        </button>
-        , straight onto this shelf.
+          ask Claude to save the note
+        </button>{' '}
+        for you.
       </p>
       <button type="button" className="link" style={{ marginTop: 10 }} onClick={() => setShowing((s) => !s)}>
-        {showing ? 'hide the prompt' : 'read the prompt first'}
+        {showing ? 'Hide the prompt' : 'Read the prompt'}
       </button>
       {showing && (
         <pre className="prompt-text" tabIndex={0}>{FORMAT_PROMPT}</pre>

@@ -43,9 +43,8 @@ function daysAhead(iso: string, today: string): number {
 
 /**
  * The first word of a course code, the way a student says it out loud:
- * "MATH 101" is MATH. Used inside a clause, where the full code reads like a
- * form field ("nothing on the MATH 101 list"). The full code stays on the
- * course line and in the quiet copy, where it names the course on its own.
+ * "MATH 101" is MATH. For telling a title that opens with its course, never
+ * for naming one on screen: a student with ECON 100 and ECON 230 has two ECONs.
  */
 export function shortCode(code: string): string {
   return code.trim().split(/\s+/)[0] ?? '';
@@ -112,12 +111,12 @@ export function dayWord(iso: string, today: string): string {
  * - Then the top of a list with no dates on it.
  */
 function whyClause(c: UpNextCandidate): string | null {
-  if (!c.task) return `nothing on the ${shortCode(c.course.code)} list leads up to it`;
+  if (!c.task) return `nothing on the ${c.course.code} list leads up to it`;
   if (c.lifted && c.piece) return `for ${examName(c.piece, c.course)}`;
   if (c.carry === 'today') return 'you were on this earlier today';
   if (c.carry === 'yesterday') return 'you were on this yesterday';
   if (c.piece) return `for ${examName(c.piece, c.course)}`;
-  if (c.tier === 'list') return `next on the ${shortCode(c.course.code)} list`;
+  if (c.tier === 'list') return `next on the ${c.course.code} list`;
   return null;
 }
 
@@ -128,13 +127,11 @@ function whyClause(c: UpNextCandidate): string | null {
  * more than STALE_DAYS late) is only "open since", a loose end said calmly
  * rather than a red number that grows every morning. Reading the tier rather
  * than repeating the threshold keeps the words and the order from drifting
- * apart. Undated work says "no date" only when it is high priority, since
- * that is the reason it came up; a note to self has nothing to add.
+ * apart. Undated work has nothing to add.
  */
 function whenPart(c: UpNextCandidate, today: string): LinePart | null {
   const task = c.task;
-  if (!task) return null;
-  if (!task.dueDate) return task.priority === 'high' ? { text: 'no date' } : null;
+  if (!task?.dueDate) return null;
   const d = daysAhead(task.dueDate, today);
   if (Number.isNaN(d)) return null;
   if (d === 0) return { text: 'due today' };
@@ -146,15 +143,15 @@ function whenPart(c: UpNextCandidate, today: string): LinePart | null {
 }
 
 /**
- * The reason, in its halves: why, when, and whether the High tag follows.
+ * The reason, in its halves: why, and when.
  * Weight is never here, and neither is a count of days to the exam: the
  * exam is named by its title only, as what the work is for.
  */
 export function reasonParts(
   c: UpNextCandidate,
   today: string,
-): { why: string | null; when: LinePart | null; high: boolean } {
-  return { why: whyClause(c), when: whenPart(c, today), high: c.task?.priority === 'high' };
+): { why: string | null; when: LinePart | null } {
+  return { why: whyClause(c), when: whenPart(c, today) };
 }
 
 /** The pick's line: why · when, either half dropped when it has nothing to say. */
@@ -190,21 +187,35 @@ export function plain(parts: LinePart[]): string {
  * says there is nothing to do on the evening a course has gone untouched is
  * wrong on exactly the day it matters.
  *
- * Each heading claims only what Up next could have offered, which is work:
- * an exam row is never the thing to do, so an unticked one can sit in Loose
- * ends below, or a midterm in Coming, and "nothing open" or "nothing due"
- * would be false beside it. Set aside is what was up today, not everything
+ * An exam row is never the thing to do, but it is on the list, and the course
+ * below says "1 open" for it. So a heading that leaves exams out says so.
+ * Set aside is what was up today, not everything
  * open, since work dated past three weeks was never up to set aside.
  */
 export function quietCopy(q: UpNextQuiet, today: string): { heading: string; line: LinePart[] | null } {
   if (q.why === 'set-aside') {
-    return { heading: 'Everything up for today is set aside.', line: [{ text: 'It comes back tomorrow.' }] };
+    return { heading: 'You set everything aside for today.', line: [{ text: 'It comes back tomorrow.' }] };
   }
-  const heading =
-    q.why === 'far' && q.nextDue
-      ? `No work is due before ${dayWord(q.nextDue, today)}.`
-      : 'No work is open on the list.';
-  return { heading, line: quietLine(q) };
+  return { heading: quietHeading(q, today), line: quietLine(q) };
+}
+
+function quietHeading(q: UpNextQuiet, today: string): string {
+  if (q.why === 'waiting' && q.next?.dueDate) {
+    const name = examName(q.next, q.course);
+    const ahead = daysAhead(q.next.dueDate, today);
+    if (ahead <= 1) return `${name} is ${ahead === 1 ? 'tomorrow' : 'today'}.`;
+    return `${name} is next, on ${dayWord(q.next.dueDate, today)}.`;
+  }
+  if (q.why === 'far' && q.nextDue) {
+    const day = dayWord(q.nextDue, today);
+    return q.examFirst ? `Apart from exams, no work is due before ${day}.` : `No work is due before ${day}.`;
+  }
+  if (q.exams === 0) return 'No work is open on the list.';
+  // Named with its course: the course under this heading is often another one.
+  if (q.onlyExam) {
+    return `Only ${q.onlyExam.course.code} ${examName(q.onlyExam.task, q.onlyExam.course)} is open on the list.`;
+  }
+  return q.exams === 1 ? 'Only an exam is open on the list.' : 'Only exams are open on the list.';
 }
 
 function quietLine(q: UpNextQuiet): LinePart[] | null {
@@ -213,11 +224,11 @@ function quietLine(q: UpNextQuiet): LinePart[] | null {
     case 'piece':
       return q.piece ? [{ text: `${code} is next, for ${examName(q.piece, q.course)}` }] : null;
     case 'least-week':
-      return [{ text: `${code} has had the least of its week so far` }];
+      return [{ text: `You have studied ${code} the least this week` }];
     case 'never':
-      return [{ text: `${code} has no session yet this term` }];
+      return [{ text: `You have not studied ${code} yet this semester` }];
     case 'longest':
-      return [{ text: `${code} has gone longest without a session` }];
+      return [{ text: `You have not studied ${code} for the longest time` }];
     default:
       return null;
   }
@@ -236,7 +247,6 @@ export type UpNextWhy =
   | 'overdue'
   | 'due today'
   | 'due soon'
-  | 'high priority, no date'
   | 'exam prep'
   | 'next on the list'
   | 'due later';
@@ -252,6 +262,5 @@ export function whyOf(c: UpNextCandidate, today: string): UpNextWhy {
     if (d <= 7) return 'due soon';
     return 'due later';
   }
-  if (c.tier === 'catch-up' || c.task.priority === 'high') return 'high priority, no date';
   return 'next on the list';
 }

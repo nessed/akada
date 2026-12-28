@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="26 September 2026">
+    <LegalPage title="Privacy" updated="28 December 2026">
       <Section title="Who holds your data">
         <p>
           Akada is run by {CONTROLLER_NAME}. Anything in this policy, and any request
@@ -25,7 +25,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="What is stored">
-        <p>Only what the planner needs to be a planner:</p>
+        <p>Only what the planner needs to work:</p>
         <ul>
           <li>
             Your email address and password. The password is hashed by Supabase and is
@@ -40,9 +40,13 @@ export default function PrivacyPage() {
           <li>Your study sessions: date, duration and any note you wrote on one.</li>
           <li>Your semester dates and your weekly and daily goals.</li>
           <li>
-            The marks you record and how each course is graded, the things you keep for
-            recall and how each recall went, your notes, and your quizzes with their
-            answers and marks.
+            The marks you record and how each course is graded, your notes, your quizzes
+            with their answers and marks, and your weak points.
+          </li>
+          <li>
+            If you used Recall, which Akada no longer has, the questions you kept and how
+            you answered them. Akada does not show them, and they are deleted with their
+            course or with your account.
           </li>
         </ul>
         <p>
@@ -53,13 +57,28 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Counting which screens are opened">
+        <p>
+          Akada counts how often each screen is opened, to see which parts of the app
+          people use. When you open a screen, its name is sent to Vercel, which hosts the
+          site: &ldquo;Stats&rdquo;, or &ldquo;a course page&rdquo;. It never says which
+          course, note or quiz, or what is in it, and it is not linked to your account.
+          Nothing is counted on the sign-in pages or while you connect Claude.
+        </p>
+        <p>
+          Vercel adds the time, your country, region and city, and the kind of device and
+          browser. It uses no cookie. To tell one visitor from two, it makes a
+          code from the request, and throws the code away after 24 hours.
+        </p>
+      </Section>
+
       <Section title="Why it is stored">
         <p>
           The planner content and your account exist because you asked for a planner:
           without them there is no service to provide. Crash logs and server logs exist
-          so the app can be kept working and abuse can be stopped. There is no
-          advertising, no tracking across other sites, and no analytics product of any
-          kind.
+          so the app can be kept working and abuse can be stopped. The count of opened
+          screens exists so unused parts can be removed and used ones made better. There is
+          no advertising and no tracking across other sites.
         </p>
       </Section>
 
@@ -71,17 +90,19 @@ export default function PrivacyPage() {
           chose, none of it needs a consent banner, and you will not see one.
         </p>
         <p>
-          No third-party scripts run on the site. Fonts are served from Akada&rsquo;s own
-          domain, not fetched from anyone else.
+          One script on the site is not written by Akada: Vercel&rsquo;s, which does the
+          counting above. It and the fonts are served from Akada&rsquo;s own domain, not
+          fetched from anyone else.
         </p>
       </Section>
 
       <Section title="Who else touches it">
         <p>
-          Two companies process data on Akada&rsquo;s behalf: <strong>Supabase</strong>,
-          which holds the database and runs sign-in, and <strong>Vercel</strong>, which
-          hosts the site. Both keep server logs. Neither uses your data for anything of
-          their own. Nobody else receives it, unless you connect an assistant yourself,
+          Three companies process data on Akada&rsquo;s behalf: <strong>Supabase</strong>,
+          which holds the database and runs sign-in, <strong>Vercel</strong>, which
+          hosts the site and counts opened screens, and <strong>Resend</strong>, which delivers the sign-up and
+          password emails and so receives your email address. All three keep server
+          logs. None uses your data for anything of their own. Nobody else receives it, unless you connect an assistant yourself,
           as below.
         </p>
       </Section>
@@ -95,14 +116,20 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>What the assistant can see and do.</strong>{' '}Everything in your
-            planner: courses, tasks, study sessions, marks, recall, notes and quizzes. It
+            planner: courses, tasks, study sessions, marks, notes, quizzes and weak points. It
             can add, change and delete them. It never sees your password or anyone
-            else&apos;s planner, and it cannot delete your account. The full list of what
-            it can do is on the{' '}
+            else&apos;s planner, and it cannot delete your account. Here is{' '}
             <Link className="hand-underline text-ink" href="/docs">
-              connector page
+              the full list of what Claude can do
             </Link>
             .
+          </li>
+          <li>
+            <strong>What happens when it deletes something.</strong>{' '}Akada keeps a copy
+            of a task, session, note, quiz or weak point the assistant deletes, so you can
+            restore it for 30 days in Settings, Claude. After that it cannot be restored,
+            and the copy is deleted. Deleting your data or your account deletes the copies
+            straight away.
           </li>
           <li>
             <strong>What goes to the assistant&apos;s company.</strong>{' '}Whatever a tool
@@ -136,8 +163,8 @@ export default function PrivacyPage() {
       <Section title="How long it is kept">
         <p>
           For as long as your account exists. Delete the account and the courses, tasks,
-          sessions, semesters, marks, recall, notes, quizzes and settings are deleted
-          along with it, immediately and by the database itself, and any connected
+          sessions, semesters, marks, notes, quizzes, weak points, old Recall answers and
+          settings are deleted along with it, immediately and by the database itself, and any connected
           assistant loses its access. Server and crash logs age out on the providers&rsquo; own
           schedules, within weeks.
         </p>
@@ -156,8 +183,8 @@ export default function PrivacyPage() {
             <strong>Correct it</strong>: every field is editable in the app.
           </li>
           <li>
-            <strong>Delete it</strong>: Settings has both &ldquo;Reset data&rdquo;, which
-            empties the planner and keeps the account, and &ldquo;Delete account&rdquo;,
+            <strong>Delete it</strong>: Settings has both &ldquo;Reset the planner&rdquo;, which
+            empties the planner and keeps the account, and &ldquo;Delete your account&rdquo;,
             which removes the account and everything attached to it.
           </li>
         </ul>
@@ -180,7 +207,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <p className="mt-10 mb-0 font-serif text-[13px] italic text-muted">
+      <p className="mt-10 mb-0 text-[13px] text-muted">
         <Link className="hand-underline" href="/terms">
           Terms
         </Link>{' '}

@@ -2,6 +2,6 @@ import { protectedResourceMetadata } from '@/app/.well-known/oauth-protected-res
 
 export const dynamic = 'force-dynamic';
 
-export function GET() {
-  return protectedResourceMetadata();
+export function GET(request?: Request) {
+  return protectedResourceMetadata(request);
 }

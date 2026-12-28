@@ -4,10 +4,11 @@ import LegalPage, { Section } from '@/components/LegalPage';
 import ConnectSteps from '@/components/claude/ConnectSteps';
 import { SITE_URL } from '@/lib/site-url';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { outlinePrompt } from '@/lib/claude-asks';
 import { GROUPS, PROMPTS } from './tools';
 
 export const metadata: Metadata = {
-  title: 'Akada for Claude',
+  title: 'What Claude can do in Akada',
   description:
     'Connect Akada to Claude: how to set it up, what signing in allows, and what every tool '
     + 'the connector offers reads, changes or deletes.',
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 const CONTENTS = [
   { id: 'connect', title: 'Connect it' },
   { id: 'try', title: 'Things to ask' },
-  { id: 'prompts', title: 'Starting points' },
+  { id: 'prompts', title: 'Ready messages in Claude' },
   { id: 'access', title: 'What connecting allows' },
   ...GROUPS.map(({ id, title }) => ({ id, title })),
   { id: 'trouble', title: 'If it stops working' },
@@ -36,13 +37,11 @@ export default function DocsPage() {
 
   return (
     <LegalPage
-      title="Akada for Claude"
+      title="What Claude can do in Akada"
       standfirst={
         <>
-          Connect Akada to Claude and you can hand it a course outline and have every
-          deadline written in, ask what is due this week, log an afternoon of study, or
-          be quizzed on what you are keeping for recall. Claude signs in to your own
-          Akada account and only ever sees your own planner.
+          The full list of what Claude can read, add, change and delete in your planner. Claude
+          signs in to your own Akada account and sees only your planner.
         </>
       }
     >
@@ -61,8 +60,8 @@ export default function DocsPage() {
 
       <Section id="connect" title="Connect it">
         <p>
-          You need an Akada account with your courses in it, and a Claude account. A free one
-          is enough. You only do this once.
+          You need an Akada account and a Claude account. A free one is enough. You only do
+          this once. If your courses are not in Akada yet, Claude can add them.
         </p>
         <ConnectSteps />
         <p>
@@ -82,28 +81,22 @@ export default function DocsPage() {
       <Section id="try" title="Things to ask">
         <ul>
           <li>
-            &ldquo;Here&apos;s my outline for ECON 100. Put every assignment, reading and
-            exam into Akada with the right dates.&rdquo; (attach the PDF)
+            &ldquo;{outlinePrompt(['ECON 100'])}&rdquo; (attach the outline)
           </li>
           <li>&ldquo;What do I have due this week, and what should I start first?&rdquo;</li>
           <li>&ldquo;Log two hours on CS 200 from this afternoon.&rdquo;</li>
           <li>&ldquo;I got 17 out of 20 on the second quiz in PSY 101, write it in.&rdquo;</li>
           <li>&ldquo;What do I need on the final to get an A-?&rdquo;</li>
-          <li>&ldquo;Quiz me on what&apos;s due for recall today.&rdquo;</li>
+          <li>&ldquo;Quiz me on my weak points in PSY 101.&rdquo;</li>
           <li>&ldquo;Make a ten-question quiz from my notes on chapter 4 and send it to Akada.&rdquo;</li>
         </ul>
-        <p>
-          A good first thing to say in any chat is &ldquo;brief me&rdquo;. Claude reads where
-          you stand in one go, the same reading Today makes, and starts from there rather
-          than asking you.
-        </p>
       </Section>
 
-      <Section id="prompts" title="Starting points">
+      <Section id="prompts" title="Ready messages in Claude">
         <p>
-          Akada also puts a few ready-made starts in Claude&apos;s prompt menu, under Akada
-          in the <strong>+</strong> menu (in Claude Code, type <Code>/</Code>). The ones
-          that ask for a course fill in from your own courses.
+          Claude has a few ready messages for Akada. In a chat, press <strong>+</strong>, then
+          Akada (in Claude Code, type <Code>/</Code>). When one asks for a course, it offers
+          yours.
         </p>
         <dl className="m-0">
           {PROMPTS.map((prompt) => (
@@ -120,22 +113,26 @@ export default function DocsPage() {
       <Section id="access" title="What connecting allows">
         <p>
           Claude can read everything in your planner: courses, tasks, study sessions,
-          grades, recall, notes and quizzes. It can add to them, change them, and
-          permanently delete them. It cannot see anyone else&apos;s planner, your password,
+          grades, notes, quizzes and weak points. It can add to them, change them, and
+          delete them when you ask. It cannot see anyone else&apos;s planner, your password,
           or your account settings, and it cannot delete your account.
         </p>
         <p>
-          Every tool below is marked the way Claude sees it: <strong>Reads</strong> only
-          looks, <strong>Changes</strong> writes something that can be put back, and{' '}
-          <strong>Deletes</strong> removes or overwrites something for good. In
-          Claude&apos;s Connectors settings you can set any tool to{' '}
-          <strong>Needs approval</strong> so Claude asks before each use, or switch a tool
-          off.
+          When Claude deletes a task, session, note, quiz or weak point, you can restore it
+          for 30 days in <strong>Settings</strong>, <strong>Claude</strong>. A course with no
+          hours or marks in it can be deleted too, and that cannot be undone.
         </p>
         <p>
-          To disconnect, remove Akada in Claude&apos;s Connectors settings. Claude throws
-          away its sign-in, and nothing it wrote is undone. What Akada does with the data
-          is on the <Link className="hand-underline text-ink" href="/privacy">privacy page</Link>.
+          Each action below has a label. <strong>Reads</strong> only looks.{' '}
+          <strong>Changes</strong> writes something you can change back.{' '}
+          <strong>Deletes</strong>{' '}removes something, or writes over it. In
+          Claude&apos;s Connectors settings you can set any of them to{' '}
+          <strong>Needs approval</strong> so Claude asks you first, or switch it off.
+        </p>
+        <p>
+          To disconnect, remove Akada in Claude&apos;s Connectors settings. Claude
+          can no longer open your planner. What it already added stays. What Akada does with your
+          data is on the <Link className="hand-underline text-ink" href="/privacy">privacy page</Link>.
         </p>
       </Section>
 
@@ -164,12 +161,12 @@ export default function DocsPage() {
           <li>
             <strong>Claude says to reconnect.</strong>{' '}Its sign-in ended, usually after
             thirty days unused or after your Akada sessions were ended. Press{' '}
-            <strong>Connect</strong> on Akada in Claude&apos;s Connectors settings and
+            <strong>Connect</strong>{' '}on Akada in Claude&apos;s Connectors settings and
             allow it again.
           </li>
           <li>
-            <strong>It says there is no term.</strong>{' '}Claude files things under your
-            courses, so pick them in Akada first. Open Akada and it walks you through it.
+            <strong>It says there is no semester.</strong>{' '}Claude puts each deadline under
+            a course. Tell it which ones you are taking and it adds them, or pick them in Akada.
           </li>
           <li>
             <strong>Anything else.</strong>{' '}Write to{' '}
@@ -181,7 +178,7 @@ export default function DocsPage() {
         </ul>
       </Section>
 
-      <p className="mt-10 mb-0 font-serif text-[13px] italic text-muted">
+      <p className="mt-10 mb-0 text-[13px] text-muted">
         <Link className="hand-underline" href="/guide">
           How Akada works
         </Link>{' '}

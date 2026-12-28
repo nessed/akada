@@ -12,16 +12,35 @@ import { getMarkdownHeadings, type MarkdownHeading } from "./markdown-outline";
 type AstNode = {
   type: string;
   value?: string;
+  url?: string;
+  alt?: string | null;
   depth?: number;
   children?: AstNode[];
   data?: { hName?: string; hProperties?: Record<string, string> };
 };
 
+const LEAVES_AKADA = /^(https?:)?\/\//i;
+
+/**
+ * A picture in a note, as the words to put in its place. Notes come from
+ * Claude and from files as well as from the reader, and a picture on another
+ * site is fetched the moment the note opens: its address can carry whatever
+ * the note was told to put there, and the site learns who read it and when.
+ * So the note shows a link, and the reader decides.
+ */
+function pictureAsLink(image: AstNode, insideLink: boolean): AstNode {
+  const name = image.alt?.trim();
+  const words: AstNode = { type: "text", value: name ? `Picture: ${name}` : "Picture" };
+  if (insideLink) return words;
+  if (image.type === "imageReference") return { ...image, type: "linkReference", children: [words] };
+  return LEAVES_AKADA.test(image.url ?? "") ? { type: "link", url: image.url, children: [words] } : words;
+}
+
 function remarkReader(headings: MarkdownHeading[]) {
   return () => (tree: AstNode) => {
     let headingIndex = 0;
     let checkIndex = 0;
-    const walk = (node: AstNode) => {
+    const walk = (node: AstNode, insideLink = false) => {
       if (node.type === "heading" && (node.depth === 2 || node.depth === 3)) {
         const match = headings[headingIndex++];
         if (match) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id: match.id } };
@@ -42,6 +61,7 @@ function remarkReader(headings: MarkdownHeading[]) {
       }
 
       if (!node.children) return;
+      const linked = insideLink || node.type === "link" || node.type === "linkReference";
       const output: AstNode[] = [];
       for (const child of node.children) {
         if (child.type === "text" && child.value?.includes("==")) {
@@ -52,8 +72,10 @@ function remarkReader(headings: MarkdownHeading[]) {
               output.push({ type: "mark", data: { hName: "mark" }, children: [{ type: "text", value: piece.slice(2, -2) }] });
             } else output.push({ type: "text", value: piece });
           }
+        } else if (child.type === "image" || child.type === "imageReference") {
+          output.push(pictureAsLink(child, linked));
         } else {
-          walk(child);
+          walk(child, linked);
           output.push(child);
         }
       }
@@ -229,7 +251,7 @@ const readerComponents: Components = {
   },
   a({ node, href, children, ...props }) {
     void node;
-    const external = href ? /^https?:\/\//.test(href) : false;
+    const external = LEAVES_AKADA.test(href ?? "");
     return <a href={href} {...props} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>{children}</a>;
   },
   pre({ children }) { return <CodeBlock>{children}</CodeBlock>; },

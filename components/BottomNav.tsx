@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRecordHasNews } from '@/lib/progression/visits';
 import { usePathname } from 'next/navigation';
 
 const tabs = [
@@ -107,20 +106,13 @@ const tabs = [
   },
 ];
 
-/**
- * Whether a tab is the one the reader is on. The Record has no tab of its
- * own on a phone; it is reached from Stats (and from the Next Mark line on
- * Today), so it lights Stats, the page it hangs off.
- */
+/** Whether a tab is the one the reader is on. */
 function isActive(pathname: string | null, href: string) {
-  if (!pathname) return false;
-  if (pathname === href || pathname.startsWith(href + '/')) return true;
-  return href === '/stats' && (pathname === '/stamps' || pathname.startsWith('/stamps/'));
+  return pathname === href || Boolean(pathname?.startsWith(href + '/'));
 }
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const recordNews = useRecordHasNews();
   return (
     /* The fade has to finish before the icons start, otherwise a card
        scrolling underneath stays legible behind the tab labels. The taller
@@ -137,26 +129,18 @@ export default function BottomNav() {
       <div className="pointer-events-auto mx-auto max-w-2xl md:max-w-3xl w-full flex justify-around items-center">
         {tabs.map((tab) => {
           const active = isActive(pathname, tab.href);
-          // Something new on the Record rides the tab that leads to it.
-          const news = tab.href === '/stats' && recordNews && !active;
           return (
             <Link
               key={tab.href}
               href={tab.href}
               className={`relative flex flex-col items-center gap-1 px-3.5 py-1.5 transition-[color,transform] duration-150 active:scale-[0.94] ${
-                active ? 'text-primary' : 'text-muted-soft'
+                active ? 'text-primary' : 'text-muted'
               }`}
               style={{ strokeWidth: active ? 1.8 : 1.4 }}
             >
               {tab.icon}
-              {/* Something earned since the Record was last opened: an ink
-                  dot, never a count and never red. */}
-              {news && (
-                <span aria-hidden className="pop-in absolute right-3 top-1 h-[6px] w-[6px] rounded-full bg-ink" />
-              )}
               <span className="text-[10px] font-medium tracking-[0.04em]">
                 {tab.label}
-                {news && <span className="sr-only"> (something new)</span>}
               </span>
               {active && (
                 <span className="nav-mark absolute -bottom-0.5 w-[18px] h-[1.5px] rounded-full bg-primary" />

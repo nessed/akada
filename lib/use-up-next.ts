@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useCourses, useSessions, useTasks } from '@/lib/data-hooks';
-import { readingRateDetail } from '@/lib/derive';
 import { usePreferences } from '@/lib/preferences';
 import { readHabits } from '@/lib/progression/habits';
 import { isLoggableDuration } from '@/lib/session-safety';
@@ -22,7 +21,7 @@ import { isoDate } from '@/lib/utils';
  * allowed to depend on. The reading (what is up, and in what order) depends
  * on the logged record, the date, and this device's Not now and promoted row,
  * and on nothing that moves by the minute: no clock, no sitting on the timer,
- * no recall count, no weak points. So it is computed once per change in the
+ * no weak points. So it is computed once per change in the
  * record, not once per render, and the pick holds still all evening. The
  * clock reaches only `sizeOf`, which the caller hands the minute it wants to
  * size for, and only UpNext itself subscribes to the minute (useMinuteClock):
@@ -109,7 +108,7 @@ export function useMinuteClock(): number | null {
  * in between: the page and the rail pick up the new day without the page
  * re-rendering sixty times an hour to find out it has not come.
  */
-function useToday(): string {
+export function useToday(): string {
   return useSyncExternalStore(subscribeMinute, isoDate, isoDate);
 }
 
@@ -159,21 +158,14 @@ export function useUpNext(): UpNextView {
   );
 
   // Read straight off the record rather than through useProgression, so the
-  // rail gains no fetch for its start, and with no notes, the same pace the
-  // MCP briefing reads, so the two size a reading alike.
-  const habits = useMemo(() => readHabits(courses, logged, tasks), [courses, logged, tasks]);
-  const pace = useMemo(() => {
-    const detail = readingRateDetail(tasks, logged);
-    return { pagesPerHour: detail.pagesPerHour, measured: detail.measured };
-  }, [tasks, logged]);
-
+  // rail gains no fetch for its start.
+  const habits = useMemo(() => readHabits(courses, logged), [courses, logged]);
   const dayEndingHour = prefs.dayEndingHour;
   const returning = reading.returning;
   const sizeOf = useCallback(
     (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>, now: number | null) =>
       sizeSession(c, {
         habits,
-        pace,
         // Floored here rather than trusted to the caller: the rail hands in
         // Date.now(), and half a minute past the one Today is showing is a
         // minute less of evening, which floor5 can turn into five.
@@ -182,7 +174,7 @@ export function useUpNext(): UpNextView {
         lastUsedMinutes: readLastLength(),
         returning,
       }),
-    [habits, pace, today, dayEndingHour, returning],
+    [habits, today, dayEndingHour, returning],
   );
 
   return useMemo(() => ({ reading, today, sizeOf }), [reading, today, sizeOf]);

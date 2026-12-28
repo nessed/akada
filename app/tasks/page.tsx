@@ -5,16 +5,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
 import { useNotice } from '@/components/Notice';
-import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
+import { deletedUndo, finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import SelectField from '@/components/SelectField';
 import HandCheck from '@/components/notebook/HandCheck';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
+import { clearTaskDraft, loadTaskDraft, saveTaskDraft } from '@/lib/task-draft';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
-import HandNote from '@/components/notebook/HandNote';
 import Stamp from '@/components/notebook/Stamp';
 import DueDateBadge from '@/components/DueDateBadge';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import DatePicker from '@/components/DatePicker';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
 import Fortnight from '@/components/tasks/Fortnight';
@@ -22,19 +23,15 @@ import ReorderList from '@/components/ReorderList';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import TaskNoteLine from '@/components/notes/TaskNoteLine';
 import TaskQuizLine from '@/components/notes/TaskQuizLine';
-import { RecallGlyph, VerdictMark } from '@/components/recall/RecallMarks';
 import type { Course, Task } from '@/lib/data';
-import { compareTaskOrder } from '@/lib/data/task-order';
-import { useRecall } from '@/lib/recall/use-recall';
-import { keepTask, keepTickedSteps } from '@/lib/recall/actions';
-import { looksLikeReading, readingPrompt, recallOfTask, type RecallItem } from '@/lib/recall';
-import { beforeReadingPrompt } from '@/lib/recall/prompt';
-import { daysAgoWords, whenWords } from '@/lib/recall/words';
+import { compareByDate, compareTaskOrder } from '@/lib/data/task-order';
 import { isOverdue, isPastExam } from '@/lib/derive';
-import { addDays, formatRelativeDate, isoDate, resolveTint } from '@/lib/utils';
+import { addDays, formatRelativeDate, isoDate, logicalDateOf, resolveTint } from '@/lib/utils';
 import { cleanTaskTitle } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
+import { useToday } from '@/lib/use-up-next';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useTasks,
@@ -46,12 +43,10 @@ import {
 } from '@/lib/data-hooks';
 
 type Filter = 'all' | 'overdue' | 'today' | 'week' | 'done';
-// `mine` is the order the student dragged each course's tasks into on its
-// course page, course by course in their own course order.
-type SortMode = 'smart' | 'due' | 'newest' | 'mine';
-const NEXT_SORT: Record<SortMode, SortMode> = { smart: 'due', due: 'newest', newest: 'mine', mine: 'smart' };
-const SORT_WORDS: Record<SortMode, string> = { smart: "what's urgent", due: 'due date', newest: 'newest', mine: 'my order' };
-const SORT_MODES: SortMode[] = ['smart', 'due', 'newest', 'mine'];
+// `mine` is the saved order of each course's tasks, course by course in the
+// student's own course order. Offered only when an order has been saved.
+type SortMode = 'due' | 'newest' | 'mine';
+const SORT_WORDS: Record<SortMode, string> = { due: 'due date', newest: 'newest', mine: 'my order' };
 const GROUP_WORDS: Record<Grouping, string> = { due: 'day', course: 'course' };
 type Grouping = 'due' | 'course';
 
@@ -101,13 +96,9 @@ function TasksPageContent() {
     useOnboardingComplete();
   const { courses, isLoading: coursesLoading } = useCourses();
   const { tasks, isLoading: tasksLoading } = useTasks();
-  // Where a finished task, or a ticked step, stands in recall. Read in the
-  // task sheet only; the list itself stays a list of things to do.
-  const { reading: recall } = useRecall();
-  const [keeping, setKeeping] = useState(false);
 
   const [filter, setFilter] = useState<Filter>('all');
-  const [sortMode, setSortMode] = useState<SortMode>('smart');
+  const [sortMode, setSortMode] = useState<SortMode>('due');
   const [grouping, setGrouping] = useState<Grouping>('due');
   const [sortOpen, setSortOpen] = useState(false);
   const [courseFilter, setCourseFilter] = useState<string | null>(null);
@@ -125,7 +116,6 @@ function TasksPageContent() {
   const [addingAt, setAddingAt] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDue, setDraftDue] = useState('');
-  const [draftHigh, setDraftHigh] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [viewingTask, setViewingTask] = useState<Task | null>(null);
   const [subtaskDraft, setSubtaskDraft] = useState('');
@@ -133,10 +123,28 @@ function TasksPageContent() {
   const [editDescription, setEditDescription] = useState('');
   const [editCourseId, setEditCourseId] = useState('');
   const [editDue, setEditDue] = useState('');
-  const [editHigh, setEditHigh] = useState(false);
   const editKind = useKindDraft();
   const draftKind = useKindDraft();
   const resetDraftKind = draftKind.reset;
+
+  /** The new task form as it opens: what was last typed and never added, or blank. */
+  const fillDraft = useCallback((due: string) => {
+    const kept = loadTaskDraft();
+    setDraftTitle(kept?.title ?? '');
+    setDraftDue(due || kept?.due || '');
+    resetDraftKind(kept ? { kind: kept.kind ?? undefined, pagesTyped: kept.pages, weightTyped: kept.weight } : undefined);
+  }, [resetDraftKind]);
+
+  useEffect(() => {
+    if (!addingFor) return;
+    saveTaskDraft({
+      title: draftTitle,
+      due: draftDue,
+      kind: draftKind.chosen,
+      pages: draftKind.pages,
+      weight: draftKind.weight,
+    });
+  }, [addingFor, draftTitle, draftDue, draftKind.chosen, draftKind.pages, draftKind.weight]);
   const handledTaskIntent = useRef(false);
 
   /* The keydown listener is bound once, so it reads what it needs through
@@ -147,6 +155,11 @@ function TasksPageContent() {
   const toggleSelectedRef = useRef<(task: Task) => void>(() => {});
 
   const timerRowProps = useTaskRowTimer();
+  const hasSavedOrder = tasks.some((task) => !task.completed && typeof task.position === 'number');
+  const sortModes = useMemo<SortMode[]>(
+    () => (hasSavedOrder ? ['due', 'newest', 'mine'] : ['due', 'newest']),
+    [hasSavedOrder],
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -156,12 +169,11 @@ function TasksPageContent() {
         event.preventDefault();
         setAddingAt(null);
         setAddingFor(courses[0].id);
-        setDraftTitle('');
-        resetDraftKind();
+        fillDraft('');
       }
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
-        setSortMode((current) => NEXT_SORT[current]);
+        setSortMode((current) => sortModes[(sortModes.indexOf(current) + 1) % sortModes.length]);
       }
       if (event.key === '?') {
         event.preventDefault();
@@ -196,10 +208,10 @@ function TasksPageContent() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [courses, resetDraftKind]);
+  }, [courses, fillDraft, sortModes]);
 
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -226,19 +238,13 @@ function TasksPageContent() {
       setCourseFilter(courseId);
       if (searchParams.get('newTask') === '1') {
         setAddingFor(courseId);
-        setDraftTitle('');
-        resetDraftKind();
-        setDraftDue('');
-        setDraftHigh(false);
+        fillDraft('');
       }
     } else if (searchParams.get('newTask') === '1') {
       // No course named, as from setup's "add them yourself": the form opens
       // on the first course and the list stays unfiltered.
       setAddingFor(courses[0].id);
-      setDraftTitle('');
-      resetDraftKind();
-      setDraftDue('');
-      setDraftHigh(false);
+      fillDraft('');
     }
 
     const wanted = searchParams.get('filter');
@@ -249,17 +255,17 @@ function TasksPageContent() {
       const task = tasks.find((t) => t.id === taskId);
       if (task) setViewingTask(task);
     }
-  }, [courses, coursesLoading, resetDraftKind, searchParams, tasks, tasksLoading]);
+  }, [courses, coursesLoading, fillDraft, searchParams, tasks, tasksLoading]);
 
   const loading =
     onboardingLoading || onboarded === false || coursesLoading || tasksLoading;
 
   /* Every filter reads off the same day boundaries, so they are worked out
-     once rather than three times with three chances to disagree. */
-  const bounds = useMemo(() => {
-    const today = isoDate();
-    return { today, weekEnd: addDays(today, 7) };
-  }, []);
+     once rather than three times with three chances to disagree. Worked out
+     again when the day turns, or a tab left open overnight kept yesterday as
+     today, and "To today" moved work to yesterday. */
+  const today = useToday();
+  const bounds = useMemo(() => ({ today, weekEnd: addDays(today, 7) }), [today]);
 
   const matchesFilter = useMemo(
     () => (t: Task, f: Filter) => {
@@ -306,10 +312,8 @@ function TasksPageContent() {
         if (a.courseId !== b.courseId) return (courseRank.get(a.courseId) ?? 0) - (courseRank.get(b.courseId) ?? 0);
         return compareTaskOrder(a, b);
       }
-      if (sortMode === 'due') return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
       if (a.completed !== b.completed) return a.completed ? 1 : -1;
-      if (a.priority !== b.priority) return a.priority === 'high' ? -1 : 1;
-      return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+      return compareByDate(a, b);
     });
   }, [bounds, courseFilter, courseRank, dayFilter, filter, matchesFilter, sortMode, tasks]);
 
@@ -346,7 +350,7 @@ function TasksPageContent() {
       {
         key: 'overdue',
         label: 'Overdue',
-        sub: 'carried over',
+        sub: 'past their date',
         tone: 'late',
         tasks: open.filter((t) => isOverdue(t, bounds.today)),
       },
@@ -378,21 +382,21 @@ function TasksPageContent() {
       {
         key: 'someday',
         label: 'Open ended',
-        sub: 'no date on them',
+        sub: 'no due date',
         addDue: '',
         tasks: open.filter((t) => !t.dueDate),
       },
       {
         key: 'sat',
-        label: 'Been and gone',
-        sub: 'exams to tick off',
+        label: 'Exams that are over',
+        sub: 'tick them off',
         tone: 'done',
         tasks: open.filter((t) => isPastExam(t, bounds.today)),
       },
       {
         key: 'done',
         label: 'Done',
-        sub: 'ticked off',
+        sub: 'finished tasks',
         tone: 'done',
         tasks: visibleTasks.filter((t) => t.completed),
       },
@@ -529,44 +533,7 @@ function TasksPageContent() {
     setSelected(new Set());
     try {
       await Promise.all(batch.map((t) => deleteTaskOptimistic(t.id)));
-      offerUndo({
-        label: `Deleted ${batch.length} ${batch.length === 1 ? 'task' : 'tasks'}`,
-        restore: async () => {
-          // A deleted row cannot come back with its old id, so undo writes
-          // the same task again rather than pretending nothing happened.
-          //
-          // Everything else about it does come back. This used to send six
-          // fields and drop the three that say what the task is: an exam
-          // worth 30% returned as a plain task worth nothing, and a reading
-          // lost its page count. An undo that quietly keeps some of a row is
-          // worse than one that refuses, because nothing says what went.
-          await Promise.all(
-            batch.map(async (t) => {
-              const written = await addTaskOptimistic({
-                courseId: t.courseId,
-                title: t.title,
-                description: t.description,
-                subtasks: t.subtasks,
-                dueDate: t.dueDate,
-                priority: t.priority,
-                kind: t.kind,
-                weight: t.weight,
-                pages: t.pages,
-              });
-              // A finished task comes back finished. Adding a task always
-              // writes it open, so the tick is put back on the row that was
-              // actually written.
-              if (t.completed) {
-                await updateTaskOptimistic(written.id, {
-                  completed: true,
-                  completedAt: t.completedAt,
-                  completedVia: t.completedVia ?? null,
-                });
-              }
-            }),
-          );
-        },
-      });
+      offerUndo(deletedUndo(batch));
     } catch (error) {
       console.error('Failed to delete tasks:', error);
       notify('Some of those are still here.');
@@ -600,7 +567,7 @@ function TasksPageContent() {
       });
     } catch (error) {
       console.error('Failed to clear the due date:', error);
-      notify('That date did not come off.');
+      notify('The date was not removed. Try again.');
     }
   }
 
@@ -628,9 +595,11 @@ function TasksPageContent() {
     }
   }
 
-  async function deleteTask(id: string) {
+  /** Undoable: a swipe on the wrong row deletes it. */
+  async function deleteTask(task: Task) {
     try {
-      await deleteTaskOptimistic(id);
+      await deleteTaskOptimistic(task.id);
+      offerUndo(deletedUndo([task]));
     } catch (error) {
       console.error('Failed to delete task:', error);
       notify('That task is still here. It did not delete.');
@@ -643,7 +612,6 @@ function TasksPageContent() {
     setEditDescription(task.description ?? '');
     setEditCourseId(task.courseId);
     setEditDue(task.dueDate || '');
-    setEditHigh(task.priority === 'high');
     editKind.reset({ kind: task.kind ?? 'task', pages: task.pages, weight: task.weight });
   }
 
@@ -657,7 +625,6 @@ function TasksPageContent() {
         description: editDescription,
         courseId: editCourseId,
         dueDate: editDue || null,
-        priority: editHigh ? 'high' : 'normal',
         // Pages only mean anything on a reading, and leaving a stale count on
         // a row someone has just retyped as an exam would make the backlog
         // claim hours that are not there; fields() drops them.
@@ -673,10 +640,17 @@ function TasksPageContent() {
   }
 
   async function saveSubtasks(task: Task, subtasks: NonNullable<Task['subtasks']>) {
+    // The open sheet moves first, as in reorderSubtasks: the next step is
+    // built from the list it shows, so one added while this was still saving
+    // was written without this one in it.
+    setViewingTask((viewing) => (viewing?.id === task.id ? { ...viewing, subtasks } : viewing));
     try {
       await updateTaskOptimistic(task.id, { subtasks });
-      setViewingTask((current) => current?.id === task.id ? { ...current, subtasks } : current);
     } catch {
+      // Unless a later step is showing by now: that one was written with this in it.
+      setViewingTask((viewing) =>
+        viewing?.id === task.id && viewing.subtasks === subtasks ? { ...viewing, subtasks: task.subtasks } : viewing,
+      );
       notify('That subtask change did not save.');
     }
   }
@@ -728,7 +702,9 @@ function TasksPageContent() {
   async function commitDraft(courseId: string) {
     const title = cleanTaskTitle(draftTitle);
     if (!title) {
-      setAddingFor(null);
+      // Enter on an untouched form puts it away. One with a date or a share
+      // of the grade on it stays, waiting for its title.
+      if (!draftDue && !draftKind.weight && !draftKind.pages) setAddingFor(null);
       return;
     }
     if (savingTask) return;
@@ -738,13 +714,13 @@ function TasksPageContent() {
         courseId,
         title,
         dueDate: draftDue || null,
-        priority: draftHigh ? 'high' : 'normal',
+        priority: 'normal',
         ...draftKind.fields(title),
       });
+      clearTaskDraft();
       draftKind.reset();
       setDraftTitle('');
       setDraftDue('');
-      setDraftHigh(false);
       setAddingFor(null);
     } catch (error) {
       console.error('Failed to add task:', error);
@@ -757,17 +733,20 @@ function TasksPageContent() {
   function openDraft(courseId: string, due = '', at: string | null = null) {
     setAddingAt(at);
     setAddingFor(courseId);
-    setDraftTitle('');
-    setDraftDue(due);
-    setDraftHigh(false);
-    draftKind.reset();
+    fillDraft(due);
   }
+
+  /** A form that opens past the foot of a small screen comes up to be seen. */
+  const bringDraftIn = useCallback((form: HTMLDivElement | null) => {
+    form?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   /** The inline draft, wherever it was asked for. */
   function renderDraft(courseId: string) {
     return (
       <div
-        className="animate-fade-in rounded-[10px] bg-paper px-3 py-2.5"
+        ref={bringDraftIn}
+        className="scroll-mb-4 animate-fade-in rounded-[10px] bg-paper px-3 py-2.5"
         style={{ border: `1px solid ${courses.find((c) => c.id === courseId)?.color ?? 'var(--line)'}` }}
       >
         <input
@@ -776,7 +755,7 @@ function TasksPageContent() {
           value={draftTitle}
           onChange={(e) => setDraftTitle(e.target.value)}
           placeholder="New task"
-          className="w-full border-0 bg-transparent p-1 font-serif text-sm italic text-ink outline-none"
+          className="w-full border-0 bg-transparent p-1 font-serif text-sm text-ink outline-none"
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitDraft(courseId);
             if (e.key === 'Escape') setAddingFor(null);
@@ -788,7 +767,7 @@ function TasksPageContent() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <SelectField
-            className="w-[180px]"
+            className="min-w-[180px] flex-1 md:w-[180px] md:flex-none"
             ariaLabel="Course"
             value={courseId}
             onChange={setAddingFor}
@@ -804,38 +783,29 @@ function TasksPageContent() {
             placeholder="Due"
             compact
             clearLabel="Open ended"
+            label="due date"
             className="w-[132px]"
           />
-          <button
-            type="button"
-            onClick={() => setDraftHigh((v) => !v)}
-            aria-pressed={draftHigh}
-            className="flex items-center gap-1.5 bg-transparent px-1 py-1"
-          >
-            <span className="scribble-box flex h-4 w-4 items-center justify-center">
-              {draftHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-            </span>
-            <span
-              className={`font-hand text-[14px] ${draftHigh ? 'text-priority' : 'text-muted-soft'}`}
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                clearTaskDraft();
+                setAddingFor(null);
+              }}
+              className="h-9 rounded-[10px] bg-transparent px-3 text-[13px] text-muted hover:text-ink"
             >
-              !! high
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddingFor(null)}
-            className="ml-auto bg-transparent px-1 font-serif text-[13px] italic text-muted hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={savingTask}
-            onClick={() => commitDraft(courseId)}
-            className="hand-underline bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-40"
-          >
-            {savingTask ? 'Adding' : 'Add'}
-          </button>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!draftTitle.trim() || savingTask}
+              onClick={() => commitDraft(courseId)}
+              className="h-9 rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast disabled:opacity-40"
+            >
+              {savingTask ? 'Adding' : 'Add'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -844,29 +814,30 @@ function TasksPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Loading your tasks" className="mb-6" />
-        <div className="animate-pulse opacity-40" aria-hidden>
-          <div className="h-3 w-12 bg-line rounded mb-2.5" />
-          <div className="h-8 w-24 bg-line rounded mb-8" />
-          <div className="flex gap-2 mb-8">
-            <div className="h-7 w-16 bg-line rounded-full" />
-            <div className="h-7 w-16 bg-line rounded-full" />
-          </div>
-          <div className="flex flex-col gap-6">
-            {[1, 2].map((i) => (
-              <div key={i}>
-                <div className="h-5 w-32 bg-line rounded mb-3" />
-                <div className="border-b border-line border-dashed py-3 flex gap-3">
-                  <div className="w-4 h-4 rounded-full bg-line" />
-                  <div className="flex-1 space-y-2 pt-1">
-                    <div className="h-3 w-2/3 bg-line rounded" />
-                    <div className="h-2 w-1/3 bg-line rounded" />
+        <PageLoading compact label="Loading" className="mb-6">
+          <div className="animate-pulse opacity-40" aria-hidden>
+            <div className="h-3 w-12 bg-line rounded mb-2.5" />
+            <div className="h-8 w-24 bg-line rounded mb-8" />
+            <div className="flex gap-2 mb-8">
+              <div className="h-7 w-16 bg-line rounded-full" />
+              <div className="h-7 w-16 bg-line rounded-full" />
+            </div>
+            <div className="flex flex-col gap-6">
+              {[1, 2].map((i) => (
+                <div key={i}>
+                  <div className="h-5 w-32 bg-line rounded mb-3" />
+                  <div className="border-b border-line border-dashed py-3 flex gap-3">
+                    <div className="w-4 h-4 rounded-full bg-line" />
+                    <div className="flex-1 space-y-2 pt-1">
+                      <div className="h-3 w-2/3 bg-line rounded" />
+                      <div className="h-2 w-1/3 bg-line rounded" />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }
@@ -875,7 +846,7 @@ function TasksPageContent() {
     <PageShell wide>
       <header className="mb-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mb-1.5 text-[13.5px] text-muted">
             {openCount} open
             {overdueCount > 0 && <span className="text-warn"> · {overdueCount} overdue</span>}
             {counts.week > 0 && <> · {counts.week} more this week</>}
@@ -892,9 +863,7 @@ function TasksPageContent() {
             aria-label="Keyboard shortcuts"
             className="key-hint grid h-10 w-10 place-items-center rounded-[10px] text-muted transition-colors hover:bg-bg-tint hover:text-ink"
           >
-            <HandNote color="currentColor" size={19} rotate={-8}>
-              ?
-            </HandNote>
+            <span aria-hidden className="text-[16px]">?</span>
           </button>
           <button
             type="button"
@@ -963,7 +932,7 @@ function TasksPageContent() {
           className="flex h-10 items-center gap-2 bg-transparent px-1.5 text-muted transition-colors hover:text-ink md:ml-auto"
         >
           <span className="eyebrow">Sort</span>
-          <span className="font-serif text-[13px] italic text-ink-soft">
+          <span className="text-[13px] text-ink-soft">
             by {GROUP_WORDS[grouping]}, {SORT_WORDS[sortMode]}
             {filter !== 'all' && !dayFilter && <span className="md:hidden"> · {filterLabel}</span>}
           </span>
@@ -984,7 +953,7 @@ function TasksPageContent() {
               !courseFilter ? 'text-ink' : 'text-muted hover:bg-bg-tint hover:text-ink'
             }`}
           >
-            <span className={!courseFilter ? 'hl-swipe' : ''}>Every course</span>
+            <span className={!courseFilter ? 'hl-swipe' : ''}>All courses</span>
           </button>
           {courses.map((c) => {
             const on = courseFilter === c.id;
@@ -1012,7 +981,7 @@ function TasksPageContent() {
       )}
 
       {dayFilter && (
-        <p className="-mt-2 mb-4 font-serif text-[14px] italic text-muted">
+        <p className="-mt-2 mb-4 font-serif text-[14px] text-muted">
           Only{' '}
           {dayFilter === 'overdue'
             ? 'what is past its date'
@@ -1039,29 +1008,28 @@ function TasksPageContent() {
       {courses.length === 0 ? (
         <EmptyState title="No courses yet" />
       ) : tasks.length === 0 && !addingFor ? (
-        /* A term with nothing in it. "Nothing due. A clear day." read as
+        /* A term with nothing in it. "Nothing due." read as
            caught up; this says what fills the page, the same two ways Up
            next on Today offers. */
         <section className="py-6">
           <p className="m-0 max-w-[560px] font-serif text-[22px] leading-[1.3] tracking-[-0.01em] text-ink">
-            Nothing is written down for this term yet.
+            No tasks yet.
           </p>
-          <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] italic leading-[1.55] text-muted">
-            Quickest is to hand Claude your course outlines and let it write every deadline in.
-            Or add them one at a time.
+          <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] leading-[1.55] text-muted">
+            Claude can add them from your course outline, or you can type them.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() =>
                 claude.ask({
-                  does: 'Claude reads your course outlines and puts every deadline into Akada, with its date and weight.',
+                  does: 'Claude reads your course outlines and adds every deadline to Akada, with its date and weight.',
                   prompt: outlinePrompt(courses.map((c) => c.code)),
                 })
               }
               className="inline-flex h-11 items-center rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast"
             >
-              Get them in with Claude
+              Add with Claude
             </button>
             <button
               type="button"
@@ -1073,7 +1041,7 @@ function TasksPageContent() {
           </div>
         </section>
       ) : groups.length === 0 ? (
-        <EmptyState title={filter === 'all' ? 'Nothing on the list' : `No ${filterLabel} tasks`} />
+        <EmptyState title={filter === 'all' ? 'No tasks here' : `No ${filterLabel} tasks`} />
       ) : (
         /* The planner. Each band is a day, or a course, with its name held in
            the left margin while its rows go past, the way the date sits at
@@ -1096,22 +1064,15 @@ function TasksPageContent() {
                     )}
                     <span className={group.tone === 'today' ? 'hl-swipe' : ''}>{group.label}</span>
                   </h2>
-                  <p className="m-0 mt-0.5 min-w-0 truncate font-serif text-[13px] italic text-muted">
+                  <p className="m-0 mt-0.5 min-w-0 truncate text-[13px] text-muted">
                     {group.sub}
                   </p>
-                  {group.tone === 'late' && (
-                    <p className="m-0 ml-auto shrink-0 lg:ml-0 lg:mt-2">
-                      <HandNote color="var(--warnSoft)" size={16} rotate={-3}>
-                        {group.tasks.length} to catch up
-                      </HandNote>
-                    </p>
-                  )}
                 </header>
 
                 <div className="min-w-0">
                   {group.tasks.length === 0 && (
-                    <p className="m-0 flex h-12 items-center pl-[11px] font-serif text-[14.5px] italic text-muted-soft">
-                      Nothing due. A clear day.
+                    <p className="m-0 flex h-12 items-center pl-[11px] font-serif text-[14.5px] text-muted">
+                      Nothing due.
                     </p>
                   )}
                   {group.tasks.map((task) => (
@@ -1135,7 +1096,7 @@ function TasksPageContent() {
                       onReschedule={snoozeTask}
                       onOpenEnded={openEndTask}
                       onSkip={skipTask}
-                      onDelete={(t) => deleteTask(t.id)}
+                      onDelete={deleteTask}
                     />
                   ))}
                   {addingFor && addingAt === group.key ? (
@@ -1153,7 +1114,7 @@ function TasksPageContent() {
                             group.key,
                           )
                         }
-                        className="flex h-10 w-full items-center gap-3 bg-transparent pl-[11px] text-left font-serif text-[13.5px] italic text-muted-soft transition-opacity hover:text-ink focus-visible:opacity-100 md:mouse:opacity-0 md:group-hover/band:opacity-100"
+                        className="flex h-10 w-full items-center gap-3 bg-transparent pl-[11px] text-left text-[13.5px] text-muted transition-opacity hover:text-ink focus-visible:opacity-100 md:mouse:opacity-0 md:group-hover/band:opacity-100"
                       >
                         <span
                           aria-hidden
@@ -1179,7 +1140,7 @@ function TasksPageContent() {
 
       {/* Every one of these is bound. The line used to offer X and undo with
           nothing behind either, which is a worse lie than saying nothing. */}
-      <p className="key-hint mt-4 px-1 font-mono text-[11px] text-muted-soft">
+      <p className="key-hint mt-4 px-1 text-[12px] text-muted">
         ↑↓ move · X select · Enter open · N new · S sort · Z undo
       </p>
 
@@ -1231,9 +1192,6 @@ function TasksPageContent() {
             <h3 className="mt-0 mb-1.5 font-serif font-medium text-[22px] tracking-[-0.01em]">
               Edit task
             </h3>
-            <p className="mt-0 mb-4 text-[13px] text-muted font-serif italic">
-              Keep the assignment details current.
-            </p>
 
             {/* Title and notes are one sheet of paper with a ruled line
                 between them, not a field and a second field bolted under it. */}
@@ -1253,15 +1211,14 @@ function TasksPageContent() {
               <textarea
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
-                placeholder="Notes, a page reference, what it is really asking for"
+                placeholder="Notes, for example the page numbers"
                 rows={4}
                 className="w-full resize-none rounded-b-[10px] border-0 bg-transparent px-4 pb-3 pt-2.5 text-sm leading-relaxed text-ink outline-none"
               />
             </div>
 
-            <div className="mt-2.5 grid grid-cols-[1fr_auto] gap-2">
+            <div className="mt-2.5">
               <SelectField
-                className="min-w-0 flex-1"
                 ariaLabel="Course"
                 value={editCourseId}
                 onChange={setEditCourseId}
@@ -1271,21 +1228,6 @@ function TasksPageContent() {
                   label: course.name,
                 }))}
               />
-              <button
-                type="button"
-                onClick={() => setEditHigh((v) => !v)}
-                aria-pressed={editHigh}
-                className="flex items-center gap-2 bg-transparent px-1 py-2"
-              >
-                <span className="scribble-box flex h-4 w-4 items-center justify-center">
-                  {editHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-                </span>
-                <span
-                  className={`font-hand text-[15px] ${editHigh ? 'text-priority' : 'text-muted-soft'}`}
-                >
-                  !! high
-                </span>
-              </button>
             </div>
 
             <div className="mt-2.5">
@@ -1294,6 +1236,7 @@ function TasksPageContent() {
                 onChange={setEditDue}
                 placeholder="Due date"
                 clearLabel="Open ended"
+                label="due date"
               />
             </div>
 
@@ -1342,65 +1285,6 @@ function TasksPageContent() {
         const subtasks = viewingTask.subtasks ?? [];
         const done = subtasks.filter((item) => item.completed).length;
         const today = isoDate();
-        // Null until the recall rows have been read, and then nothing about
-        // recall is offered: keeping against a list that never arrived would
-        // be keeping blind. See useRecall.
-        const standing = recall ? recallOfTask(recall, viewingTask.id) : null;
-        const inRecall = standing?.kept ?? null;
-        const keptSteps = new Map(
-          (recall?.states ?? [])
-            .filter((state) => state.source === 'step' && state.task?.id === viewingTask.id)
-            .map((state) => [state.subtaskId, state]),
-        );
-        const unkeptTicked = recall
-          ? subtasks.filter((item) => item.completed && !keptSteps.has(item.id))
-          : [];
-
-        /** A list of concepts ticked "can do it fresh" is exactly what recall checks. */
-        async function keepSteps(task: Task) {
-          if (keeping) return;
-          setKeeping(true);
-          try {
-            const kept = await keepTickedSteps(
-              task,
-              new Set([...keptSteps.keys()].map((id) => `step:${task.id}:${id}`)),
-            );
-            notify(
-              `${kept} ${kept === 1 ? 'step' : 'steps'} kept. Each comes up to be done fresh from tomorrow, and one that has gone gets unticked.`,
-            );
-          } catch (error) {
-            console.error('Failed to keep the steps:', error);
-            notify(error instanceof Error ? error.message : 'Those steps were not kept.');
-          } finally {
-            setKeeping(false);
-          }
-        }
-
-        function copyBeforeReading(task: Task) {
-          claude.ask({
-            does: 'Claude asks you three questions this reading answers, has you guess each first, and keeps the questions for recall.',
-            prompt: beforeReadingPrompt({
-              courseId: task.courseId,
-              courseCode: course?.code ?? 'this course',
-              courseName: course?.name ?? '',
-              title: readingPrompt(task.title),
-              detail: task.description || undefined,
-            }),
-          });
-        }
-
-        async function keepWhole(task: Task, letGo: RecallItem | null) {
-          if (keeping) return;
-          setKeeping(true);
-          try {
-            await keepTask(task, letGo);
-          } catch (error) {
-            console.error('Failed to keep the task:', error);
-            notify(error instanceof Error ? error.message : 'That was not kept.');
-          } finally {
-            setKeeping(false);
-          }
-        }
 
         /** One step, whether it is sitting in a plain list or being carried. */
         const renderSubtask = (subtask: NonNullable<Task['subtasks']>[number]) => (
@@ -1426,21 +1310,6 @@ function TasksPageContent() {
             <span className="min-w-0 flex-1 text-[14px] leading-[1.45] text-ink">
               {subtask.title}
             </span>
-            {/* In recall: the last answer's mark, or the loop until it has
-                been asked. In the margin where the grip is not. */}
-            {keptSteps.has(subtask.id) && (
-              <span className="mt-[3px] shrink-0 opacity-70" title="Kept for recall">
-                {keptSteps.get(subtask.id)?.last ? (
-                  <VerdictMark
-                    verdict={keptSteps.get(subtask.id)!.last!.verdict}
-                    size={14}
-                    color={course?.color ?? 'var(--ink-soft)'}
-                  />
-                ) : (
-                  <RecallGlyph size={14} color={course?.color ?? 'var(--ink-soft)'} />
-                )}
-              </span>
-            )}
           </button>
         );
 
@@ -1456,11 +1325,12 @@ function TasksPageContent() {
               <div className="mx-auto mb-6 h-1 w-9 rounded-full bg-line-strong" />
 
               <div className="flex items-baseline gap-2.5">
-                <span className="eyebrow shrink-0" style={{ color: course?.color }}>
+                <span className="eyebrow flex shrink-0 items-center gap-2 !text-ink-soft">
+                  {course && <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: course.color }} />}
                   {course?.code ?? 'Task'}
                 </span>
                 {course && (
-                  <span className="min-w-0 flex-1 truncate font-serif text-[13px] italic text-muted">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
                     <span
                       className="hl-swipe"
                       style={
@@ -1484,23 +1354,15 @@ function TasksPageContent() {
                   viewingTask.completedVia === 'skip' ? (
                     <Stamp style={{ color: 'var(--muted)' }}>Skipped</Stamp>
                   ) : (
-                    <Stamp style={course ? { color: course.color } : undefined}>Done</Stamp>
+                    <Stamp>Done</Stamp>
                   )
                 ) : (
                   <>
-                    {viewingTask.priority === 'high' && (
-                      <span
-                        className="font-hand inline-block text-[16px] font-semibold tracking-wide text-priority"
-                        style={{ transform: 'rotate(-3deg)' }}
-                      >
-                        !! high
-                      </span>
-                    )}
                     {viewingTask.dueDate ? (
                       <DueDateBadge dueDate={viewingTask.dueDate} exam={viewingTask.kind === 'exam'} size="md" />
                     ) : (
                       /* No date is a state the task is in, not a blank. */
-                      <span className="font-serif text-[13px] italic text-muted">
+                      <span className="text-[13px] text-muted">
                         open ended
                       </span>
                     )}
@@ -1523,49 +1385,9 @@ function TasksPageContent() {
                 )}
               </div>
 
-              {/* A reading not read yet can be gone into with questions, the
-                  ones it answers, which then come back in recall. */}
-              {!viewingTask.completed && looksLikeReading(viewingTask) && (
-                <button
-                  type="button"
-                  onClick={() => copyBeforeReading(viewingTask)}
-                                    className="hand-underline mt-3 bg-transparent px-0.5 font-serif text-[13px] text-ink"
-                >
-                  Questions before you read
-                </button>
-              )}
-
               {/* The note this task is studied from, and the way back in. */}
               <TaskNoteLine taskId={viewingTask.id} />
               <TaskQuizLine taskId={viewingTask.id} />
-
-              {/* Where a finished task stands in recall, in one line; or, for
-                  one that is not in it, the word that keeps it. An open task
-                  is still being done and is not asked about yet. */}
-              {viewingTask.completed &&
-                recall &&
-                (inRecall ? (
-                  <p className="m-0 mt-3 flex flex-wrap items-center gap-x-2 font-serif text-[13px] italic text-muted">
-                    <RecallGlyph size={13} color={course?.color ?? 'var(--muted)'} />
-                    <span>
-                      in recall ·{' '}
-                      {inRecall.last
-                        ? `${inRecall.last.verdict} ${daysAgoWords(inRecall.last.on, today)}`
-                        : 'not asked yet'}
-                      {' · '}
-                      {inRecall.due ? 'due now' : `next ${whenWords(inRecall.dueOn, today)}`}
-                    </span>
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={keeping}
-                    onClick={() => keepWhole(viewingTask, standing?.letGo ?? null)}
-                    className="hand-underline mt-3 bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-40"
-                  >
-                    {standing?.letGo ? 'Bring this back into recall' : 'Keep this for recall'}
-                  </button>
-                ))}
 
               {viewingTask.description && (
                 <p className="mb-0 mt-5 whitespace-pre-wrap font-serif text-[15px] leading-[1.7] text-ink-soft">
@@ -1576,20 +1398,6 @@ function TasksPageContent() {
               <div className="mt-8">
                 <div className="flex items-baseline gap-2 border-b border-line pb-2">
                   <p className="eyebrow m-0">Subtasks</p>
-                  {/* Ticked steps on a list of concepts are claims to be able
-                      to do each one fresh; keeping them is how the claim gets
-                      checked. Offered only while there are ticked steps not
-                      yet kept. */}
-                  {unkeptTicked.length > 0 && (
-                    <button
-                      type="button"
-                      disabled={keeping}
-                      onClick={() => keepSteps(viewingTask)}
-                      className="hand-underline ml-2 bg-transparent px-0.5 font-serif text-[12.5px] italic text-ink-soft disabled:opacity-40"
-                    >
-                      keep {unkeptTicked.length} ticked for recall
-                    </button>
-                  )}
                   {subtasks.length > 0 && (
                     <span className="tnum ml-auto font-mono text-[11px] text-muted">
                       {done}/{subtasks.length}
@@ -1638,9 +1446,9 @@ function TasksPageContent() {
                   <input
                     value={subtaskDraft}
                     onChange={(event) => setSubtaskDraft(event.target.value)}
-                    placeholder="one more step…"
+                    placeholder="Add a step"
                     aria-label="New subtask"
-                    className="min-w-0 flex-1 border-0 bg-transparent font-serif text-[14px] italic text-ink outline-none placeholder:text-muted-soft"
+                    className="min-w-0 flex-1 border-0 bg-transparent font-serif text-[14px] text-ink outline-none placeholder:text-muted"
                   />
                   <button
                     type="submit"
@@ -1652,22 +1460,20 @@ function TasksPageContent() {
                 </form>
               </div>
 
-              <p className="mb-0 mt-7">
-                <HandNote color="var(--muted-soft)" size={16} rotate={-1.5}>
-                  added {formatRelativeDate(isoDate(new Date(viewingTask.createdAt)))}
+              <p className="mb-0 mt-7 text-[12.5px] text-muted">
+                  Added {formatRelativeDate(logicalDateOf(new Date(viewingTask.createdAt)))}
                   {viewingTask.completedAt
                     ? ` · ${viewingTask.completedVia === 'skip' ? 'skipped' : 'finished'} ${formatRelativeDate(
-                        isoDate(new Date(viewingTask.completedAt)),
+                        logicalDateOf(new Date(viewingTask.completedAt)),
                       )}`
                     : ''}
-                </HandNote>
               </p>
 
-              {/* The three things a task can become. Done is the work done;
+              {/* The things a task can become. Done is the work done;
                   Skip takes it off the list without claiming it was, so
                   nothing that counts finished work ever counts it; a finished
                   or skipped task can be put back. */}
-              <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-serif text-[13.5px]">
+              <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-serif text-[13.5px] touch:mt-6 touch:gap-y-6">
                 {viewingTask.completed ? (
                   <button
                     type="button"
@@ -1698,13 +1504,25 @@ function TasksPageContent() {
                         void skipTask(viewingTask);
                         setViewingTask(null);
                       }}
-                      title="Off the list without being done. It never counts as work read or studied."
+                      title="Takes it off the list. It is not counted as finished."
                       className="hand-underline bg-transparent px-0.5 text-ink-soft"
                     >
                       Skip it
                     </button>
                   </>
                 )}
+                {/* On a phone a delete was only a swipe on the row, which
+                    nothing on screen says. It can be undone like the rest. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void deleteTask(viewingTask);
+                    setViewingTask(null);
+                  }}
+                  className="hand-underline ml-auto bg-transparent px-0.5 text-warn"
+                >
+                  Delete
+                </button>
               </p>
 
               <div className="mt-5 flex gap-2.5">
@@ -1735,7 +1553,7 @@ function TasksPageContent() {
                     }}
                     className="flex-1 rounded-[10px] bg-primary py-3.5 text-sm font-medium text-primary-contrast"
                   >
-                    Start focus
+                    Start timer
                   </button>
                 )}
               </div>
@@ -1769,7 +1587,7 @@ function TasksPageContent() {
             />
             <SortChoice
               label="Sort by"
-              options={SORT_MODES.map((v) => ({ v, l: SORT_WORDS[v] }))}
+              options={sortModes.map((v) => ({ v, l: SORT_WORDS[v] }))}
               value={sortMode}
               onPick={(v) => setSortMode(v)}
             />
@@ -1809,9 +1627,8 @@ function TasksPageContent() {
           />
           <section className="relative w-full rounded-t-3xl bg-bg px-6 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] animate-slide-up md:mx-auto md:max-w-xl">
             <div className="mx-auto mb-6 h-1 w-9 rounded-full bg-line-strong" />
-            <p className="eyebrow m-0">Keyboard</p>
-            <h2 className="mb-0 mt-2 font-serif text-[24px] font-medium tracking-[-0.01em]">
-              Shortcuts
+            <h2 className="m-0 font-serif text-[24px] font-medium tracking-[-0.01em]">
+              Keyboard shortcuts
             </h2>
             <ul className="mb-0 mt-5 list-none p-0">
               {(
@@ -1827,10 +1644,10 @@ function TasksPageContent() {
                   // sheet was rewritten to stop telling.
                   ...(active
                     ? [
-                        { k: 'P', l: 'Hold the running clock, or let it go' },
-                        { k: 'B', l: 'Take a break, or count a pause as one' },
-                        { k: 'K', l: 'Finish the session and log it' },
-                        { k: 'R', l: 'Reset this block or the sitting, after asking' },
+                        { k: 'P', l: 'Pause or resume the timer' },
+                        { k: 'B', l: 'Take a break' },
+                        { k: 'K', l: 'Finish and save the session' },
+                        { k: 'R', l: 'Start the block or the session again (asks first)' },
                       ]
                     : []),
                   { k: 'Z', l: 'Undo the last change, a tick included' },
@@ -1900,19 +1717,16 @@ function SortChoice<T extends string>({
 function TasksPageFallback() {
   return (
     <PageShell>
-      <LoadingIndicator compact label="Loading your tasks" className="mb-6" />
+      <LoadingIndicator compact label="Loading" className="mb-6" />
     </PageShell>
   );
 }
 
 function EmptyState({ title }: { title: string }) {
-  const prompt = title.includes('courses') 
-    ? 'The page is blank. Add a course to begin...' 
-    : 'The page is blank. Jot down what\'s next...';
   return (
     <div className="py-16 text-center">
-      <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        {prompt}
+      <p className="m-0 font-serif text-[16px] text-muted">
+        {title}.
       </p>
     </div>
   );

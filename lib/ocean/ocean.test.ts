@@ -14,11 +14,10 @@ import { landmarkOf, landmarksInView } from './landmarks';
 import { vortexSpecies } from './vortex';
 import { weatherHaze, weatherOf, weatherOfDay, weatherReach } from './weather';
 import { outcropAtSlot, outcropsInView } from './outcrop';
-import { hourMark, legAt, legMark, minuteAt, PLACES, routeLine, routeOf } from './places';
+import { hourMark, legAt, legMark, minuteAt, PLACES, routeOf } from './places';
 import { FISH_BUDGET, FISH_FLOOR, POOL_SIZE } from './pool';
 import { wallReach } from './walls';
 import { drained } from './palette';
-import { diveRecap } from './recap';
 import { generationOf, seasonOf } from './season';
 import { populationAt, spawnAt, visitorsAt } from './schedule';
 import { BREAK_PACE } from '../wood/clock';
@@ -200,23 +199,6 @@ test('an event is under way exactly across its own span', () => {
     }
   }
   assert.fail('no event found to check');
-});
-
-test('the recap names an animal that really swam by, the same every time', () => {
-  const key = oceanKey('rc', 1_700_000_000_000);
-  const a = diveRecap(key, courseKey('rc'), 70 * 60);
-  const b = diveRecap(key, courseKey('rc'), 70 * 60);
-  assert.deepEqual([a.meters, a.zone, a.notable?.id, a.event], [b.meters, b.zone, b.notable?.id, b.event]);
-  assert.equal(a.zone, 'midnight');
-  assert.ok(a.notable, 'nothing met in seventy minutes');
-  const biome = rollBiome(key, courseKey('rc'));
-  let seen = false;
-  for (let s = 0; s <= 70 * 60 && !seen; s++) seen = spawnAt(biome, s)?.id === a.notable!.id;
-  assert.ok(seen);
-  // It names something from the deepest water the session reached.
-  assert.equal(a.notable!.zone, 2);
-  // A session too short for anything is still a depth.
-  assert.equal(diveRecap(key, courseKey('rc'), 0).meters, 0);
 });
 
 test('spawnAt agrees with who is drawn on a full screen', () => {
@@ -993,20 +975,9 @@ test('the sea follows the calendar: a spring bloom, and a course\'s regulars tur
   assert.ok(fresh.every((n) => n === 1));
 });
 
-test('the long sitting in words: an hour in the margin, and the way it went on the sheet', () => {
+test('the long sitting in words: an hour in the margin', () => {
   assert.equal(hourMark(4, 6714.4), 'four hours · 6,714 m');
   assert.equal(hourMark(1, 520), 'one hour · 520 m');
-  const route = routeOf(oceanKey('words', 7), false);
-  // A short dive that stayed in one place has no route to tell.
-  assert.equal(routeLine(route, 10 * 60), null);
-  const line = routeLine(route, 9 * 3600)!;
-  assert.ok(line.startsWith(`from ${route[0].place.name}`), line);
-  const last = route[legAt(route, 9 * 3600)].place.name;
-  assert.ok(line.endsWith(`to ${last}`), line);
-  assert.match(line, / down past /);
-  // And the recap carries it.
-  const recap = diveRecap(oceanKey('words', 7), courseKey('words'), 9 * 3600);
-  assert.equal(recap.route, line);
 });
 
 test('the tank hears the place: a seep fizzes, a vent field roars, a slide of silt rumbles while it passes', async () => {

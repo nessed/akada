@@ -2,7 +2,6 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import { MarkdownReader } from './MarkdownReader';
 import { getMarkdownHeadings } from './markdown-outline';
@@ -68,7 +67,7 @@ interface Props {
   startAt?: string;
   /** The section it picked up in from the shelf, said once on the way in. */
   resumedAt?: string;
-  /** A whole read, at this reader's pace. */
+  /** A whole read, from the note's length. */
   minutes: number;
   courses: Course[];
   onSay: (text: string) => void;
@@ -119,7 +118,7 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
   const words = useMemo(() => wordCount(note.markdown), [note.markdown]);
   const [placed, setPlaced] = useState(false);
   const [resumeChip, setResumeChip] = useState(resumedAt ?? '');
-  const timing = useReadThrough({ note, words, progress, enabled: placed, onRead });
+  useReadThrough({ note, words, progress, enabled: placed, onRead });
   const minutesLeft = Math.round(minutes * (1 - progress));
   const activeIndex = sections.findIndex((s) => s.id === activeId);
   const activeTitle = activeIndex >= 0 ? sections[activeIndex].text : '';
@@ -563,19 +562,21 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
             <span className="nf-section" key={activeTitle || note.title}>{activeTitle || note.title}</span>
           </div>
           <div className="nf-bar-side nf-tools">
-            <FocusClock course={course} timing={timing} />
+            <FocusClock course={course} />
             <StudyThis note={note} courses={courses} onSay={onSay} raised compact />
             <span className="nf-sep" aria-hidden />
             <button type="button" className="nf-tool" aria-pressed={focusPrefs.spot} onClick={() => updatePrefs({ spot: !focusPrefs.spot })} title="Spotlight the section you're on (D)" aria-label="Spotlight">
               <Icon name="spot" size={17} />
+              <span className="tool-word">Spotlight</span>
             </button>
             <button type="button" className="nf-tool" aria-pressed={focusPrefs.lamp} onClick={() => updatePrefs({ lamp: !focusPrefs.lamp })} title={onNight ? 'Daylight (L)' : 'Under the lamp (L)'} aria-label={onNight ? 'Daylight' : 'Lamp'}>
               <Icon name={onNight !== focusPrefs.lamp ? 'sun' : 'lamp'} size={16} />
+              <span className="tool-word">{onNight !== focusPrefs.lamp ? 'Day' : 'Night'}</span>
             </button>
-            <button type="button" className="nf-tool" aria-pressed={pen === 'trace'} onClick={() => onPen(pen === 'trace' ? 'off' : 'trace')} title="Trace: a pen run along the lines lights them as you read (T)" aria-label="Trace with a pen">
+            <button type="button" className="nf-tool nf-pen" aria-pressed={pen === 'trace'} onClick={() => onPen(pen === 'trace' ? 'off' : 'trace')} title="Trace: a pen run along the lines lights them as you read (T)" aria-label="Pen trace">
               <Icon name="trace" size={16} />
             </button>
-            <button type="button" className="nf-tool" aria-pressed={pen === 'highlight'} onClick={() => onPen(pen === 'highlight' ? 'off' : 'highlight')} title="Highlighter: run the pen over words to mark them, tap a mark to take it off (H)" aria-label="Highlighter">
+            <button type="button" className="nf-tool nf-pen" aria-pressed={pen === 'highlight'} onClick={() => onPen(pen === 'highlight' ? 'off' : 'highlight')} title="Highlighter: run the pen over words to mark them, tap a mark to take it off (H)" aria-label="Pen mark">
               <Icon name="highlight" size={16} />
             </button>
             <span className="nf-size" role="group" aria-label="Text size">
@@ -612,12 +613,12 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
               />
               <footer className="nf-end">
                 <HandCheck size={24} />
-                <HandNote size={22} rotate={-2}>that’s the lot</HandNote>
+                <p className="nf-sat">The end</p>
                 <SatFor />
                 <div className="nf-end-actions">
                   {nextNote && nextNote.id !== note.id && (
                     <button type="button" className="btn btn-ghost" onClick={onNext}>
-                      Next on the pile: <span className="nf-next-title">{nextNote.title}</span> →
+                      Next note: <span className="nf-next-title">{nextNote.title}</span> →
                     </button>
                   )}
                   <button type="button" className="btn" onClick={leave}>Leave focus</button>
@@ -649,7 +650,7 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
 
         {resumeChip && (
           <div className="nf-resume" role="status">
-            <span>picked up in <em>{resumeChip}</em></span>
+            <span>Started at <em>{resumeChip}</em></span>
             <button type="button" onClick={startFromTop}>Start from the top</button>
           </div>
         )}
@@ -658,10 +659,9 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
           {sections.length > 1 && (
             <span className="nf-count">{Math.max(1, activeIndex + 1)}<span>/</span>{sections.length}</span>
           )}
-          {timing && <span className="eyebrow nf-timing">timing this read</span>}
-          <HandNote size={20} rotate={-3} className="nf-left">
-            {progress >= 0.98 ? 'read through' : minutesLeft < 1 ? 'under a minute left' : `~ ${minutesLeft} min left`}
-          </HandNote>
+          <span className="nf-left text-[12.5px] text-muted">
+            {progress >= 0.98 ? 'Finished' : minutesLeft < 1 ? 'Under a minute left' : `About ${minutesLeft} min left`}
+          </span>
         </div>
       </div>
     </div>
@@ -690,7 +690,7 @@ const FocusArticle = memo(function FocusArticle({ markdown, title, collapsed, on
  * The clock in the bar: the sitting on the clock, in the course colour.
  * Starting one is StudyThis's, beside it.
  */
-function FocusClock({ course, timing }: { course?: { id: string; code: string; color: string }; timing: boolean }) {
+function FocusClock({ course }: { course?: { id: string; code: string; color: string } }) {
   const { active, focusSeconds, onBreak, hydrated } = useTimer();
   if (!hydrated) return null;
   if (active) {
@@ -699,7 +699,7 @@ function FocusClock({ course, timing }: { course?: { id: string; code: string; c
     const h = Math.floor(m / 60);
     const shown = h ? `${h}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
     return (
-      <span className="nf-clock" data-paused={active.isPaused || onBreak || undefined} title={onBreak ? 'On a break' : active.isPaused ? 'Held' : timing ? 'On the clock, timing this read' : 'On the clock'}>
+      <span className="nf-clock" data-paused={active.isPaused || onBreak || undefined} title={onBreak ? 'On a break' : active.isPaused ? 'Paused' : 'Timer on'}>
         <span className="nf-clock-dot" style={{ background: course?.color ?? 'var(--ink-soft)' }} aria-hidden />
         <span className="nf-clock-digits">{shown}</span>
       </span>
@@ -728,7 +728,7 @@ function SatFor() {
   if (minutes < 1) return null;
   return (
     <p className="nf-sat">
-      sat with it for <b>{minutes}</b> {minutes === 1 ? 'minute' : 'minutes'}
+      You read for <b>{minutes}</b> {minutes === 1 ? 'minute' : 'minutes'}
     </p>
   );
 }

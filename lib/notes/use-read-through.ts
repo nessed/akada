@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTasks } from '@/lib/data-hooks';
 import { useTimerState } from '@/lib/timer-context';
 import { AT_END, AT_TOP, CHECKPOINTS, advanceRun, finishRun, startRun, type ReadRun } from './reads';
@@ -73,7 +73,6 @@ export function useReadThrough({
   useEffect(() => {
     progressRef.current = progress;
   }, [progress]);
-  const [timing, setTiming] = useState(false);
 
   const id = note?.id;
   const taskDone = Boolean(note?.taskId && tasks.find((t) => t.id === note.taskId)?.completed);
@@ -87,21 +86,17 @@ export function useReadThrough({
     const run = readRun(id);
     if (run && (run.sessionId !== sessionId || taskDone)) {
       removeStore(runKey(id));
-      setTiming(false);
       return;
     }
     if (!run) {
       if (onTask && sessionId && progress < AT_TOP) {
         saveRun(id, startRun(sessionId));
-        setTiming(true);
       }
       return;
     }
-    setTiming(true);
     const moved = advanceRun(run, progress, 0);
     if (progress >= AT_END) {
       removeStore(runKey(id));
-      setTiming(false);
       const read = finishRun(moved, words, new Date().toISOString());
       if (read) onReadRef.current(read);
       return;
@@ -120,7 +115,4 @@ export function useReadThrough({
     }, TICK_MS);
     return () => window.clearInterval(timer);
   }, [id, enabled, counting, sessionId]);
-
-  /** Whether this note is being timed right now. */
-  return Boolean(id && enabled && sessionId && timing);
 }

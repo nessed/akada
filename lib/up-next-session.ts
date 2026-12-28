@@ -2,7 +2,6 @@ import type { WeakPoint } from './data/types';
 import { HABIT_MIN_BLOCKS, hourLabel, roughMinutes, settled, usualStopOffset, type Habits } from './progression/habits';
 import { shiftDate } from './student-day';
 import type { UpNextCandidate } from './up-next';
-import { shortCode } from './up-next-copy';
 import { rankWeakPoints } from './weak-points';
 
 /**
@@ -16,9 +15,8 @@ import { rankWeakPoints } from './weak-points';
  * The length is the reader's own before it is anything else: the median of
  * their blocks on the course once there are enough of them, then of all their
  * blocks, then the length they last started from the popover, then 45. It is
- * shortened for three reasons and no others: a reading that needs less than
- * that to finish, an evening that has less than that left in it, and a return
- * after four quiet days, where a short first session is the one that happens.
+ * shortened for two reasons and no others: an evening that has less than that
+ * left in it, and a return after four quiet days, where a short first session is the one that happens.
  * Nothing here knows the daily goal, and nothing here shortens a session for
  * having met it: those would be reward and permission lines, and the session
  * is a plan, not a prize.
@@ -36,9 +34,6 @@ export const DEFAULT_BLOCK_MINUTES = 45;
 export const RETURN_MINUTES = 25;
 /** The usual stop only stands while there is this much evening before it. */
 const HABIT_STOP_MARGIN_MS = 15 * 60_000;
-/** A reading within five minutes of its estimate has already overrun it. */
-const READING_LEFT_MIN_SECONDS = 5 * 60;
-
 export { hourLabel };
 
 /**
@@ -92,24 +87,14 @@ export interface UpNextSession {
   /**
    * Why that length. `usual` the reader's own blocks; `last` the length last
    * started, before blocks settle; `return` capped for a first session back;
-   * `finishes` what the reading has left; `fits` what the evening has left.
+   * `fits` what the evening has left.
    */
-  basis: 'usual' | 'last' | 'return' | 'finishes' | 'fits';
+  basis: 'usual' | 'last' | 'return' | 'fits';
   /** "11pm", "midnight": when basis is 'fits' and the session ends by then. */
   stopLabel: string | null;
-  reading: {
-    pages: number;
-    pagesLeft: number;
-    pagesThisSession: number;
-    pagesPerHour: number;
-    /** The reader's own pace (the course's, or measured overall), not the shipped default. */
-    measured: boolean;
-    finishes: boolean;
-  } | null;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-const ceil5 = (n: number) => Math.ceil(n / 5) * 5;
 const floor5 = (n: number) => Math.floor(n / 5) * 5;
 
 /**
@@ -120,26 +105,20 @@ const floor5 = (n: number) => Math.floor(n / 5) * 5;
  *    rounded to five and held between 15 and 90. The same source the start
  *    popover opens on, so the two do not offer different lengths.
  * 2. A first session back is capped at 25. No copy names the gap.
- * 3. A paged reading knows what it has left: its pages at the reader's pace,
- *    less the time already on it. One within five minutes of its estimate has
- *    overrun it, and gets no estimate rather than a wrong one.
- * 4. Tonight, when known, caps it at the evening left, to the five below.
- * 5. The shortest of those, never under ten. `finishes` when the reading's
- *    time left is what set it (a tie with the usual or the evening goes to
- *    finishing, since the session does finish it and saying so is the more
- *    useful thing); `fits` when the evening alone set it. The stop is named
- *    only when the session ends by it: with under ten minutes left the floor
- *    runs past it, and "before midnight" beside a ten-minute Start would be
- *    false. The basis stays `fits`, so no other reason is claimed either.
+ * 3. Tonight, when known, caps it at the evening left, to the five below.
+ * 4. The shorter of those, never under ten. `fits` when the evening set it.
+ *    The stop is named only when the session ends by it: with under ten
+ *    minutes left the floor runs past it, and "before midnight" beside a
+ *    ten-minute Start would be false. The basis stays `fits`, so no other
+ *    reason is claimed either.
  *
- * Nothing but a paged reading gets an estimate: steps are mastery trackers,
- * and the app does not know how long a problem set takes.
+ * Nothing here guesses how long the work itself takes, a reading's pages
+ * included: the app does not know.
  */
 export function sizeSession(
-  c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>,
+  c: Pick<UpNextCandidate, 'course'>,
   ctx: {
     habits: Habits | null;
-    pace: { pagesPerHour: number; measured: boolean };
     tonight: Tonight | null;
     lastUsedMinutes: number | null;
     returning: boolean;
@@ -165,88 +144,40 @@ export function sizeSession(
     basis = 'return';
   }
 
-  let leftMin: number | null = null;
-  let reading: {
-    pages: number;
-    pagesLeft: number;
-    pagesPerHour: number;
-    measured: boolean;
-  } | null = null;
-  const task = c.task;
-  if (task && task.kind === 'reading' && task.pages) {
-    const pph = own?.pagesPerHour ?? ctx.pace.pagesPerHour;
-    if (Number.isFinite(pph) && pph > 0) {
-      const spent = Math.max(0, c.spentSeconds);
-      const leftSec = (task.pages / pph) * 3600 - spent;
-      if (leftSec >= READING_LEFT_MIN_SECONDS) {
-        reading = {
-          pages: task.pages,
-          pagesLeft: Math.max(1, Math.round(task.pages - (spent / 3600) * pph)),
-          pagesPerHour: pph,
-          measured: own?.pagesPerHour != null || ctx.pace.measured,
-        };
-        leftMin = ceil5(leftSec / 60);
-      }
-    }
-  }
-
   const fitMin = ctx.tonight ? floor5(ctx.tonight.minutesLeft) : null;
-  const left = leftMin ?? Infinity;
   const fit = fitMin ?? Infinity;
-  const minutes = Math.max(SESSION_FLOOR_MINUTES, Math.min(usualMin, left, fit));
-  if (leftMin != null && leftMin <= usualMin && leftMin <= fit) basis = 'finishes';
-  else if (fitMin != null && fitMin < usualMin && fitMin < left) basis = 'fits';
+  const minutes = Math.max(SESSION_FLOOR_MINUTES, Math.min(usualMin, fit));
+  if (fit < usualMin) basis = 'fits';
 
   return {
     minutes,
     basis,
     stopLabel: basis === 'fits' && ctx.tonight && minutes <= fit ? ctx.tonight.label : null,
-    reading: reading
-      ? {
-          ...reading,
-          pagesThisSession: Math.min(reading.pagesLeft, Math.round((reading.pagesPerHour * minutes) / 60)),
-          finishes: basis === 'finishes',
-        }
-      : null,
   };
 }
 
 /**
- * One line of the plan under the facts. `recall` names the course's cards in
- * today's recall queue (`code` is the course's short code, "MATH", ready for
- * the clause); `weak-point` one thing the reader keeps getting wrong in the
- * course, with where it is and no count; `pages` how far into a reading this
- * session goes, `spent` when some of it has already been read.
+ * One line of the plan under the facts: one thing the reader keeps getting
+ * wrong in the course, with where it is and no count.
  */
-export type PlanMove =
-  | { kind: 'recall'; count: number; code: string }
-  | { kind: 'weak-point'; summary: string; where: string | null }
-  | { kind: 'pages'; reading: NonNullable<UpNextSession['reading']>; spent: boolean };
-
-const PLAN_MOVES = 2;
+export type PlanMove = { kind: 'weak-point'; summary: string; where: string | null };
 
 /**
  * What the session starts with, at most two lines, in this order.
  *
- * Recall first, because retrieval is the best supported thing a session can
- * open with and the cards are right below. Then, when the work leads up to an
- * exam, one weak point to go at: the one tied to this task if there is one,
- * else the course's most missed, with its section and page and never how
- * many times, since a miss count beside the exam's name is the anxiety line
- * the design rules out. Then, for a reading, how many pages.
+ * When the work leads up to an exam, one weak point to go at: the one tied to
+ * this task if there is one, else the course's worst, with its section and
+ * page and never how many times, since a miss count beside the exam's name is
+ * the anxiety line the design rules out.
  *
  * These shape the session and never the order: the pick is settled before
- * any of them loads, so a recall queue arriving late cannot move it.
+ * any of them loads, so weak points arriving late cannot move it.
  */
 export function planFor(
   c: UpNextCandidate,
-  s: UpNextSession,
-  ctx: { recallQueue: { courseId: string }[]; weakPoints: WeakPoint[] | null },
+  ctx: { weakPoints: WeakPoint[] | null },
 ): PlanMove[] {
   const moves: PlanMove[] = [];
-
-  const count = ctx.recallQueue.filter((q) => q.courseId === c.course.id).length;
-  if (count > 0) moves.push({ kind: 'recall', count, code: shortCode(c.course.code) });
 
   if (c.piece && ctx.weakPoints) {
     const course = rankWeakPoints(ctx.weakPoints.filter((w) => w.status === 'open' && w.courseId === c.course.id));
@@ -258,9 +189,5 @@ export function planFor(
     }
   }
 
-  if (s.reading) {
-    moves.push({ kind: 'pages', reading: s.reading, spent: c.spentSeconds > 0 && s.reading.pagesLeft < s.reading.pages });
-  }
-
-  return moves.slice(0, PLAN_MOVES);
+  return moves;
 }

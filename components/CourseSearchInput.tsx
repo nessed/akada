@@ -80,7 +80,8 @@ export default function CourseSearchInput({
 
   // Until the catalog lands there is nothing to say about the query, and
   // "not in the catalog" would be a lie for the few milliseconds it takes.
-  const showList = open && !picked && Boolean(searchCatalog) && query.trim().length >= 2;
+  const searched = !picked && Boolean(searchCatalog) && query.trim().length >= 2;
+  const showList = open && searched && results.length > 0;
 
   // Clicking anywhere else closes the list without touching what was typed.
   useEffect(() => {
@@ -165,7 +166,7 @@ export default function CourseSearchInput({
         onKeyDown={handleKeyDown}
         ref={inputRef}
         placeholder="Search course code or name…"
-        className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong placeholder:not-italic placeholder:font-sans"
+        className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif text-ink outline-none focus:border-line-strong placeholder:not-italic placeholder:font-sans"
       />
 
       {showList && (
@@ -176,12 +177,10 @@ export default function CourseSearchInput({
             placeAbove ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'
           }`}
         >
-          {results.length === 0 ? (
-            <li className="px-4 py-3 font-serif text-[13px] italic text-muted-soft">
-              Not on the list. Type the code and the name, like &ldquo;CS 499 Topics in AI&rdquo;, then press Add.
-            </li>
-          ) : (
-            results.map((course, i) => (
+          <li role="presentation" className="border-b border-line px-4 py-2 text-[12px] text-muted">
+            LUMS courses
+          </li>
+          {results.map((course, i) => (
               <li key={course.code} role="none">
                 <button
                   id={`${listId}-${i}`}
@@ -200,22 +199,29 @@ export default function CourseSearchInput({
                   <span className="shrink-0 font-mono text-[12px] font-semibold text-ink">
                     {course.code}
                   </span>
-                  <span className="text-muted-soft" aria-hidden>
+                  <span className="text-muted" aria-hidden>
                     ·
                   </span>
                   <span className="min-w-0 flex-1 truncate font-serif text-[14px] text-ink-soft">
                     {course.title}
                   </span>
                   {typeof course.credits === 'number' && (
-                    <span className="shrink-0 font-mono text-[11px] text-muted-soft">
+                    <span className="shrink-0 font-mono text-[11px] text-muted">
                       {course.credits} cr
                     </span>
                   )}
                 </button>
               </li>
-            ))
-          )}
+            ))}
         </ul>
+      )}
+
+      {/* Under the field and not over it: a code on its own opens a box for
+          the name just below, and this used to cover it. */}
+      {searched && results.length === 0 && (
+        <p role="status" className="m-0 mt-2 text-[13px] leading-[1.45] text-muted">
+          Not in the LUMS list, so type it yourself: the code and the name, then press Add.
+        </p>
       )}
 
       {picked && (

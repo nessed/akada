@@ -28,7 +28,11 @@ export default function SoundMenu({ tank, night, accent }: Props) {
   /* A click plays or stops the tank, first time, because that click is the
      gesture the browser wants before it will make a sound. The volume is
      behind a press and hold (or a right click), so it is there but never
-     stands between the reader and the sea. */
+     stands between the reader and the sea.
+
+     A finger is not told about a hold, so for one a tap plays the tank and
+     opens the volume with it, and a tap on the open card's button closes it.
+     The card's own switch turns the sound off. */
   const holdRef = useRef<{ timer: number; fired: boolean }>({ timer: 0, fired: false });
   const startHold = () => {
     window.clearTimeout(holdRef.current.timer);
@@ -66,7 +70,7 @@ export default function SoundMenu({ tank, night, accent }: Props) {
 
   const ink = night ? '#EFE9DC' : 'var(--ink)';
   const soft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const faint = night ? '#958D7E' : 'var(--muted)';
+  const faint = night ? '#9C9484' : 'var(--muted)';
   const line = night ? '#3A352D' : 'var(--line)';
   const panel = night ? '#24211C' : 'var(--paper)';
 
@@ -112,8 +116,16 @@ export default function SoundMenu({ tank, night, accent }: Props) {
             holdRef.current.fired = false;
             return;
           }
-          if (open) setOpen(false);
-          else tank.toggle();
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          if (document.documentElement.dataset.input === 'touch') {
+            if (!tank.on) tank.toggle();
+            setOpen(true);
+            return;
+          }
+          tank.toggle();
         }}
         onPointerDown={startHold}
         onPointerUp={endHold}

@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Course, Task } from '@/lib/data';
-import { HABIT_MIN_BLOCKS, roughMinutes, settled } from '@/lib/progression';
-import { useProgression } from '@/lib/progression/use-progression';
+import { HABIT_MIN_BLOCKS, roughMinutes, settled } from '@/lib/progression/habits';
+import { useHabits } from '@/lib/use-habits';
 import { useTimerState } from '@/lib/timer-context';
 import { LENGTHS, nearestLength, readLastLength, writeLastLength } from '@/lib/timer-length';
+import { placeCalendar } from '@/lib/place-calendar';
 import { usePreferences } from '@/lib/preferences';
 import HandCheck from '@/components/notebook/HandCheck';
 
@@ -50,7 +51,7 @@ function isFixedLength(n: number): boolean {
 }
 
 function endsAt(minutes: number | null): ReactNode {
-  if (minutes == null) return 'no end';
+  if (minutes == null) return 'no limit';
   const d = new Date(Date.now() + minutes * 60_000);
   return (
     <>
@@ -85,7 +86,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
     setPrefs({ pomodoro: on });
     if (on) setMinutes(25);
   };
-  const { logged } = useProgression();
+  const habits = useHabits();
   const [minutes, setMinutes] = useState<number | null>(45);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -93,7 +94,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
   /* How long this reader's blocks on this course actually run, once there
      are enough of them to say. Read from the record without the sitting on
      the clock, so starting a second block does not move the figure. */
-  const usualHabit = target ? logged?.habits.byCourse.get(target.course.id) ?? null : null;
+  const usualHabit = target ? habits?.byCourse.get(target.course.id) ?? null : null;
   const usualBlock = usualHabit?.blocks ?? null;
   const usualMinutes = usualBlock && settled(usualBlock, HABIT_MIN_BLOCKS) ? roughMinutes(usualBlock.median) : null;
   /* Whole sittings stand in where there are not enough timed blocks to read,
@@ -114,24 +115,27 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
   }, [target, usualMinutes]);
 
   /* Placed against the anchor's box and then pulled back inside the viewport,
-     because a play mark near the right edge would otherwise open off screen. */
-  useEffect(() => {
-    if (!target?.anchor) {
+     because a play mark near the right edge would otherwise open off screen.
+     Its height is measured rather than guessed: it was taken for 300 and is
+     nearer 380, which put the Start button under the foot of a small phone. */
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!target?.anchor || !panel) {
       setPos(null);
       return;
     }
-    const rect = target.anchor.getBoundingClientRect();
+    const field = target.anchor.getBoundingClientRect();
     // Never wider than the screen less its two 12px margins: at 320 a fixed
     // 360 ran the lengths and the start button off the right edge.
     const width = Math.min(360, window.innerWidth - 24);
     const left = Math.min(
-      Math.max(12, rect.right - width),
+      Math.max(12, field.right - width),
       Math.max(12, window.innerWidth - width - 12),
     );
-    const below = rect.bottom + 8;
-    const top = below + 300 > window.innerHeight ? Math.max(12, rect.top - 308) : below;
+    const top = placeCalendar({ field, height: panel.offsetHeight, top: 0, bottom: window.innerHeight });
     setPos({ top, left });
-  }, [target]);
+    // Turning the pomodoro on, or a longer line of words, makes it taller.
+  }, [target, minutes, pomodoro, usualMinutes]);
 
   useEffect(() => {
     if (!target) return;
@@ -161,7 +165,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, minutes, onClose]);
 
-  if (!target || !pos) return null;
+  if (!target?.anchor) return null;
 
   const { task, course } = target;
   /* The length the caller sized, when it is not one of the fixed three: one
@@ -186,8 +190,9 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
       ref={panelRef}
       role="dialog"
       aria-label="Start timer"
-      className={`fixed ${raised ? 'z-[85]' : 'z-50'} w-[min(360px,calc(100vw-24px))] animate-fade-in rounded-[14px] border border-line bg-paper p-5 shadow-[0_8px_20px_rgba(57,48,36,.12)]`}
-      style={{ top: pos.top, left: pos.left }}
+      data-holds-page
+      className={`fixed ${raised ? 'z-[85]' : 'z-50'} w-[min(360px,calc(100vw-24px))] max-h-[calc(100dvh-16px)] animate-fade-in overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-paper p-5 shadow-[0_8px_20px_rgba(57,48,36,.12)]`}
+      style={pos ?? { top: 0, left: 0, visibility: 'hidden' }}
     >
       <p className="eyebrow m-0">Start timer</p>
 
@@ -198,7 +203,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
           style={{ background: course.color }}
         />
         <span className="min-w-0 flex-1">
-          <span className="eyebrow block" style={{ color: course.color }}>
+          <span className="eyebrow block !text-ink-soft">
             {course.code}
           </span>
           <span className="mt-0.5 block truncate text-[14px] text-ink">
@@ -245,12 +250,12 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
         </button>
       </div>
 
-      <p className="m-0 mt-2 font-serif text-[12.5px] italic text-muted-soft">
+      <p className="m-0 mt-2 text-[12.5px] text-muted">
         {endsAt(minutes)}
         {usualMinutes != null && (
           <>
             {' · '}
-            <span className="font-serif italic">
+            <span className="font-serif">
               your {course.code} {usualNoun} run about {usualMinutes} min
             </span>
           </>
@@ -273,9 +278,9 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-medium text-ink">Pomodoro</span>
-          <span className="mt-0.5 block font-serif text-[12px] italic text-muted">
+          <span className="mt-0.5 block text-[12px] text-muted">
             {pomodoro && minutes == null ? (
-              'needs a length: untimed has no end to roll over at'
+              'Choose a length to use the pomodoro'
             ) : pomodoro ? (
               <>
                 breaks of{' '}
@@ -286,7 +291,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
                 <span className="font-mono text-[11px] not-italic tabular-nums">{roundsPerSet}</span>
               </>
             ) : (
-              'blocks and breaks roll on by themselves'
+              'Blocks and breaks start by themselves'
             )}
           </span>
         </span>
@@ -303,12 +308,12 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
         {minutes == null ? 'Start untimed' : `Start ${minutes} min`}
       </button>
 
-      <p className="key-hint m-0 mt-2.5 text-center font-mono text-[11px] text-muted-soft">
+      <p className="key-hint m-0 mt-2.5 text-center font-mono text-[11px] text-muted">
         {target.minutes !== undefined
-          ? "Enter starts with Up next's length"
+          ? "Press Enter to start"
           : usualMinutes != null
-            ? 'Enter starts with your usual length'
-            : 'Enter starts with the last used length'}
+            ? 'Press Enter to start'
+            : 'Press Enter to start'}
       </p>
     </div>
   );

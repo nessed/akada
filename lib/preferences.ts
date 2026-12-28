@@ -19,12 +19,6 @@ export type PaperTone = 'warm' | 'paper' | 'stone' | 'white' | 'night';
 export type HeadingFont = 'cormorant' | 'fraunces' | 'lora' | 'merriweather';
 export type Density = 'cozy' | 'comfy' | 'compact';
 export type PrimaryAccent = 'classic' | 'green';
-/**
- * The drawings StudyFan can make. The timer only uses 'ocean', the deep
- * (lib/ocean); the others are for the landing page and the retired wood.
- */
-export type TimerDrawing = 'tree' | 'jelly' | 'ocean' | 'wood';
-
 export interface Preferences {
   paperTone: PaperTone;
   headingFont: HeadingFont;
@@ -37,7 +31,7 @@ export interface Preferences {
    */
   sessionSound: boolean;
   /**
-   * The small sounds under a finger: wood for a tap or a tick, a bubble for
+   * The small sounds under a finger: wood for a tick or a switch, a bubble for
    * something turned on, paper for something put away (lib/sounds.ts).
    * Separate from the chime, which has something to announce; these only
    * answer a press, and a reader can want one without the other.
@@ -60,13 +54,6 @@ export interface Preferences {
   longBreakMinutes: number;
   /** With rounds on, whether the next block runs on its own once a break is up. */
   autoStartBlocks: boolean;
-  hideWeekends: boolean;
-  /**
-   * Whether a goal met or a milestone crossed is marked with a stamp, paper
-   * scraps and a note (components/Celebrations.tsx). Off, the crossing is
-   * still noted on the device, just not shown.
-   */
-  celebrations: boolean;
   /**
    * Derived, never set directly: true exactly when the chosen paper is the
    * night tone. Kept on the record so anything that wants to know whether the
@@ -74,14 +61,11 @@ export interface Preferences {
    * still round-trips through the stored JSON older builds wrote.
    */
   darkMode: boolean;
-  /** Hour (0-9) at which "today" rolls over into tomorrow. */
-  dayEndingHour: number;
   /**
-   * Whether the log sheet opens with "Add a note" folded open. A layout
-   * choice, remembered from the last time the reader opened or closed it;
-   * not an explanation, so not a dismissed flag.
+   * Hour (0-11) at which "today" rolls over into tomorrow. A copy of the
+   * account's: set it through chooseDayEnd in lib/day-end.ts.
    */
-  logNotesOpen: boolean;
+  dayEndingHour: number;
 }
 
 const DEFAULTS: Preferences = {
@@ -101,11 +85,8 @@ const DEFAULTS: Preferences = {
   roundsPerSet: 4,
   longBreakMinutes: 15,
   autoStartBlocks: false,
-  hideWeekends: false,
-  celebrations: true,
   darkMode: true,
   dayEndingHour: 0,
-  logNotesOpen: false,
 };
 
 const STORAGE_KEY = 'akada.preferences.v1';
@@ -138,10 +119,6 @@ function sanitizePreferences(value: unknown): Preferences {
     sessionSound:
       typeof parsed.sessionSound === 'boolean' ? parsed.sessionSound : DEFAULTS.sessionSound,
     uiSounds: typeof parsed.uiSounds === 'boolean' ? parsed.uiSounds : DEFAULTS.uiSounds,
-    hideWeekends:
-      typeof parsed.hideWeekends === 'boolean' ? parsed.hideWeekends : DEFAULTS.hideWeekends,
-    celebrations:
-      typeof parsed.celebrations === 'boolean' ? parsed.celebrations : DEFAULTS.celebrations,
     breakMinutes: BREAK_MINUTE_VALUES.includes(Number(parsed.breakMinutes))
       ? Number(parsed.breakMinutes)
       : DEFAULTS.breakMinutes,
@@ -164,8 +141,6 @@ function sanitizePreferences(value: unknown): Preferences {
       typeof parsed.dayEndingHour === 'number' && parsed.dayEndingHour >= 0 && parsed.dayEndingHour <= DAY_ENDING_HOUR_MAX
         ? Math.round(parsed.dayEndingHour)
         : DEFAULTS.dayEndingHour,
-    logNotesOpen:
-      typeof parsed.logNotesOpen === 'boolean' ? parsed.logNotesOpen : DEFAULTS.logNotesOpen,
   };
 }
 
@@ -211,8 +186,8 @@ interface ToneTokens {
 const DAY_INK = {
   ink: '#1A1714',
   inkSoft: '#4B4640',
-  muted: '#8C8576',
-  mutedSoft: '#B5AE99',
+  muted: '#6A6456',
+  mutedSoft: '#807969',
 } as const;
 
 export const PAPER_TONES: Record<PaperTone, ToneTokens> = {
@@ -290,8 +265,8 @@ export const PAPER_TONES: Record<PaperTone, ToneTokens> = {
     lineStrong: '#4A4438',
     ink: '#EFE9DC',
     inkSoft: '#C8C0B0',
-    muted: '#958D7E',
-    mutedSoft: '#6B6459',
+    muted: '#9C9484',
+    mutedSoft: '#7F776A',
     glowA: 'rgba(196, 168, 106, 0.07)',
     glowB: 'rgba(138, 120, 92, 0.05)',
     desk: '#110F0D',
@@ -312,7 +287,7 @@ export const PAPER_TONES: Record<PaperTone, ToneTokens> = {
  * hand-drawn underline, which was stroked in daylight ink; and the scrim.
  */
 /** The hand-drawn underline in the night paper's light ink. */
-export const NIGHT_UNDERLINE =
+const NIGHT_UNDERLINE =
 "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'><path d='M2 5 Q40 2 80 4 T160 5 T198 4' stroke='%23EFE9DC' stroke-width='1.4' fill='none' stroke-linecap='round' opacity='0.55'/></svg>\")";
 
 const NIGHT_TOKENS: Record<string, string> = {
@@ -327,7 +302,7 @@ const NIGHT_TOKENS: Record<string, string> = {
   '--slate-tint': '#363736',
   '--mauve-tint': '#3D3536',
 
-  '--warn': '#CC8462',
+  '--warn': '#D28D6B',
   '--warn-soft': '#C9A96B',
   '--warn-tint': '#413026',
   '--priority': '#D89184',

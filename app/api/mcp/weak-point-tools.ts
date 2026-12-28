@@ -9,8 +9,11 @@ import {
   inSection,
   rankWeakPoints,
 } from '@/lib/weak-points';
-import { mcpSupabase } from './_shared';
+import { mcpSupabase, readStudentSettings } from './_shared';
 import {
+  COURSE_NOT_THEIRS,
+  idParam,
+  NO_TERM,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -27,8 +30,7 @@ import {
  * pages it comes from; the same confusion found again counts against the row
  * already there (lib/weak-points.ts has the rule). The student sees them on
  * the course page and, with an exam a week out, on Today; an assistant reads
- * them back with get_weak_points to know what to drill before the exam, and
- * delete_weak_points removes ones that should never have been logged.
+ * them back with get_weak_points to know what to drill before the exam.
  */
 
 
@@ -90,30 +92,32 @@ function shape(row: WeakPointRow, quizTitles: Map<string, string>, taskTitles: M
 /* ── Inputs ─────────────────────────────────────────────────────────── */
 
 const WeakPointItem = z.object({
-  section: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('Where it is in the material, as the book or slides number it: "1.3". Empty if unknown.'),
-  page_ref: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('The pages to reread: "p.22-24". Empty if unknown.'),
-  summary: z.string().trim().min(1).max(WEAK_POINT_SUMMARY_MAX).describe('One line on what the student gets wrong: "Swaps the 3 core values with the 3 objectives".'),
-  confusion: z.string().trim().max(WEAK_POINT_CONFUSION_MAX).optional().describe('The two things being mixed up, "core values vs objectives". This is what repeats are matched on, so name them the same way each time.'),
-  error_type: z.enum(WEAK_POINT_ERROR_TYPES),
+  section: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('e.g. "1.3"'),
+  page_ref: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('e.g. "p.22-24"'),
+  summary: z.string().trim().min(1).max(WEAK_POINT_SUMMARY_MAX).describe('One line on what goes wrong.'),
+  confusion: z.string().trim().max(WEAK_POINT_CONFUSION_MAX).optional().describe('"X vs Y", worded the same way each time.'),
+  error_type: z
+    .enum(WEAK_POINT_ERROR_TYPES)
+    .describe(
+      'concept: the idea itself. assumption: used where it does not hold. algebra: the working. graph: read or drawn wrong. evidence: weak support. command_word: answered a different question. careless: a slip.',
+    ),
 });
 
 export const RecordWeakPointsInput = z.object({
-  course_id: z.string().uuid(),
-  quiz_id: z.string().uuid().optional(),
-  task_id: z.string().uuid().optional(),
+  course_id: idParam(),
+  quiz_id: idParam().optional(),
+  task_id: idParam().optional(),
   items: z.array(WeakPointItem).min(1).max(30),
 });
 
 export const GetWeakPointsInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam().optional(),
   status: z.enum(['open', 'fixed', 'all']).default('open'),
   section: z.string().trim().max(WEAK_POINT_REF_MAX).optional().describe('Only this section and the ones under it: "1" takes 1.3.'),
   limit: z.number().int().min(1).max(200).default(50),
 });
 
-export const WeakPointIdInput = z.object({ id: z.string().uuid() });
-
-export const DeleteWeakPointsInput = z.object({ ids: z.array(z.string().uuid()).min(1).max(200) });
+export const WeakPointIdInput = z.object({ id: idParam() });
 
 /* ── Tools ──────────────────────────────────────────────────────────── */
 
@@ -125,7 +129,7 @@ export async function recordWeakPointsTool(
   try {
     const course = await supabase.from('courses').select('id, code').eq('id', course_id).eq('user_id', token.userId).maybeSingle();
     if (course.error) return queryFailed('record_weak_points', 'course lookup', course.error, 'Akada could not look up that course.');
-    if (!course.data) return toolError('That course is not one of the student’s. Find it with find_course and use the id it returns.');
+    if (!course.data) return toolError(COURSE_NOT_THEIRS);
     if (quiz_id) {
       const { data, error } = await supabase.from('quizzes').select('id, course_id').eq('id', quiz_id).eq('user_id', token.userId).maybeSingle();
       if (error) return queryFailed('record_weak_points', 'quiz lookup', error, 'Akada could not look up that quiz.');
@@ -145,6 +149,13 @@ export async function recordWeakPointsTool(
     const touched = new Set<string>();
     const now = new Date().toISOString();
     const recorded: { id: string; summary: string; times_missed: number; outcome: 'new' | 'repeat' | 'reopened' | 'same_as_above' }[] = [];
+
+    // One item is one write, so a failure part way leaves the first ones saved.
+    // Sent again whole, those would each count as missed once more.
+    const rest = () =>
+      recorded.length === 0
+        ? ' None of them were saved.'
+        : ` The first ${recorded.length === 1 ? 'item was' : `${recorded.length} items were`} saved. Send only the rest again, starting at “${items[recorded.length].summary}”: sending a saved one again counts it as missed twice.`;
 
     for (const item of items) {
       const confusion = item.confusion ?? '';
@@ -168,7 +179,7 @@ export async function recordWeakPointsTool(
           confusion: same.row.confusion || confusion || null,
         };
         const { error } = await supabase.from('weak_points').update(patch).eq('id', same.row.id).eq('user_id', token.userId);
-        if (error) return queryFailed('record_weak_points', 'weak point update', error, 'Akada could not update a weak point.');
+        if (error) return queryFailed('record_weak_points', 'weak point update', error, `Akada could not update a weak point.${rest()}`);
         Object.assign(same.row, patch);
         same.confusion = same.row.confusion ?? '';
         touched.add(same.row.id);
@@ -194,7 +205,7 @@ export async function recordWeakPointsTool(
         })
         .select('*')
         .single();
-      if (error) return queryFailed('record_weak_points', 'weak point insert', error, 'Akada could not save a weak point.');
+      if (error) return queryFailed('record_weak_points', 'weak point insert', error, `Akada could not save a weak point.${rest()}`);
       const row = data as WeakPointRow;
       pool.push({ row, summary: row.summary, confusion: row.confusion ?? '' });
       touched.add(row.id);
@@ -222,7 +233,21 @@ export async function getWeakPointsTool(
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   try {
-    let request = supabase.from('weak_points').select('*').eq('user_id', token.userId).eq('course_id', course_id);
+    // Without a course, every course of this semester: last year's muddles are
+    // still there by their own course, and not what to revise now.
+    let courses = supabase.from('courses').select('id, code').eq('user_id', token.userId);
+    if (course_id) {
+      courses = courses.eq('id', course_id);
+    } else {
+      const { semesterId } = await readStudentSettings(token, supabase);
+      if (!semesterId) return result({ weak_points: [], count: 0, message: NO_TERM });
+      courses = courses.eq('semester_id', semesterId);
+    }
+    const courseRead = await courses;
+    if (courseRead.error) return queryFailed('get_weak_points', 'courses read', courseRead.error, 'Akada could not load courses.');
+    const codes = new Map(((courseRead.data ?? []) as { id: string; code: string }[]).map((row) => [row.id, row.code]));
+    if (course_id && codes.size === 0) return toolError(COURSE_NOT_THEIRS);
+    let request = supabase.from('weak_points').select('*').eq('user_id', token.userId).in('course_id', [...codes.keys()]);
     if (status !== 'all') request = request.eq('status', status);
     const { data, error } = await request;
     if (error) return queryFailed('get_weak_points', 'weak points read', error, 'Akada could not read the weak points.');
@@ -233,80 +258,44 @@ export async function getWeakPointsTool(
       titles(supabase, token.userId, 'quizzes', ranked.map((r) => r.quiz_id)),
       titles(supabase, token.userId, 'tasks', ranked.map((r) => r.task_id)),
     ]);
-    return result({ weak_points: ranked.map((row) => shape(row, quizTitles, taskTitles)), count: ranked.length });
+    return result({ weak_points: ranked.map((row) => ({ ...shape(row, quizTitles, taskTitles), course: { id: row.course_id, code: codes.get(row.course_id) ?? null } })), count: ranked.length });
   } catch (cause) {
     return toolCrashed('get_weak_points', cause);
   }
 }
 
-async function setStatus(tool: string, token: AuthenticatedToken, id: string, status: 'open' | 'fixed', supabase: McpSupabaseClient) {
+export async function resolveWeakPointTool(
+  token: AuthenticatedToken,
+  { id }: z.infer<typeof WeakPointIdInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
   try {
     const { data, error } = await supabase
       .from('weak_points')
-      .update({ status, fixed_at: status === 'fixed' ? new Date().toISOString() : null })
+      .update({ status: 'fixed', fixed_at: new Date().toISOString() })
       .eq('id', id)
       .eq('user_id', token.userId)
       .select('*')
       .maybeSingle();
-    if (error) return queryFailed(tool, 'weak point update', error, 'Akada could not update that weak point.');
+    if (error) return queryFailed('resolve_weak_point', 'weak point update', error, 'Akada could not update that weak point.');
     if (!data) return toolError('That weak point is not in the student’s Akada. Find it with get_weak_points.');
     const row = data as WeakPointRow;
     return result({
       weak_point: shape(row, new Map(), new Map()),
-      message: status === 'fixed' ? `Marked fixed: “${row.summary}”.` : `Open again: “${row.summary}”.`,
+      message: `Marked fixed: “${row.summary}”.`,
     });
   } catch (cause) {
-    return toolCrashed(tool, cause);
-  }
-}
-
-export function resolveWeakPointTool(token: AuthenticatedToken, { id }: z.infer<typeof WeakPointIdInput>, supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken)) {
-  return setStatus('resolve_weak_point', token, id, 'fixed', supabase);
-}
-
-export function reopenWeakPointTool(token: AuthenticatedToken, { id }: z.infer<typeof WeakPointIdInput>, supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken)) {
-  return setStatus('reopen_weak_point', token, id, 'open', supabase);
-}
-
-export async function deleteWeakPointsTool(
-  token: AuthenticatedToken,
-  { ids }: z.infer<typeof DeleteWeakPointsInput>,
-  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
-) {
-  try {
-    const wanted = [...new Set(ids)];
-    // Every id has to be the student's before any of them goes, so a stale id
-    // in the list deletes nothing rather than half the list.
-    const owned = await supabase.from('weak_points').select('*').eq('user_id', token.userId).in('id', wanted);
-    if (owned.error) return queryFailed('delete_weak_points', 'weak points read', owned.error, 'Akada could not read those weak points.');
-    const rows = (owned.data ?? []) as WeakPointRow[];
-    if (rows.length !== wanted.length) {
-      const found = new Set(rows.map((row) => row.id));
-      const missing = wanted.filter((id) => !found.has(id));
-      return toolError(`Nothing was deleted: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in the student’s Akada. Find them with get_weak_points (status "all").`);
-    }
-    const { error } = await supabase.from('weak_points').delete().eq('user_id', token.userId).in('id', wanted);
-    if (error) return queryFailed('delete_weak_points', 'weak points delete', error, 'Akada could not delete those weak points.');
-    return result({
-      deleted: rows.map((row) => ({ id: row.id, summary: row.summary, status: row.status })),
-      message: `Deleted ${rows.length} weak point${rows.length === 1 ? '' : 's'}. They are gone from Akada, not marked fixed.`,
-    });
-  } catch (cause) {
-    return toolCrashed('delete_weak_points', cause);
+    return toolCrashed('resolve_weak_point', cause);
   }
 }
 
 /* ── Registration ───────────────────────────────────────────────────── */
 
-const RECORD_DESCRIPTION = `Write down what the student keeps getting wrong in a course, after you have marked a quiz (grade_quiz, or going over a multiple-choice sitting from get_quiz). One item per distinct confusion across the multiple-choice misses and the written answers, not one per question: three questions missed for the same mix-up is one item. Give each its \`section\` and \`page_ref\` from the material the quiz tested, a one-line \`summary\` of what goes wrong, the \`confusion\` as "X vs Y" when two things are being mixed up, and an \`error_type\`: concept (doesn't understand the idea), assumption (applies it where it doesn't hold), algebra (the working goes wrong), graph (reads or draws a graph wrong), evidence (claim without support, or the wrong support), command_word (answers a different question than asked, "describe" for "evaluate"), careless (knew it, slipped). A confusion already recorded for the course counts again on its row instead of adding another, and one marked fixed opens again, so name the same confusion the same way each time. Pass quiz_id, and task_id when the quiz tests one task.`;
+const RECORD_DESCRIPTION = 'Record what the student gets wrong in a course, from a marked quiz, a retest, or their own words: one item per confusion, not per question. The same confusion again counts on the one already there, and reopens it if it was fixed.';
 
-const GET_DESCRIPTION = 'Read the student’s weak points in a course, most often missed first, then most recently: each with its section, pages, what goes wrong, the confusion, how many times it has been missed, and the quiz and task it came from. Use it before an exam, when the student asks what to revise, or before writing a quiz, so the quiz retests what keeps going wrong. `status` is open by default; `section` narrows to one part of the material. This tool never changes Akada data.';
+const GET_DESCRIPTION = 'Read what the student keeps getting wrong, most often missed first, with the section, pages and times missed. For "what should I revise", "test me on what I get wrong" and exam prep. Leave course_id out for every course this semester.';
 
-const RESOLVE_DESCRIPTION = 'Mark a weak point fixed. Only after the student has got that confusion right on a retest (a quiz or a question you asked them), not because they say they understand it now. It opens again on its own if record_weak_points finds it again.';
-
-const REOPEN_DESCRIPTION = 'Open a weak point marked fixed again, when the student gets it wrong again or asks for it back on the list.';
-
-const DELETE_DESCRIPTION = 'Permanently delete weak points from Akada, open or fixed. For ones that should never have been logged: recorded by mistake, a duplicate, the wrong course, or anything the student asks to have removed. This is different from resolve_weak_point: a deleted weak point is gone, it does not count as fixed and does not come back as a repeat. Read them with get_weak_points (status "all") and pass the ids. If any id is not the student’s, nothing is deleted.';
+const RESOLVE_DESCRIPTION = 'Mark a weak point fixed once the student has got it right when tested again. One that was never theirs is removed with delete_items.';
 
 export function registerWeakPointTools(server: McpServer, token: AuthenticatedToken) {
   server.registerTool(
@@ -316,22 +305,12 @@ export function registerWeakPointTools(server: McpServer, token: AuthenticatedTo
   );
   server.registerTool(
     'get_weak_points',
-    { title: 'Read a course’s weak points', description: GET_DESCRIPTION, inputSchema: GetWeakPointsInput, annotations: { readOnlyHint: true } },
+    { title: 'Read weak points in Akada', description: GET_DESCRIPTION, inputSchema: GetWeakPointsInput, annotations: { readOnlyHint: true } },
     async (input) => getWeakPointsTool(token, input),
   );
   server.registerTool(
     'resolve_weak_point',
     { title: 'Mark a weak point fixed', description: RESOLVE_DESCRIPTION, inputSchema: WeakPointIdInput, annotations: { destructiveHint: false, idempotentHint: true } },
     async (input) => resolveWeakPointTool(token, input),
-  );
-  server.registerTool(
-    'reopen_weak_point',
-    { title: 'Open a weak point again', description: REOPEN_DESCRIPTION, inputSchema: WeakPointIdInput, annotations: { destructiveHint: false, idempotentHint: true } },
-    async (input) => reopenWeakPointTool(token, input),
-  );
-  server.registerTool(
-    'delete_weak_points',
-    { title: 'Delete weak points', description: DELETE_DESCRIPTION, inputSchema: DeleteWeakPointsInput, annotations: { destructiveHint: true } },
-    async (input) => deleteWeakPointsTool(token, input),
   );
 }

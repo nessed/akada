@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deleteWeakPointsTool, getWeakPointsTool, recordWeakPointsTool, reopenWeakPointTool, resolveWeakPointTool } from './weak-point-tools';
+import { getWeakPointsTool, recordWeakPointsTool, resolveWeakPointTool } from './weak-point-tools';
 
 type Row = Record<string, unknown>;
 
@@ -66,6 +66,27 @@ test('record_weak_points inserts, then counts a repeat on the same row', async (
   assert.deepEqual((again.recorded as { outcome: string }[]).map((r) => r.outcome), ['repeat', 'new']);
 });
 
+test('a failure part way says which were saved, so a second try does not count them twice', async () => {
+  const db = base();
+  const supabase = fakeSupabase(db) as unknown as { from(table: string): { insert(row: Row): unknown } };
+  const failing = {
+    from(table: string) {
+      const builder = supabase.from(table);
+      const insert = builder.insert;
+      builder.insert = (row: Row) =>
+        row.summary === 'Third'
+          ? { select: () => ({ single: () => Promise.resolve({ data: null, error: { code: '57014', message: 'canceled' } }) }) }
+          : insert(row);
+      return builder;
+    },
+  };
+  const items = ['First', 'Second', 'Third', 'Fourth'].map((summary) => item(summary));
+  const reply = (await recordWeakPointsTool(token, { course_id: COURSE, items }, failing as never)) as { isError?: boolean; content: { text: string }[] };
+  assert.equal(reply.isError, true);
+  assert.match(reply.content[0].text, /first 2 items were saved.*starting at “Third”/);
+  assert.equal(db.weak_points.length, 2);
+});
+
 test('the same confusion twice in one call counts once', async () => {
   const db = base();
   const reply = read(await recordWeakPointsTool(token, { course_id: COURSE, items: [item('A', 'p vs q'), item('B', 'q vs p')] }, fakeSupabase(db) as never));
@@ -103,6 +124,19 @@ test('get_weak_points ranks, filters by status and section, and names the quiz',
   assert.deepEqual(inOne.map((w) => w.id), ['w3', 'w2']);
 });
 
+test('get_weak_points without a course reads this semester’s, and says whose each one is', async () => {
+  const db: Record<string, Row[]> = { ...base(), user_settings: [{ user_id: 'user-1', active_semester_id: 'sem-1' }] };
+  const row = (id: string, course_id: string, times_missed: number): Row => ({ id, user_id: 'user-1', course_id, quiz_id: null, task_id: null, section: '', page_ref: '', summary: id, confusion: null, error_type: 'concept', times_missed, first_seen_at: 'x', last_seen_at: 'x', status: 'open', fixed_at: null });
+  db.courses = [
+    { id: COURSE, user_id: 'user-1', semester_id: 'sem-1', code: 'MGMT 101', name: 'Management' },
+    { id: 'c-2', user_id: 'user-1', semester_id: 'sem-1', code: 'MATH 101', name: 'Calculus' },
+    { id: 'c-old', user_id: 'user-1', semester_id: 'sem-0', code: 'OLD 1', name: 'Old' },
+  ];
+  db.weak_points.push(row('w1', COURSE, 1), row('w2', 'c-2', 4), row('w3', 'c-old', 9));
+  const rows = read(await getWeakPointsTool(token, { status: 'open', limit: 50 }, fakeSupabase(db) as never)).weak_points as { id: string; course: { code: string } }[];
+  assert.deepEqual(rows.map((w) => [w.id, w.course.code]), [['w2', 'MATH 101'], ['w1', 'MGMT 101']]);
+});
+
 test('record_weak_points refuses a course that is not the student’s', async () => {
   const db = base();
   db.courses[0].user_id = 'someone-else';
@@ -111,27 +145,8 @@ test('record_weak_points refuses a course that is not the student’s', async ()
   assert.equal(db.weak_points.length, 0);
 });
 
-test('reopen_weak_point on an unknown id says so', async () => {
-  const reply = await reopenWeakPointTool(token, { id: '33333333-3333-4333-8333-333333333333' }, fakeSupabase(base()) as never);
+test('resolve_weak_point on an unknown id says so', async () => {
+  const reply = await resolveWeakPointTool(token, { id: '33333333-3333-4333-8333-333333333333' }, fakeSupabase(base()) as never);
   assert.equal((reply as { isError?: boolean }).isError, true);
 });
 
-test('delete_weak_points removes the rows outright, open or fixed', async () => {
-  const db = base();
-  const supabase = fakeSupabase(db) as never;
-  await recordWeakPointsTool(token, { course_id: COURSE, items: [item('A', 'p vs q'), item('B', 'r vs s'), item('C', 't vs u')] }, supabase);
-  const [a, b] = db.weak_points.map((w) => w.id as string);
-  await resolveWeakPointTool(token, { id: b }, supabase);
-  const reply = read(await deleteWeakPointsTool(token, { ids: [a, b] }, supabase));
-  assert.equal((reply.deleted as unknown[]).length, 2);
-  assert.deepEqual(db.weak_points.map((w) => w.summary), ['C']);
-});
-
-test('delete_weak_points deletes nothing when any id is not the student’s', async () => {
-  const db = base();
-  const supabase = fakeSupabase(db) as never;
-  await recordWeakPointsTool(token, { course_id: COURSE, items: [item('A', 'p vs q')] }, supabase);
-  const reply = await deleteWeakPointsTool(token, { ids: [db.weak_points[0].id as string, '33333333-3333-4333-8333-333333333333'] }, supabase);
-  assert.equal((reply as { isError?: boolean }).isError, true);
-  assert.equal(db.weak_points.length, 1);
-});

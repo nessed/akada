@@ -1,13 +1,12 @@
 /**
  * The study jellyfish.
  *
- * The other thing the timer can draw, chosen in Settings in place of the fan.
- * A bell grows first, then the tentacles hang out of it and lengthen the
+ * What the timer draws. A bell grows first, then the tentacles hang out of it and lengthen the
  * longer the reader sits. In a block the longest tentacle touches the frame's
- * floor exactly at the target, which is the same promise the fan makes about
- * the top edge: the drawing reaching the edge is the block done.
+ * floor exactly at the target: the drawing reaching the edge is the block
+ * done.
  *
- * It shares the fan's rules. It only ever grows, it never runs backwards, and
+ * It only ever grows, it never runs backwards, and
  * the shape is fixed by its seed, so a restored session hangs the same
  * tentacles it hung before. It is drawn as a moon jelly on an old
  * natural-history plate would be: a bell shaded with engraved hatching and a
@@ -15,12 +14,12 @@
  * hairs at the rim, tapering tentacles strung with stinging cells, and frilled
  * arms that twist as they hang. Never a cartoon.
  *
- * It is alive in a way the fan is not. Given the time, the bell beats, the
+ * It is alive. Given the time, the bell beats, the
  * tentacles carry a slow wave down their length, and a few ink bubbles rise
  * off the bell; on the night paper a little marine snow drifts up the screen.
  *
  * Nothing here touches the DOM; the drawing half takes a 2D context the
- * caller owns. `StudyFan` drives it when its `species` is `jelly`.
+ * caller owns. `StudyFan` drives it.
  */
 
 import { mixHex, rng } from './fan';

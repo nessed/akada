@@ -1,12 +1,11 @@
 import type { Course, Session, Task } from './data/types';
 import { compareTaskOrder } from './data/task-order';
 import { compareCourseOrder, sortCourses } from './data/course-order';
-import { preparesFor } from './recall';
 import { shiftDate, weekOf } from './student-day';
-import { awaitsDate } from './derive';
+import { awaitsDate, preparesFor } from './derive';
 import { daysBetween } from './utils';
 import { LIVE_SESSION_PREFIX } from './live-session';
-import { DAY_QUALIFY_SECONDS, HABIT_MIN_SITTINGS } from './progression/constants';
+import { HABIT_MIN_SITTINGS } from './progression/constants';
 import { examName } from './up-next-copy';
 
 /**
@@ -15,8 +14,8 @@ import { examName } from './up-next-copy';
  * The rule in one line: the logged record and the date decide *what*; the
  * clock decides only *how long* (./up-next-session.ts); the live sitting
  * changes only what the buttons say. So nothing here reads the time of day,
- * the sitting on the clock, recall or weak points. A pick that moved a
- * second after paint because a recall count loaded, or at 9pm because the
+ * the sitting on the clock or weak points. A pick that moved a second after
+ * paint because something else had loaded, or at 9pm because the
  * evening got shorter, would be a pick nobody could trust, and the rail, Today
  * and the MCP briefing would each be able to say something different.
  *
@@ -37,17 +36,23 @@ import { examName } from './up-next-copy';
  *   tomorrow's closed-book response paper is not pushed out by a midterm
  *   that is still days away.
  * - `week`: dated in the coming week, or three to seven days late.
- * - `catch-up`: undated work the reader marked high priority.
+ * - `ahead`: dated eight to twenty-one days out. Above anything undated: a
+ *   date is a better reason than none.
  * - `list`: the top of each course's undated list, one per course, which is
  *   how mastery trackers and undated readings come up when nothing is dated.
- * - `later`: dated eight to twenty-one days out, or more than a week late,
- *   which is a loose end rather than the next thing.
+ * - `later`: more than a week late, which is a loose end rather than the
+ *   next thing.
  *
- * Undated work that carries a weight (a presentation "in week 14", an essay
+ * The stored high priority is not read here. Once nearly every task on a
+ * list is marked high it says nothing, and undated work marked high used to
+ * come up above a dated quiz. Date and weight decide.
+ *
+ * Undated work that carries a weight (a presentation "in week 14", a project
  * whose date is still to come) is graded work waiting on its date, not the
- * next thing on a list, so it never takes the list slot while its course has
- * dated work still ahead or an unweighted item on the list. An outline read
- * in before term used to open Today on the week 14 presentation.
+ * next thing on a list. It never takes the list slot while its course has an
+ * unweighted item on the list or anything dated still ahead, or while any
+ * course has a dated exam or dated graded work ahead. When that leaves
+ * nothing to pick, the quiet state names the next date (see readQuiet).
  *
  * Inside a tier the order is: what has not had its full sitting today, what
  * is heavy (outside eve and run-up, where every candidate is there for a
@@ -86,7 +91,7 @@ export const RUNUP_DAYS = 14;
  */
 export const RUNUP_GAP_TENTHS = 3;
 /** Twenty minutes on a course in a day counts as that day's session on it. */
-export const RUNUP_COUNTS_SECONDS = DAY_QUALIFY_SECONDS;
+export const RUNUP_COUNTS_SECONDS = 20 * 60;
 /** Worth this per cent or more sorts ahead inside a tier. Never shown. */
 export const HEAVY_WEIGHT = 10;
 export const USUAL_DEFAULT_SECONDS = 45 * 60;
@@ -99,15 +104,15 @@ const USUAL_MIN_SECONDS = 20 * 60;
 const USUAL_MAX_SECONDS = 90 * 60;
 const UNDATED = '9999-12-31';
 
-export type UpNextTier = 'eve' | 'due-now' | 'run-up' | 'week' | 'catch-up' | 'list' | 'later';
-export const TIER_ORDER: readonly UpNextTier[] = ['eve', 'due-now', 'run-up', 'week', 'catch-up', 'list', 'later'];
+export type UpNextTier = 'eve' | 'due-now' | 'run-up' | 'week' | 'ahead' | 'list' | 'later';
+export const TIER_ORDER: readonly UpNextTier[] = ['eve', 'due-now', 'run-up', 'week', 'ahead', 'list', 'later'];
 
 /**
  * The tiers a full sitting today can move a task aside in. Not eve and not
  * due-now: work due by tomorrow does not stop being due because it had an
  * hour, and the eve of an exam is the eve whatever was done at lunch.
  */
-const STEPPABLE: ReadonlySet<UpNextTier> = new Set<UpNextTier>(['run-up', 'week', 'catch-up', 'list', 'later']);
+const STEPPABLE: ReadonlySet<UpNextTier> = new Set<UpNextTier>(['run-up', 'week', 'ahead', 'list', 'later']);
 
 export interface UpNextCandidate {
   /** task.id, or `runup:${courseId}` for a course offered before its exam. */
@@ -167,14 +172,22 @@ export interface UpNextInput {
 
 export interface UpNextQuiet {
   course: Course;
-  why: 'set-aside' | 'nothing-open' | 'far';
+  /** `waiting`: all the open work with no date is graded and waits on one, and something else has a date. */
+  why: 'set-aside' | 'nothing-open' | 'far' | 'waiting';
   /** Which true line the quiet copy uses. */
   line: 'piece' | 'least-week' | 'never' | 'longest' | null;
   /** A preparesFor piece 1..21 days out in that course. */
   piece: Task | null;
   lastStudied: string | null;
+  /** The nearest dated exam or work, when `why` is `waiting`: what the heading names. */
+  next: Task | null;
   /** The earliest open non-exam dueDate beyond LATER_DAYS. */
   nextDue: string | null;
+  /** Open exams, and whether one falls before `nextDue`: never offered as work, always said. */
+  exams: number;
+  /** The one open exam and its course, when there is exactly one: the heading names it. */
+  onlyExam: { task: Task; course: Course } | null;
+  examFirst: boolean;
   setAside: number;
 }
 
@@ -261,17 +274,6 @@ export function setAsideKeys(c: UpNextCandidate): UpNextSetAside {
   return { key: c.key, also: c.runUp && c.task ? [`runup:${c.course.id}`] : [] };
 }
 
-/**
- * A stable partition putting `courseId`'s entries first, for RecallDeck: when
- * the pick's course has cards waiting, the card directly under Up next is one
- * of them, and the plan's "Start with" can point straight down at it. The
- * order within each half is kept, so recall's own ranking still holds.
- */
-export function recallFirst<T extends { courseId: string }>(queue: T[], courseId: string | null): T[] {
-  if (!courseId) return [...queue];
-  return [...queue.filter((q) => q.courseId === courseId), ...queue.filter((q) => q.courseId !== courseId)];
-}
-
 /** What the comparator needs beyond the two candidates. */
 export interface UpNextOrder {
   today: string;
@@ -308,8 +310,7 @@ const carryRank = (c: UpNextCandidate): number => (c.carry ? CARRY_RANK[c.carry]
  * The order of candidates, the first difference winning:
  *
  * 1. The tier.
- * 2. Inside due-now, due or late before tomorrow; inside later, what is
- *    still ahead before what went stale.
+ * 2. Inside due-now, due or late before tomorrow.
  * 3. Not stepped aside before stepped aside.
  * 4. Heavy (HEAVY_WEIGHT or more) before light, except in eve and run-up:
  *    every piece that lifts is major, so heaviness there would only say
@@ -320,14 +321,13 @@ const carryRank = (c: UpNextCandidate): number => (c.carry ? CARRY_RANK[c.carry]
  *    as long as a timer had touched it, whatever else came due.
  * 6. The date, soonest first; a run-up by its exam's date, undated last.
  * 7. Weight, heaviest first (the piece's, in eve and run-up).
- * 8. High priority first.
- * 9. The course with least of its week served first. Compared, never
+ * 8. The course with least of its week served first. Compared, never
  *    subtracted, because the share is Infinity for a course with no goal.
- * 10. The course studied longest ago first, never studied before all.
- * 11. The student's course order, then the course id: every step from here
+ * 9. The course studied longest ago first, never studied before all.
+ * 10. The student's course order, then the course id: every step from here
  *     on is inside one course.
- * 12. The student's own order in that course (compareTaskOrder).
- * 13. Oldest first, then the key.
+ * 11. The student's own order in that course (compareTaskOrder).
+ * 12. Oldest first, then the key.
  *
  * Every step reads one candidate's value or one course's, and the course
  * steps all come before the order inside a course, so the order is total and
@@ -360,10 +360,6 @@ export function compareCandidates(a: UpNextCandidate, b: UpNextCandidate, order:
   const weight = weightOf(b) - weightOf(a);
   if (weight !== 0) return weight;
 
-  const highA = a.task?.priority === 'high';
-  const highB = b.task?.priority === 'high';
-  if (highA !== highB) return highA ? -1 : 1;
-
   const shareA = order.weekShare.get(a.course.id) ?? Infinity;
   const shareB = order.weekShare.get(b.course.id) ?? Infinity;
   if (shareA < shareB) return -1;
@@ -393,26 +389,24 @@ function subBucket(c: UpNextCandidate, today: string): number {
   if (!due) return 0;
   const d = daysBetween(today, due);
   if (c.tier === 'due-now') return d <= 0 ? 0 : 1;
-  if (c.tier === 'later') return d > 0 ? 0 : 1;
   return 0;
 }
 
 const createdOf = (c: UpNextCandidate): string => c.task?.createdAt ?? c.piece?.createdAt ?? '';
 
 /**
- * The tier a task has on its own, from its date or, undated, its priority.
- * Null for work dated past LATER_DAYS, which is never a candidate, and for an
- * undated note to self, which can only come up as the top of its course's
- * list (`listable`).
+ * The tier a task has on its own, from its date. Null for work dated past
+ * LATER_DAYS, which is never a candidate, and for undated work, which can
+ * only come up as the top of its course's list.
  */
 function ownTier(task: Task, today: string): UpNextTier | null {
-  if (!task.dueDate) return task.priority === 'high' ? 'catch-up' : null;
+  if (!task.dueDate) return null;
   const d = daysBetween(today, task.dueDate);
   if (d < -STALE_DAYS) return 'later';
   if (d < -NOW_LATE_DAYS) return 'week';
   if (d <= 1) return 'due-now';
   if (d <= WEEK_DAYS) return 'week';
-  if (d <= LATER_DAYS) return 'later';
+  if (d <= LATER_DAYS) return 'ahead';
   // Past the horizon, or a date that does not parse (NaN fails every test).
   return null;
 }
@@ -500,10 +494,8 @@ function tally(sessions: Session[], today: string): Tally {
 /** A task on its way to being a candidate, while the tiers are settled. */
 interface Draft {
   task: Task;
-  /** The tier from its own date or priority, before any lift. */
+  /** The tier from its own date, before any lift. Undated work has none. */
   own: UpNextTier | null;
-  /** Undated and normal priority: it can take its course's one list slot. */
-  listable: boolean;
   tier: UpNextTier | null;
   lifted: boolean;
   runUp: boolean;
@@ -527,9 +519,9 @@ function nearerPiece(a: Task, b: Task): boolean {
 /**
  * The nearest major piece per course inside `horizon` days (1 at the least,
  * so an exam on its own day pulls nothing: the day of the exam is for the
- * exam). A piece is what recall prepares for (preparesFor): worth a fifth of
- * the course, or an unweighted exam that calls itself a midterm, final or
- * exam. A weekly quiz marked as an exam pulls nothing, exactly as in recall.
+ * exam). A piece is what preparesFor says: worth a fifth of the course, or an
+ * unweighted exam that calls itself a midterm, final or exam. A weekly quiz
+ * marked as an exam pulls nothing.
  */
 function piecesWithin(open: Task[], today: string, horizon: number): Map<string, { task: Task; days: number }> {
   const pieces = new Map<string, { task: Task; days: number }>();
@@ -579,12 +571,10 @@ export function readUpNext(input: UpNextInput): UpNextReading {
   for (const task of work) {
     if (passed.has(task.id)) continue;
     const own = ownTier(task, today);
-    const listable = !task.dueDate && task.priority !== 'high';
-    if (!own && !listable) continue;
+    if (!own && task.dueDate) continue;
     drafts.push({
       task,
       own,
-      listable,
       tier: own,
       lifted: false,
       runUp: false,
@@ -624,7 +614,7 @@ export function readUpNext(input: UpNextInput): UpNextReading {
     const target = [...pool].sort((a, b) => {
       // Dated work that already leads up to it first, by its own tier; all
       // undated work after, as one group, so the rotation below can move
-      // between a high-priority tracker and the next thing on the list.
+      // down the list.
       const ra = a.task.dueDate ? tierIndex(a.own) : TIER_ORDER.length;
       const rb = b.task.dueDate ? tierIndex(b.own) : TIER_ORDER.length;
       if (ra !== rb) return ra - rb;
@@ -674,17 +664,21 @@ export function readUpNext(input: UpNextInput): UpNextReading {
   // sitting today gives the slot to the next one down.
   const listed = new Map<string, Draft[]>();
   for (const x of drafts) {
-    if (!x.listable || x.tier) continue;
+    if (x.task.dueDate || x.tier) continue;
     const list = listed.get(x.task.courseId) ?? [];
     list.push(x);
     listed.set(x.task.courseId, list);
   }
-  // A course with dated work still ahead knows what is next in it, however
-  // far out that is; its undated graded pieces are waiting on a date.
-  const datedAhead = new Set(work.filter((t) => t.dueDate && t.dueDate >= today).map((t) => t.courseId));
+  // Graded work waiting on its date stands behind anything dated still ahead
+  // in its own course, exams included, and behind a dated exam or dated
+  // graded work in any course, however far out: before the semester a quiz on
+  // 1 Feb is the next thing, not a project nobody has dated.
+  const ahead = open.filter((t) => t.dueDate && t.dueDate >= today);
+  const datedAhead = new Set(ahead.map((t) => t.courseId));
+  const gradedAhead = ahead.some((t) => t.kind === 'exam' || (t.weight ?? 0) > 0);
   for (const [courseId, all] of listed) {
     const plain = all.filter((x) => !waitsOnDate(x.task));
-    const list = plain.length > 0 ? plain : datedAhead.has(courseId) ? [] : all;
+    const list = plain.length > 0 ? plain : gradedAhead || datedAhead.has(courseId) ? [] : all;
     if (list.length === 0) continue;
     list.sort((a, b) => (a.full !== b.full ? (a.full ? 1 : -1) : compareTaskOrder(a.task, b.task)));
     list[0].tier = 'list';
@@ -804,8 +798,17 @@ function readQuiet(a: {
     .map((t) => t.dueDate as string)
     .sort();
   const nextDue = beyond[0] ?? null;
+  const exams = a.open.filter((t) => t.kind === 'exam');
   const far = a.work.length > 0 && beyond.length === a.work.length;
-  const why: UpNextQuiet['why'] = a.unset ? 'set-aside' : far ? 'far' : 'nothing-open';
+  const dated = a.open
+    .filter((t) => t.dueDate && t.dueDate >= a.today)
+    .sort((x, y) => (nearerPiece(x, y) ? -1 : 1));
+  const waiting =
+    dated.length > 0 &&
+    beyond.length < a.work.length &&
+    a.work.every((t) => (t.dueDate ? daysBetween(a.today, t.dueDate) > LATER_DAYS : waitsOnDate(t)));
+  const why: UpNextQuiet['why'] = a.unset ? 'set-aside' : far ? 'far' : waiting ? 'waiting' : 'nothing-open';
+  const next = why === 'waiting' ? dated[0] : null;
 
   const pieces = piecesWithin(a.open, a.today, LATER_DAYS);
   let course: Course | null = null;
@@ -820,7 +823,11 @@ function readQuiet(a: {
       piece = held.task;
     }
   }
-  if (course) {
+  if (next) {
+    // The heading names the next date, so the course under it is that one.
+    course = sorted.find((c) => c.id === next.courseId) ?? sorted[0];
+    piece = pieces.get(course.id)?.task ?? null;
+  } else if (course) {
     line = 'piece';
   } else {
     let least: Course | null = null;
@@ -845,13 +852,18 @@ function readQuiet(a: {
     }
   }
 
+  const examCourse = exams.length === 1 ? sorted.find((c) => c.id === exams[0].courseId) : undefined;
   return {
     course,
     why,
     line,
     piece,
     lastStudied: a.rec.lastStudied.get(course.id) ?? null,
+    next,
     nextDue,
+    exams: exams.length,
+    onlyExam: examCourse ? { task: exams[0], course: examCourse } : null,
+    examFirst: nextDue !== null && exams.some((t) => t.dueDate && t.dueDate < nextDue),
     setAside: a.setAside,
   };
 }

@@ -8,7 +8,7 @@ import { db } from '@/lib/data';
 import { MIN_PASSWORD_LENGTH, friendlyAuthError } from '@/lib/auth-messages';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
 
-type Stage = 'checking' | 'ready' | 'no-session' | 'saving';
+type Stage = 'checking' | 'ready' | 'no-session' | 'saving' | 'saved';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -57,6 +57,12 @@ export default function ResetPasswordPage() {
         setStage('ready');
         return;
       }
+      // Opened from the page that lets Claude in, which is still waiting in
+      // the other tab. Going on to Today from here left people starting over.
+      if (new URLSearchParams(window.location.search).get('from') === 'claude') {
+        setStage('saved');
+        return;
+      }
       // updateUser leaves the recovery session signed in, so send them
       // straight on rather than asking them to log in again.
       let onboarded = false;
@@ -78,7 +84,7 @@ export default function ResetPasswordPage() {
     return (
       <div className="min-h-[100dvh] flex items-center justify-center px-8">
         <LoadingIndicator
-          label="Checking your reset link"
+          label="Checking your link"
           detail="This only takes a moment."
         />
       </div>
@@ -93,14 +99,36 @@ export default function ResetPasswordPage() {
             This link has expired
           </h1>
           <p className="m-0 text-[15px] text-ink-soft leading-[1.6]">
-            Password reset links can only be used once, and they expire. Request a
-            fresh one and we will email it straight over.
+            Each link works once and for a short time. Ask for a new link and we will
+            email it to you.
           </p>
           <Link
             href="/auth"
-            className="mt-8 inline-block text-[13px] text-muted font-serif italic underline underline-offset-4 decoration-line-strong"
+            className="tap mt-8 inline-block text-[13px] text-muted underline underline-offset-4 decoration-line-strong"
           >
             Back to sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (stage === 'saved') {
+    return (
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center px-8 animate-fade-in">
+        <div role="status" className="w-full max-w-[340px] text-center">
+          <h1 className="font-serif font-medium text-[28px] tracking-[-0.02em] mb-3">
+            Password saved
+          </h1>
+          <p className="m-0 text-[15px] text-ink-soft leading-[1.6]">
+            Go back to the tab that says &ldquo;Connect Claude to Akada?&rdquo;. Type the new
+            password there and press Allow connection.
+          </p>
+          <Link
+            href="/dashboard"
+            className="tap mt-8 inline-block text-[13px] text-muted underline underline-offset-4 decoration-line-strong"
+          >
+            Open Akada instead
           </Link>
         </div>
       </div>
@@ -113,15 +141,13 @@ export default function ResetPasswordPage() {
     <div className="min-h-[100dvh] flex flex-col justify-center px-7 animate-fade-in">
       <div className="mx-auto w-full max-w-[360px]">
         <h1 className="m-0 font-serif font-medium text-[34px] tracking-[-0.025em] leading-[1.05]">
-          Choose a new
-          <br />
-          <span className="italic font-normal">password.</span>
+          Choose a new password
         </h1>
-        <p className="mt-3 mb-8 font-serif italic text-[14px] text-muted leading-[1.55]">
+        <p className="mt-3 mb-8 text-[14px] text-muted leading-[1.55]">
           At least {MIN_PASSWORD_LENGTH} characters. You will stay signed in on this device.
         </p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
+        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
           <div>
             <label
               htmlFor="new-password"
@@ -137,7 +163,7 @@ export default function ResetPasswordPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="New password"
-              className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted-soft"
+              className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted"
             />
           </div>
           <div>
@@ -154,7 +180,7 @@ export default function ResetPasswordPage() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               placeholder="Repeat password"
-              className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted-soft"
+              className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted"
             />
           </div>
 
@@ -168,7 +194,7 @@ export default function ResetPasswordPage() {
         </form>
 
         {errorMsg && (
-          <p role="alert" className="mt-3 text-center text-[13px] text-priority font-serif italic">
+          <p role="alert" className="mt-3 text-center text-[13px] text-priority">
             {errorMsg}
           </p>
         )}

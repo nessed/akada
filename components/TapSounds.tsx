@@ -8,12 +8,10 @@ const PRESSABLE =
   'button, a[href], summary, input[type="checkbox"], input[type="radio"], [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"], [role="menuitem"], [role="option"]';
 
 /**
- * One listener for the whole app, so a new button makes a sound without
- * anyone remembering to give it one. A control says what it wants with
- * `data-sound` ("knock", "paper", "none"), on itself or on anything around
- * it; otherwise it gets the plain wooden tap. A handler that plays a sound of
- * its own (a task ticked, the timer started) wins over both, see
- * `queueSound`.
+ * One listener for the whole app. A control that should sound when pressed
+ * says so with `data-sound` ("knock", "paper"), on itself or on anything
+ * around it. Everything else is quiet. A handler that plays a sound of its own
+ * (a task ticked, the timer started) wins, see `queueSound`.
  *
  * Listening on the capture phase of the window means this runs before
  * React's handlers do, so `data-sound` is read off the control as it was
@@ -29,9 +27,11 @@ export default function TapSounds() {
       if (!control) return;
       if (control.matches(':disabled, [aria-disabled="true"]')) return;
       const asked = control.closest('[data-sound]')?.getAttribute('data-sound');
-      if (asked === 'none') return;
+      // On every press, so a sound that comes later (a swipe, a block that
+      // starts by itself) has an open context to play in.
       unlockSounds();
-      queueSound(isSoundName(asked) ? asked : 'tap');
+      if (!isSoundName(asked)) return;
+      queueSound(asked);
     }
     window.addEventListener('click', onClick, true);
     return () => window.removeEventListener('click', onClick, true);

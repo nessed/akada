@@ -155,7 +155,7 @@ export default function LiveSittingSync() {
     if (stopped?.sittingId && takenOver(raw, stopped.sittingId, me)) {
       writeSent('none');
       clearPendingLog();
-      announceEnded(`Your ${labelOf(raw)} took this session over, so it was not logged here.`);
+      announceEnded(`Your ${labelOf(raw)} took over this session, so it was not saved here.`);
       setSittingElsewhere(sittingFromSnapshot(raw, Date.now(), me) ? raw : null);
       return;
     }

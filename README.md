@@ -29,10 +29,8 @@ it is the one place a bar gets drawn.
 
 Quiet is for the thirtieth visit, though, and a screen written only for
 that reader is a wall on the first. So a thing explains itself once, in
-place, the first time someone meets it, and goes quiet after: the first
-recall card says what recall is until one has been answered, the Record says
-what a tally and a page are until one binds. When each note leaves is worked
-out from the reader's own data, never a dismissed flag.
+place, the first time someone meets it, and goes quiet after. When each note
+leaves is worked out from the reader's own data, never a dismissed flag.
 
 `readmedesign.md` has the full palette, typography and component reasoning if
 you want the whole argument.
@@ -57,8 +55,8 @@ run-up), sizes the session to how long you usually work and what is left of
 the evening, and offers two others from other courses in one tap.
 
 **Tasks** is the full list, filterable by overdue / today / this week / done,
-sortable, groupable by due date or by course. A task carries a due date, a
-priority, an optional description and subtasks, and a kind. Kind is the part
+sortable, groupable by due date or by course. A task carries a due date,
+an optional description and subtasks, and a kind. Kind is the part
 that matters: a reading has a page count, an exam has a weight and gets counted
 down to, and a plain task is neither. Everything written before kinds existed
 is a plain task, so nothing changed meaning when they arrived.
@@ -87,48 +85,23 @@ six are kept come to 30% rather than 35%, and the piece that gets dropped is
 decided by score once enough of them have come back to say which is the worst.
 Before that, nothing you already hold is thrown away.
 
-A sitting spent on a practice paper can say what the paper scored, on a line
-of the log sheet or through the connector, and the course page plots every
-paper as a pen mark at the height of its score, with the last few written out
-under it. It is the one figure in the app that measures what came out rather
+A sitting spent on a practice paper can carry what the paper scored, written
+down through the connector, and the score sits beside the
+session wherever sessions are listed. It is the one figure in the app that measures what came out rather
 than what went in, so it is only ever what you wrote down.
 
-**Stats** is the heatmap, you against last week, the records to beat, a
-journal of everything that happened in order, and a term-wide view of how much
-of your grade is still undecided. It counts the run the same way the Record
-does, in weeks; nothing in the app counts days in a row.
+**Stats** is five panels: this week beside last week, the hours on each course
+with the semester week by week, when in the week you study, how much of your
+grade is still undecided, and every session you have saved. A panel with
+nothing to say is not drawn, so a new account sees one session and not a page
+of empty charts. Nothing counts days or weeks in a row, and there are no
+badges.
 
-**Record** is the progression reading of the same sessions. A run measured in
-weeks rather than days, because university work moves a week at a time and a
-daily streak punishes a wedding. A page per course, inked a **tally** at a
-time (forty minutes of study, fifteen for a course's first) and bound when
-fifteen fill it. Impressions, which are ladders rather than badges, so there
-is always a next rung and never a wall of grey. The unit used to be called a
-mark, which is also what a LUMS student calls a grade, so on every screen
-"marks" now means grades and nothing else. The tab itself waits for the first
-logged session; until then a phone has Courses in its place.
-
-All of it is derived from your sessions on read. There is no stored record of
-achievement, which means nothing to backfill for an account that has been
-logging for a term already and no way for the page to disagree with Stats
-about what happened. Every input Akada has is unverifiable self-report, so the
-game layer deliberately saturates well before a real study day does: a long
-day earns less per hour, never nothing per hour, and Stats, the heatmap and
-every export always show the true unmodified figure.
-
-**Recall** is the part that asks what came out of the hours rather than how
-many there were. Finished readings come into it on their own, the day after
-they are ticked, and anything else can be kept by hand: the ticked steps of a
-concept list, a finished task, a line written at the end of a sitting or on a
-course page. Today asks for a few a day, one at a time, to be given back with
-the book shut and answered clear, hazy or gone. The gaps widen with every
-clear (a day, 3, 7, 16, 35) and close again on a slip, an exam in the course
-pulls in to the day before anything that would otherwise go past it unasked,
-and a concept step that has gone is unticked on its list, since its tick
-claimed it could be done fresh.
-A course page shows what it is keeping and how much of it is settled, and the
-Coming panel draws that under an exam's countdown. Like the record, the
-schedule is worked out from the answers on every read and never stored.
+**Weak points** are what a student keeps getting wrong, written down by Claude
+when it marks a quiz. A course page shows the worst five and Today a few of
+them, and **Quiz me on these** hands Claude the message for a quiz on exactly
+those. Each question names the weak point it tests, so a right answer marks it
+fixed as the quiz is handed in, and a wrong one leaves it where it is.
 
 **Settings** covers the daily goal, when your day ends (anywhere up to 11am, so
 a 2am session counts toward the right day), whether weekends count, CSV export,
@@ -137,15 +110,15 @@ four daylight tones, and also has four heading serifs, three densities and two
 accents.
 
 `/guide` walks through all of the above in plain words for someone who has
-never used a planner, opening on what to do in the first week, and is the
+never used a planner, starting with the first week, and is the
 link to send a friend before they sign up. `/claude` is the same for the
 Claude side, and the one to send a friend who already uses Claude.
 
-The landing page is written for a LUMS student arriving from a group chat on
-a phone, and drawn in the app's own hand: ruled paper, loose taped sheets,
-notes in the margin. Its Today is drawn in markup
-(`components/public/TodaySketch.tsx`) so it sits on whichever paper the
-reader has; when Today changes, change the sketch with it.
+The landing page is written for a student at any university arriving from a
+group chat on a phone. Its pictures are the real screens, taken by
+`scripts/landing-shots.mjs` into `public/landing/`; when Today or the timer
+changes how it looks, run the script again (`npm run dev -- -p 3300`, then
+`node scripts/landing-shots.mjs`).
 
 Semesters sit under all of it. One is active and everything writes into it;
 past terms are archived and readable, with their courses and sessions intact.
@@ -173,13 +146,14 @@ from the registrar's enrolment list instead, which is how Spring 2027 was made.
 ## Claude can write into it
 
 Akada is a connector for Claude: a remote MCP endpoint at `/api/mcp` with its
-own OAuth flow. A student presses **Open Akada in Claude**, which
+own OAuth flow. A student presses **Open Claude**, which
 opens Claude with Akada filled in (`components/claude/ConnectSteps.tsx`; the
 directory submission is `docs/claude-directory.md`), signs in,
 and from then on can attach a course outline and say "put
-everything into Akada". It covers the whole planner, forty-one tools across
-tasks, sessions, grading, recall, notes, quizzes and weak points, and every
-one of them is listed with what it reads, changes or deletes on `/docs`.
+everything into Akada". It covers the whole planner, twenty-eight tools across
+courses, tasks, sessions, grades, notes, quizzes and weak points, and every
+one of them is listed with what it reads, changes or deletes on `/docs`. What it
+deletes can be restored for 30 days, in Settings.
 
 It is built so Claude does not have to work the planner out from scratch
 each chat. The server hands over a short playbook on connecting (where to
@@ -188,7 +162,7 @@ the first tool is `get_briefing`: one read of everything Today knows, joined
 the way the app never joins it in one place, with the loose ends ranked and
 what Akada has learnt about how the student actually works. Six prompts sit in
 Claude's **+** menu for the usual starts (plan the week, what now, an outline,
-a recall round, exam prep, logging a sitting). And the app writes the
+a test on weak points, exam prep, logging a session). And the app writes the
 student's time zone and day end onto their settings, so everything the
 connector dates lands on the student's day rather than the server's UTC one.
 
@@ -197,16 +171,16 @@ database's row security is what keeps it inside their planner. Akada only
 receives what Claude asks it for; it never sees the conversation. `/claude`
 says this to students in plain words, and `/privacy` has the policy.
 
-Inside the app, everything that hands work to Claude (**Say how it is
-marked**, **ask Claude** on a recall card, the Notes prompt, the quiz shelf)
-says "a Claude chat with Akada switched on" in the same words and leads to
-`/claude` for anyone not connected yet.
+Inside the app, everything that hands work to Claude (**Ask Claude to
+read the outline**, **Quiz me on these** over the weak points, the Notes prompt,
+the quiz shelf) opens one sheet: how to let Claude in the first time, and the message to
+send after that.
 
 The grading pair is the one place the app asks a model to read a document and
-believes the answer, so it is built not to. **Say how it is marked** on a
-course no longer opens the form: it copies a prompt with that course's id and
-code filled in, and the prompt tells the model to ask for the outline and to
-parse nothing and call nothing until a file has actually been attached. A
+believes the answer, so it is built not to. **Ask Claude to read the outline** on a
+course opens the Claude sheet with a message that names the course by its code
+and tells the model to ask for the outline if it cannot see one, and to say
+which dates and weights are missing instead of guessing them. A
 model that starts from the course code alone writes a scheme that looks
 plausible and is invented.
 
@@ -256,8 +230,8 @@ SQL editor (it's idempotent), then `npm install && npm run dev`.
 
 Never add a `service_role` key.
 
-Before shipping: `npm run typecheck`, `npm run lint` and `npm test`, which is
-what CI runs (the first two) plus the unit tests. `npm run build` fails locally
+Before shipping: `npm run typecheck`, `npm run lint` and `npm test`, which are
+the three things CI runs. `npm run build` fails locally
 without Supabase configured, on purpose; the Vercel preview on each PR is the
 build that counts.
 Deployment details are in `LAUNCH_CHECKLIST.md`.

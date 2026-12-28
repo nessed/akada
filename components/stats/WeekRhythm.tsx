@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react';
 import type { Rhythm } from '@/lib/stats-lens';
-import { hourLabel } from '@/lib/progression';
+import { hourLabel } from '@/lib/progression/habits';
 import { formatHM } from '@/lib/utils';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -30,18 +30,18 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
 
   return (
     <div>
-      <p className="m-0 min-h-[20px] font-serif text-[13px] italic text-muted">
+      <p className="m-0 min-h-[20px] text-[13px] text-muted">
         {reading && reading.seconds > 0 ? (
           <>
-            {hover ? '' : 'fullest on '}
-            <span className="not-italic text-ink">{DAY_NAMES[reading.day].toLowerCase()}</span>{' '}
+            {hover ? '' : 'Most on '}
+            <span className="not-italic text-ink">{DAY_NAMES[reading.day]}</span>{' '}
             {hourLabel(reading.hour)} to {hourLabel((reading.hour + 1) % 24)} ·{' '}
             <span className="font-mono not-italic tabular-nums text-ink">{formatHM(reading.seconds)}</span>
           </>
         ) : hover ? (
-          <>nothing at that hour</>
+          <>Nothing at that hour</>
         ) : (
-          <>the timer places a sitting on the grid; ones logged by hand count on their day</>
+          <>Only timed sessions show here.</>
         )}
       </p>
 
@@ -49,7 +49,7 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
         <div className="grid grid-cols-[28px_minmax(0,1fr)_48px] items-center gap-x-2 gap-y-[3px] sm:grid-cols-[30px_minmax(0,1fr)_72px]">
           {DAYS.map((label, day) => (
             <Fragment key={label}>
-              <span className="eyebrow text-[9px] text-muted">{label}</span>
+              <span className="eyebrow text-[11px] text-muted">{label}</span>
               <span
                 className="grid gap-[1px] sm:gap-[2px]"
                 style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}
@@ -62,9 +62,8 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
                       key={hour}
                       onMouseEnter={() => setHover({ day, hour })}
                       onClick={() => setHover({ day, hour })}
-                      className="heat-in block aspect-square rounded-[2px]"
+                      className="block aspect-square rounded-[2px]"
                       style={{
-                        animationDelay: `${day * 40 + hour * 6}ms`,
                         background: sec > 0 ? accent : 'var(--bg-tint)',
                         opacity: sec > 0 ? 0.2 + intensity * 0.8 : 0.7,
                         outline:
@@ -80,7 +79,7 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
               <span className="flex items-center gap-1.5">
                 <span
                   aria-hidden
-                  className="rule-draw hidden h-[3px] rounded-full sm:block"
+                  className="hidden h-[3px] rounded-full sm:block"
                   style={{
                     width: Math.max(rhythm.byWeekday[day] > 0 ? 2 : 0, (rhythm.byWeekday[day] / dayMax) * 18),
                     background: 'var(--ink-soft)',
@@ -99,7 +98,7 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
             style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}
           >
             {Array.from({ length: 24 }, (_, h) => (
-              <span key={h} className="whitespace-nowrap font-mono text-[9px] text-muted-soft">
+              <span key={h} className="whitespace-nowrap font-mono text-[9px] text-muted">
                 {AXIS[(h + rhythm.startHour) % 24] ?? ''}
               </span>
             ))}
@@ -108,9 +107,9 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
         </div>
       </div>
 
-      <p className="m-0 mt-3 font-serif text-[12px] italic text-muted-soft">
+      <p className="m-0 mt-3 text-[12px] text-muted">
         from <span className="font-mono not-italic">{rhythm.placed}</span> timed{' '}
-        {rhythm.placed === 1 ? 'sitting' : 'sittings'}
+        {rhythm.placed === 1 ? 'session' : 'sessions'}
       </p>
     </div>
   );

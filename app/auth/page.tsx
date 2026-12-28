@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { db } from '@/lib/data';
-import { rememberSignUp } from '@/lib/pending-signup';
+import { readPendingSignUp, rememberSignUp } from '@/lib/pending-signup';
+import { safeNextPath } from '@/lib/safe-next-path';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import {
   MIN_PASSWORD_LENGTH,
@@ -20,8 +21,12 @@ export default function AuthPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('signin');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // The browser holds these two, not React state: they are on the page before
+  // its script is, and whatever was typed or autofilled by then has to count.
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  /** The script is up, so a submit is ours to handle and not the browser's. */
+  const [ready, setReady] = useState(false);
   const [state, setState] = useState<State>('idle');
   const [errorMsg, setErrorMsg] = useState('');
   /** The email was confirmed on a device that did not sign up. */
@@ -33,6 +38,7 @@ export default function AuthPage() {
   const isSignUp = mode === 'signup';
 
   useEffect(() => {
+    setReady(true);
     const params = new URLSearchParams(window.location.search);
     const requestedMode = params.get('mode');
     const requestedError = params.get('error');
@@ -41,6 +47,14 @@ export default function AuthPage() {
       setMode('signup');
     } else if (requestedMode === 'signin') {
       setMode('signin');
+    }
+
+    // Back from "check your email": the address they just signed up with is
+    // already in the field, unless the browser or the reader got there first.
+    const pending = readPendingSignUp();
+    if (pending && requestedMode !== 'signup' && emailRef.current && !emailRef.current.value) {
+      emailRef.current.value = pending.email;
+      passwordRef.current?.focus();
     }
 
     setConfirmed(params.get('confirmed') === '1');
@@ -70,6 +84,8 @@ export default function AuthPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const email = emailRef.current?.value ?? '';
+    const password = passwordRef.current?.value ?? '';
     // Said rather than shown as a grey button, which left people who had
     // filled in two of the three fields with nothing to go on.
     const missing =
@@ -95,14 +111,7 @@ export default function AuthPage() {
       const supabase = createClient();
 
       if (isSignUp) {
-        const requestedNext = new URLSearchParams(window.location.search).get('next');
-        const safeNext =
-          requestedNext &&
-          requestedNext.startsWith('/') &&
-          !requestedNext.startsWith('//') &&
-          !requestedNext.startsWith('/\\')
-            ? requestedNext
-            : null;
+        const safeNext = safeNextPath(new URLSearchParams(window.location.search).get('next'));
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -155,19 +164,12 @@ export default function AuthPage() {
     } catch {
       onboarded = false;
     }
-    const requestedNext = new URLSearchParams(window.location.search).get('next');
-    const safeNext =
-      requestedNext &&
-      requestedNext.startsWith('/') &&
-      !requestedNext.startsWith('//') &&
-      !requestedNext.startsWith('/\\')
-        ? requestedNext
-        : null;
+    const safeNext = safeNextPath(new URLSearchParams(window.location.search).get('next'));
     router.replace(safeNext ?? (onboarded ? '/dashboard' : '/onboarding'));
   }
 
   async function handleForgotPassword() {
-    const target = email.trim();
+    const target = (emailRef.current?.value ?? '').trim();
     if (!target) {
       setErrorMsg('Enter your email address above first, then tap “Forgot password?”.');
       setState('error');
@@ -241,25 +243,28 @@ export default function AuthPage() {
           <h1 className="m-0 font-serif text-[34px] font-medium leading-[1.05] tracking-[-0.025em]">
             {isSignUp ? 'Create account' : 'Sign in'}
           </h1>
-          <p className="mt-3 mb-0 max-w-[300px] font-serif text-[14px] italic leading-[1.55] text-muted">
+          {(connecting || isSignUp) && (
+          <p className="mt-3 mb-0 max-w-[300px] text-[14px] leading-[1.55] text-muted">
             {connecting
               ? isSignUp
-                ? 'You need an Akada account before Claude can use it. Make one, and you come straight back to connect.'
+                ? 'Create an Akada account first. After that you come back here to connect Claude.'
                 : 'Claude is asking to connect to Akada. Sign in first. New to Akada? Create an account below.'
-              : isSignUp
-                ? 'Courses and term dates come next.'
-                : 'Your courses, tasks and hours, where you left them.'}
+              : 'Next, you add your courses.'}
           </p>
+          )}
         </div>
 
         {confirmed && !isSignUp && (
-          <p role="status" className="m-0 mb-7 border-l-2 border-line-strong pl-3.5 font-serif text-[15px] leading-[1.55] text-ink">
+          <p role="status" className="m-0 mb-7 text-[15px] leading-[1.55] text-ink">
             Your email is confirmed. Sign in with the password you just chose, here or on
             the device you signed up on.
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]" aria-busy={state === 'loading'}>
+        {/* No field here has a name, and the button is off until the script is
+            up: Enter pressed before then would have the browser send the form
+            itself, password in the address and all. */}
+        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-[18px]" aria-busy={state === 'loading'}>
           {isSignUp && (
             <Field label="Name" htmlFor="name">
               <UnderlineInput
@@ -275,8 +280,7 @@ export default function AuthPage() {
           <Field label="Email" htmlFor="email">
             <UnderlineInput
               id="email"
-              value={email}
-              onChange={setEmail}
+              inputRef={emailRef}
               placeholder="you@example.com"
               type="email"
               autoComplete="email"
@@ -286,8 +290,7 @@ export default function AuthPage() {
           <Field label="Password" htmlFor="password">
             <UnderlineInput
               id="password"
-              value={password}
-              onChange={setPassword}
+              inputRef={passwordRef}
               placeholder="Password"
               type="password"
               autoComplete={isSignUp ? 'new-password' : 'current-password'}
@@ -301,8 +304,8 @@ export default function AuthPage() {
 
           <button
             type="submit"
-            disabled={state === 'loading'}
-            className="mt-2.5 w-full min-h-[56px] py-4 rounded-2xl bg-primary text-primary-contrast text-[15px] font-medium tracking-[0.01em] disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
+            disabled={!ready || state === 'loading'}
+            className={`mt-2.5 w-full min-h-[56px] py-4 rounded-2xl bg-primary text-primary-contrast text-[15px] font-medium tracking-[0.01em] transition-opacity ${state === 'loading' ? 'opacity-30 cursor-not-allowed' : ''}`}
           >
             {state === 'loading'
               ? <span className="flex items-center justify-center gap-2.5"><ButtonSpinner />{loadingAction === 'signup' ? 'Creating your account…' : loadingAction === 'reset' ? 'Sending reset link…' : 'Signing you in…'}</span>
@@ -314,7 +317,7 @@ export default function AuthPage() {
           {!isSignUp && (
             <button
               type="button"
-              className="mt-1 self-center bg-transparent border-0 cursor-pointer font-serif italic text-[13px] text-muted underline underline-offset-4 decoration-line-strong min-h-[44px] px-3"
+              className="mt-1 self-center bg-transparent border-0 cursor-pointer text-[13px] text-muted underline underline-offset-4 decoration-line-strong min-h-[44px] px-3"
               onClick={handleForgotPassword}
               disabled={state === 'loading'}
             >
@@ -324,7 +327,7 @@ export default function AuthPage() {
         </form>
 
         {state === 'error' && errorMsg && (
-          <p role="alert" className="mt-3 text-center text-[13px] text-priority font-serif italic">
+          <p role="alert" className="mt-3 text-center text-[13px] text-priority">
             {errorMsg}
           </p>
         )}
@@ -337,7 +340,7 @@ export default function AuthPage() {
             type="button"
             onClick={switchMode}
             disabled={state === 'loading'}
-            className="bg-transparent border-0 cursor-pointer font-serif italic text-[14px] text-ink underline underline-offset-4 decoration-line-strong"
+            className="bg-transparent border-0 cursor-pointer font-serif text-[14px] text-ink underline underline-offset-4 decoration-line-strong"
           >
             {isSignUp ? 'Sign in' : 'Create account'}
           </button>
@@ -397,14 +400,17 @@ function UnderlineInput({
   id,
   value,
   onChange,
+  inputRef,
   placeholder,
   type = 'text',
   autoComplete,
   autoFocus,
 }: {
   id: string;
-  value: string;
-  onChange: (v: string) => void;
+  /** Leave both out, and pass `inputRef`, for a field the browser holds. */
+  value?: string;
+  onChange?: (v: string) => void;
+  inputRef?: React.Ref<HTMLInputElement>;
   placeholder: string;
   type?: string;
   autoComplete?: string;
@@ -412,15 +418,15 @@ function UnderlineInput({
 }) {
   return (
     <input
+      ref={inputRef}
       id={id}
-      name={id}
       type={type}
       value={value}
       autoComplete={autoComplete}
       autoFocus={autoFocus}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange && ((e) => onChange(e.target.value))}
       placeholder={placeholder}
-      className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted-soft"
+      className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted"
     />
   );
 }

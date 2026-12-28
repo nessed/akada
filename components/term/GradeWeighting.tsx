@@ -32,16 +32,9 @@ export default function GradeWeighting({
   const share = unmarkedShare(courses);
 
   return (
-    <section className="rounded-[14px] border border-line bg-paper p-5">
-      <div className="flex items-baseline justify-between border-b border-line-soft pb-2.5">
-        <p className="eyebrow m-0">Still to be decided</p>
-        <span className="font-mono text-[11px] text-muted">
-          {weighted.length} of {courses.length}
-        </span>
-      </div>
-
+    <div>
       {share !== null && (
-        <p className="m-0 mt-3.5 font-serif text-[17px] leading-[1.3]">
+        <p className="m-0 font-serif text-[17px] leading-[1.3]">
           {share}% of your grade is still unmarked.
         </p>
       )}
@@ -68,7 +61,7 @@ export default function GradeWeighting({
           return (
             <div key={course.id} className="border-b border-line-soft py-3 last:border-b-0">
               <div className="flex items-baseline gap-2.5">
-                <span className="eyebrow" style={{ color: course.color }}>
+                <span className="eyebrow !text-ink-soft">
                   {course.code}
                 </span>
                 <span className="tnum ml-auto font-mono text-[11px] text-ink-soft">
@@ -118,7 +111,7 @@ export default function GradeWeighting({
       </div>
 
       {weighted.length < courses.length && (
-        <p className="m-0 mt-3 font-serif text-[12.5px] italic leading-[1.5] text-muted">
+        <p className="m-0 mt-3 text-[12.5px] leading-[1.5] text-muted">
           {courses.length - weighted.length} other{' '}
           {courses.length - weighted.length === 1 ? 'course has' : 'courses have'} no grading
           entered. It goes on{' '}
@@ -128,6 +121,6 @@ export default function GradeWeighting({
           .
         </p>
       )}
-    </section>
+    </div>
   );
 }

@@ -53,15 +53,37 @@ export function mcpUrl() {
   return `${siteUrl()}/api/mcp`;
 }
 
+// The two addresses production answers on. A connection is bound to the one
+// the student added, so moving NEXT_PUBLIC_SITE_URL between them must not
+// stop the other working. A preview, a fork or a local run is not in the list
+// and answers on its own address alone.
+const PRODUCTION_ORIGINS = ['https://www.akada.study', 'https://akada.vercel.app'];
+
+function connectorOrigins() {
+  const site = siteUrl();
+  return PRODUCTION_ORIGINS.includes(site) ? PRODUCTION_ORIGINS : [site];
+}
+
+/**
+ * The origin a request came in on, when it is one of ours, else the canonical
+ * one. Claude refuses discovery metadata whose `resource` is not the exact
+ * address it was given.
+ */
+export function originFor(requestUrl?: string) {
+  const origin = requestUrl ? new URL(requestUrl).origin : '';
+  return connectorOrigins().includes(origin) ? origin : siteUrl();
+}
+
 // RFC 8707: a client names the server it wants a token for. Akada has one
-// MCP server, so the only acceptable answer is its URL (a trailing slash is
-// tolerated). No `resource` at all is allowed for clients that predate it.
+// MCP server, so the only acceptable answers are its URL on each address it
+// is served at (a trailing slash is tolerated). No `resource` at all is allowed for clients that predate it.
 export function checkResource(value: string | null | undefined) {
   if (value === null || value === undefined) return true;
   try {
     const url = new URL(value);
     if (url.hash) return false;
-    return url.href.replace(/\/$/, '') === mcpUrl();
+    const href = url.href.replace(/\/$/, '');
+    return connectorOrigins().some((origin) => href === `${origin}/api/mcp`);
   } catch {
     return false;
   }
@@ -79,6 +101,21 @@ export function oauthError(error: string, description: string, status = 400) {
     },
   );
 }
+
+/**
+ * Whether Supabase could not answer, as against answering no. A network error,
+ * a rate limit or a server fault says nothing about the student's sign-in, and
+ * telling Claude it does makes them connect again for a fault that passes on
+ * its own. AuthUnknownError is a reply that was not Supabase's own, such as a
+ * gateway's error page.
+ */
+export function isAuthOutage(error: { status?: number; name?: string }) {
+  const { status } = error;
+  if (error.name === 'AuthUnknownError' || status === 0 || status === 429) return true;
+  return typeof status === 'number' && status >= 500;
+}
+
+export const AUTH_OUTAGE = 'Akada could not check your sign-in just now. You are still connected; try again in a moment.';
 
 function buildClient(url: string, anonKey: string, accessToken?: string) {
   return createClient(url, anonKey, {
@@ -153,6 +190,9 @@ export async function readStudentSettings(token: McpToken, supabase: ReturnType<
   const goal = Number(row.daily_goal_hours);
   return {
     semesterId: (row.active_semester_id as string | null | undefined) ?? null,
+    /** Whether setup is done. The app sends an account without it to setup. */
+    onboarded: Boolean(row.onboarding_complete),
+    displayName: typeof row.display_name === 'string' ? row.display_name : '',
     dailyGoalHours: Number.isFinite(goal) && goal > 0 ? goal : null,
     timeZone: typeof row.time_zone === 'string' ? row.time_zone : '',
     dayEndingHour: Number(row.day_ending_hour ?? 0),

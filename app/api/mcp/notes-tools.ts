@@ -1,10 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { FORMAT_RULES } from '@/lib/notes/format';
-import { cleanChecks, extractChecks, type CheckResult } from '@/lib/notes/checks';
+import { cleanChecks, extractChecks } from '@/lib/notes/checks';
 import { NOTE_MARKDOWN_MAX, NOTE_TITLE_MAX, cleanNoteMarkdown, cleanNoteTitle } from '@/lib/notes/limits';
 import { mcpSupabase, siteUrl } from './_shared';
 import {
+  COURSE_NOT_THEIRS,
+  idParam,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -16,9 +17,8 @@ import {
 
 /**
  * The notes tools. An assistant with the connector writes a study note
- * straight onto the student's Notes shelf in Markd's format, reads one back
- * to quiz them on it, and records how the quiz went so the strokes on the
- * page fill in. Kept out of route.ts, which only registers them.
+ * straight onto the student's Study tab in Markd's format, and reads one
+ * back to quiz them on it. Kept out of route.ts, which only registers them.
  */
 
 
@@ -105,7 +105,7 @@ async function loadNote(tool: string, token: AuthenticatedToken, supabase: McpSu
     .eq('user_id', token.userId)
     .maybeSingle();
   if (error) return { ok: false as const, error: queryFailed(tool, 'note read', error, 'Akada could not read that note.') };
-  if (!data) return { ok: false as const, error: toolError('That note is not on the student’s Notes shelf. Find it again with list_notes and use the id it returns.') };
+  if (!data) return { ok: false as const, error: toolError('That note is not on the student’s Study tab. Find it again with list_notes and use the id it returns.') };
   return { ok: true as const, row: data as NoteRow };
 }
 
@@ -117,7 +117,7 @@ async function checkCourse(tool: string, token: AuthenticatedToken, supabase: Mc
     .eq('user_id', token.userId)
     .maybeSingle();
   if (error) return { ok: false as const, error: queryFailed(tool, 'course lookup', error, 'Akada could not look up that course.') };
-  if (!data) return { ok: false as const, error: toolError('That course is not one of the student’s. Find it with find_course and use the id it returns.') };
+  if (!data) return { ok: false as const, error: toolError(COURSE_NOT_THEIRS) };
   return { ok: true as const, course: data as CourseRef };
 }
 
@@ -126,37 +126,26 @@ async function checkCourse(tool: string, token: AuthenticatedToken, supabase: Mc
 export const SaveNoteInput = z.object({
   markdown: z.string().trim().min(1).max(NOTE_MARKDOWN_MAX),
   title: z.string().trim().max(NOTE_TITLE_MAX).optional(),
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
 });
 
 export const ListNotesInput = z.object({
   query: z.string().trim().max(120).optional(),
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
 
 export const GetNoteInput = z.object({
-  note_id: z.string().uuid(),
-  include_markdown: z.boolean().default(true),
+  note_id: idParam(),
 });
 
 export const UpdateNoteInput = z.object({
-  note_id: z.string().uuid(),
+  note_id: idParam(),
   markdown: z.string().trim().min(1).max(NOTE_MARKDOWN_MAX).optional(),
   append: z.string().trim().min(1).max(NOTE_MARKDOWN_MAX).optional(),
   title: z.string().trim().min(1).max(NOTE_TITLE_MAX).optional(),
-  course_id: z.string().uuid().nullable().optional(),
+  course_id: idParam().nullable().optional(),
 });
-
-export const RecordNoteChecksInput = z.object({
-  note_id: z.string().uuid(),
-  results: z
-    .array(z.object({ index: z.number().int().min(0).max(999), result: z.enum(['got', 'not_yet', 'clear']) }))
-    .min(1)
-    .max(100),
-});
-
-export const DeleteNoteInput = z.object({ note_id: z.string().uuid() });
 
 /* ── Tools ──────────────────────────────────────────────────────────── */
 
@@ -188,7 +177,7 @@ export async function saveNoteTool(
     const note = summary(data as NoteRow, course);
     return result({
       note,
-      message: `Saved “${note.title}” to the student’s Notes${course ? ` under ${course.code}` : ''}.${note.url ? ` Open it at ${note.url}` : ''}`,
+      message: `Saved “${note.title}” to the student’s Study tab${course ? ` under ${course.code}` : ''}.${note.url ? ` Open it at ${note.url}` : ''}`,
     });
   } catch (cause) {
     return toolCrashed('save_note', cause);
@@ -226,7 +215,7 @@ export async function listNotesTool(
 
 export async function getNoteTool(
   token: AuthenticatedToken,
-  { note_id, include_markdown }: z.infer<typeof GetNoteInput>,
+  { note_id }: z.infer<typeof GetNoteInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   try {
@@ -239,7 +228,7 @@ export async function getNoteTool(
     return result({
       note: {
         ...summary(row, row.course_id ? courses.get(row.course_id) : undefined),
-        ...(include_markdown ? { markdown: row.markdown } : {}),
+        markdown: row.markdown,
         check_questions: extracted.map((c) => ({
           index: c.index,
           question: c.question,
@@ -297,7 +286,7 @@ export async function updateNoteTool(
       .select('*')
       .maybeSingle();
     if (error) return queryFailed('update_note', 'note update', error, 'Akada could not change that note.');
-    if (!data) return toolError('That note is not on the student’s Notes shelf.');
+    if (!data) return toolError('That note is not on the student’s Study tab.');
     const saved = data as NoteRow;
     if (!course && saved.course_id) course = (await loadCourses(supabase, token.userId, [saved.course_id])).get(saved.course_id);
     return result({ note: summary(saved, course), message: `Updated “${saved.title}”.` });
@@ -306,75 +295,24 @@ export async function updateNoteTool(
   }
 }
 
-export async function recordNoteChecksTool(
-  token: AuthenticatedToken,
-  { note_id, results }: z.infer<typeof RecordNoteChecksInput>,
-  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
-) {
-  try {
-    const loaded = await loadNote('record_note_checks', token, supabase, note_id);
-    if (!loaded.ok) return loaded.error;
-    const row = loaded.row;
-    const total = extractChecks(row.markdown).length;
-    if (!total) return toolError('This note has no [!CHECK] blocks to record against.');
-    const bad = results.filter((r) => r.index >= total).map((r) => r.index);
-    if (bad.length) return toolError(`This note has ${total} checks, numbered 0 to ${total - 1}. No check at ${bad.join(', ')}.`);
-
-    const checks: Record<string, CheckResult> = cleanChecks(row.checks, total);
-    for (const { index, result: outcome } of results) {
-      if (outcome === 'clear') delete checks[String(index)];
-      else checks[String(index)] = outcome === 'got' ? 'got' : 'miss';
-    }
-    const { error } = await supabase
-      .from('notes')
-      .update({ checks })
-      .eq('id', note_id)
-      .eq('user_id', token.userId);
-    if (error) return queryFailed('record_note_checks', 'checks update', error, 'Akada could not record those results.');
-    const counts = tally(row.markdown, checks);
-    return result({
-      note_id,
-      checks: counts,
-      message: `Recorded. ${counts.got} got, ${counts.not_yet} not yet, ${counts.untried} untried.`,
-    });
-  } catch (cause) {
-    return toolCrashed('record_note_checks', cause);
-  }
-}
-
-export async function deleteNoteTool(
-  token: AuthenticatedToken,
-  { note_id }: z.infer<typeof DeleteNoteInput>,
-  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
-) {
-  try {
-    const loaded = await loadNote('delete_note', token, supabase, note_id);
-    if (!loaded.ok) return loaded.error;
-    const { error } = await supabase.from('notes').delete().eq('id', note_id).eq('user_id', token.userId);
-    if (error) return queryFailed('delete_note', 'note delete', error, 'Akada could not delete that note.');
-    return result({ deleted: { id: note_id, title: loaded.row.title }, message: `Deleted “${loaded.row.title}”.` });
-  } catch (cause) {
-    return toolCrashed('delete_note', cause);
-  }
-}
-
 /* ── Registration ───────────────────────────────────────────────────── */
 
-const SAVE_NOTE_DESCRIPTION = `Save a study note straight to the student's Notes shelf in Akada, where it is read with callouts, self-check questions and a contents column. Use this whenever the student asks for notes, a summary, a study guide or a cheat sheet to be put in Akada, instead of pasting the markdown into chat. Write the note in Markd format, following these rules exactly:
+const SAVE_NOTE_DESCRIPTION = `Save a new study note to the student’s Study tab in Akada and return its link. For notes, summaries, study guides and cheat sheets the student wants kept. Markdown, laid out like this:
+- "# Title", then one line of context (course, chapter, source).
+- Numbered sections: "## 1. Name". Short paragraphs, **bold** for a key term the first time, ==highlight== for the one line that matters most in a section.
+- LaTeX for math: $inline$, $$display$$.
+- Callouts, each a blockquote starting with its tag: > [!DEF] a term, > [!EXAMPLE] a worked case, > [!EXAM] how it is asked, > [!TRAP] a common mistake, > [!STEPS] a numbered method, > [!ARGUMENT] a claim and its counter-claim, > [!SOURCE] where to read it.
+- Ends with "## Quick check": two to four of
+> [!CHECK] A question
+>
+> **Answer:** the answer
+No HTML, emoji or other tags.`;
 
-${FORMAT_RULES}
+const LIST_NOTES_DESCRIPTION = 'List the student’s study notes, newest first, with ids. `query` searches titles and text.';
 
-Link it to a course with course_id (from find_course) when the material belongs to one. The reply includes a url the student can open.`;
+const GET_NOTE_DESCRIPTION = 'Read one study note in full, with its self-check questions and answers.';
 
-const LIST_NOTES_DESCRIPTION = 'List the student’s study notes in Akada, newest first, with each note’s course, length and how their self-checks have gone. Optionally search by text or narrow to a course. This tool never changes Akada data.';
-
-const GET_NOTE_DESCRIPTION = 'Read one study note from Akada: its markdown and its [!CHECK] questions with answers and how the student did on each (got, not_yet, or null for untried). Use it to answer questions about the note, to quiz the student, or before update_note. When quizzing, ask one question at a time and do not show the answer until they have tried. This tool never changes Akada data.';
-
-const UPDATE_NOTE_DESCRIPTION = 'Change a study note in Akada. Pass `markdown` to replace the whole note, or `append` to add a section to the end (for example, more [!CHECK] questions or a section the student asked for). Also sets `title`, or links it to a course with `course_id` (null to unlink). Keep to the Markd format that save_note describes.';
-
-const RECORD_NOTE_CHECKS_DESCRIPTION = 'Record how the student did on a note’s [!CHECK] questions after quizzing them in chat. `index` is the check’s position from get_note’s check_questions. `got` means they had it, `not_yet` means they missed it or only half had it, `clear` wipes a result. The strokes on the note page in Akada fill in from this.';
-
-const DELETE_NOTE_DESCRIPTION = 'Permanently delete a study note from Akada. Only when the student clearly asks for that note to be deleted.';
+const UPDATE_NOTE_DESCRIPTION = 'Change a study note: `append` adds a section to the end, `markdown` replaces the whole text, `title` renames it, `course_id` files it under a course (null for none). Same layout as save_note.';
 
 export function registerNoteTools(server: McpServer, token: AuthenticatedToken) {
   server.registerTool(
@@ -416,25 +354,5 @@ export function registerNoteTools(server: McpServer, token: AuthenticatedToken) 
       annotations: { destructiveHint: true, idempotentHint: false },
     },
     async (input) => updateNoteTool(token, input),
-  );
-  server.registerTool(
-    'record_note_checks',
-    {
-      title: 'Record self-check results on a note',
-      description: RECORD_NOTE_CHECKS_DESCRIPTION,
-      inputSchema: RecordNoteChecksInput,
-      annotations: { destructiveHint: false, idempotentHint: true },
-    },
-    async (input) => recordNoteChecksTool(token, input),
-  );
-  server.registerTool(
-    'delete_note',
-    {
-      title: 'Delete an Akada study note',
-      description: DELETE_NOTE_DESCRIPTION,
-      inputSchema: DeleteNoteInput,
-      annotations: { destructiveHint: true },
-    },
-    async (input) => deleteNoteTool(token, input),
   );
 }

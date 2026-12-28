@@ -101,6 +101,18 @@ export function termProgress(
   };
 }
 
+/**
+ * What is wrong with a pair of semester dates, in the words the form shows,
+ * or null when they can be saved. A year is longer than any term, so a longer
+ * one is a wrong year picked in the calendar.
+ */
+export function termDatesProblem(startDate: string, endDate: string): string | null {
+  if (!startDate || !endDate) return 'Choose a start date and an end date.';
+  if (endDate <= startDate) return 'The end date must be after the start date.';
+  if (daysApart(startDate, endDate) > 366) return 'A semester cannot be longer than a year. Check the dates.';
+  return null;
+}
+
 /** The season and year in a semester's name, however the reader wrote it. */
 export function termLabelOf(label: string | null | undefined): string | null {
   const season = label?.match(/spring|summer|fall/i)?.[0].toLowerCase();
@@ -126,8 +138,8 @@ export function termRange({ start, end }: Pick<Term, 'start' | 'end'>): string {
  *   end that still has dated work ahead (an exam the calendar put after the
  *   last day), since a printed date does not outrank the reader's own list.
  * - `before`: it has not started. Nothing is owed yet, so goals rest.
- * - `between`: it is over and nothing dated is left in it. Goals, overdue
- *   work and recall rest until the next term starts.
+ * - `between`: it is over and nothing dated is left in it. Goals and
+ *   overdue work rest until the next term starts.
  */
 export type TermStanding = 'on' | 'before' | 'between';
 

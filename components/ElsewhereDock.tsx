@@ -77,14 +77,14 @@ export default function ElsewhereDock() {
             aria-hidden
           />
           <span className="min-w-0 block pl-1" aria-hidden>
-            <span className="eyebrow block max-w-[74px] truncate" style={{ color }}>
+            <span className="eyebrow block max-w-[74px] truncate !text-ink-soft">
               {code}
             </span>
             <span className="block leading-[1.15]">
               <span className="font-mono text-[13px] font-semibold tabular-nums text-ink-soft">
                 {formatHHMMSS(stretch)}
               </span>
-              <span className="ml-1.5 font-serif text-[12px] italic text-muted">on your {label}</span>
+              <span className="ml-1.5 text-[12px] text-muted">on your {label}</span>
             </span>
           </span>
           <button

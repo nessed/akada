@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { MCP_SCOPES, siteUrl } from '@/app/api/mcp/_shared';
+import { MCP_SCOPES, originFor } from '@/app/api/mcp/_shared';
 
 export const dynamic = 'force-dynamic';
 
-export function GET() {
-  const issuer = siteUrl();
+export function GET(request?: Request) {
+  const issuer = originFor(request?.url);
   return NextResponse.json(
     {
       issuer,

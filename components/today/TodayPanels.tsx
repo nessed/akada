@@ -8,6 +8,7 @@ import {
   dayEndingHour,
   dayStartsAt,
   formatHM,
+  hourCount,
   isoDate,
   sessionsForDate,
   startOfWeek,
@@ -15,11 +16,8 @@ import {
 } from '@/lib/utils';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
-import { useNotes } from '@/lib/data-hooks';
-import { backlogPages, countdowns, readingBacklog, readingRateDetail } from '@/lib/derive';
+import { backlogPages, comingUp, readingBacklog } from '@/lib/derive';
 import HourStrokes from '@/components/HourStrokes';
-import { RecallStrokes } from '@/components/recall/RecallMarks';
-import { preparesFor, type RecallReading } from '@/lib/recall';
 
 /**
  * The panels Today is made of.
@@ -37,45 +35,27 @@ import { preparesFor, type RecallReading } from '@/lib/recall';
 /* ── Coming ────────────────────────────────────────────────────────────── */
 
 /**
- * What the kind column is for.
+ * The next dated work, with a place kept for the next exam or weighted piece
+ * (`comingUp`), and what reading has piled up behind it, in pages.
  *
- * A dated task and a dated exam are not the same news, and a list sorted
- * purely by date buries the midterm under tomorrow's problem set. This says
- * what is coming that actually carries weight, and what reading has piled up
- * behind it, in pages and in the hours those pages have historically cost.
- *
- * It draws nothing at all when nothing has a kind or a weight, which is the
- * state every account starts in. Today does not grow an empty box to prove a
- * feature exists.
+ * It draws nothing at all when nothing has a date. Today does not grow an
+ * empty box to prove a feature exists.
  */
 export function ComingPanel({
   tasks,
   courses,
-  sessions,
-  recall = null,
   onOpen,
 }: {
   tasks: Task[];
   courses: Course[];
-  sessions: Session[];
-  /**
-   * What the reader is keeping for each course and how much of it came back
-   * clear, drawn under the course's first row. A countdown on its own says
-   * how close an exam is; this says how close the reader is to it, which is
-   * the half of the question the days cannot answer.
-   */
-  recall?: RecallReading | null;
   onOpen?: (task: Task) => void;
 }) {
   const today = isoDate();
-  const coming = useMemo(() => countdowns(tasks, courses, today), [tasks, courses, today]);
+  const coming = useMemo(() => comingUp(tasks, courses, today), [tasks, courses, today]);
   const backlog = useMemo(() => readingBacklog(tasks), [tasks]);
   const pages = useMemo(() => backlogPages(tasks), [tasks]);
-  const { notes } = useNotes();
-  const pace = useMemo(() => readingRateDetail(tasks, sessions, notes), [tasks, sessions, notes]);
-  const rate = pace.pagesPerHour;
-  // A reading with no page count cannot be turned into hours, so it is named
-  // rather than quietly left out of the sum.
+  // A reading with no page count is named rather than quietly left out of
+  // the sum.
   const unpaged = backlog.filter((t) => !t.pages).length;
   const paged = backlog.length - unpaged;
 
@@ -86,29 +66,13 @@ export function ComingPanel({
       <div className="flex items-baseline justify-between pb-1.5">
         <p className="eyebrow m-0 text-ink-soft">Coming</p>
         {coming.length > 0 && (
-          <span className="font-serif text-[12.5px] italic text-muted">
-            next {coming.length === 1 ? 'one' : coming.length} that count{coming.length === 1 ? 's' : ''}
+          <span className="text-[12.5px] text-muted">
+            next {coming.length === 1 ? 'one' : coming.length}
           </span>
         )}
       </div>
 
-      {coming.map(({ task, course, days }, index) => {
-        // Once per course, on its nearest row: two midterms in one course
-        // draw on the same material, and saying so twice is saying it twice.
-        // Only under something recall is preparing for (an exam, or a piece
-        // worth a fifth of the course), on the course's nearest such row,
-        // and only once something in the course has actually been asked:
-        // "0 of 1 clear" under a problem set said nothing true.
-        const mine = course ? (recall?.byCourse.get(course.id) ?? null) : null;
-        const standing =
-          course &&
-          mine &&
-          preparesFor(task) &&
-          mine.states.some((state) => state.history.length > 0) &&
-          coming.findIndex((c) => c.course?.id === course.id && preparesFor(c.task)) === index
-            ? mine
-            : null;
-        return (
+      {coming.map(({ task, course, days }) => (
         <button
           key={task.id}
           type="button"
@@ -124,7 +88,7 @@ export function ComingPanel({
                 days <= 2 ? 'text-warn' : 'text-ink'
               }`}
             >
-              {task.dueDate ? Number(task.dueDate.slice(8, 10)) : '—'}
+              {task.dueDate ? Number(task.dueDate.slice(8, 10)) : ''}
             </span>
             {/* Past a week out a weekday and a number is three possible
                 months, so the month is said. */}
@@ -142,46 +106,37 @@ export function ComingPanel({
                   style={{ ['--c' as string]: course.color }}
                 />
               )}
-              {course?.code ?? '—'}
+              {course?.code ?? 'No course'}
               {task.kind === 'exam' && (
-                <span className="ml-2 rounded-[4px] bg-warnTint px-1.5 py-[3px] text-warn">exam</span>
+                <span className="ml-2 rounded-[4px] bg-warnTint px-1.5 py-[3px] text-warn">Exam {countdown(days)}</span>
               )}
               {(task.weight ?? 0) > 0 && (
                 <span className="ml-1.5 text-muted">worth {Math.round(task.weight as number)}%</span>
               )}
             </span>
-            <span className="mt-1 block truncate text-[14px] text-ink">{task.title}</span>
-            {standing && course && (
-              <span
-                className="mt-1.5 flex items-center gap-2"
-                title={`${standing.settled + standing.clear} of the ${standing.kept} things kept for ${course.code} came back clear last time, ${standing.settled} of them on several days running`}
-              >
-                <RecallStrokes recall={standing} color={course.color} height={10} />
-                <span className="tnum font-mono text-[10.5px] text-muted">
-                  {standing.settled + standing.clear} of {standing.kept} clear
-                </span>
-              </span>
-            )}
+            <span className={`mt-1 block truncate text-[14px] text-ink ${task.kind === 'exam' ? 'font-semibold' : ''}`}>{task.title}</span>
           </span>
         </button>
-        );
-      })}
+      ))}
 
       {pages > 0 && (
         <p
-          className={`m-0 font-serif text-[13px] italic leading-[1.5] text-muted ${
+          className={`m-0 text-[13px] leading-[1.5] text-muted ${
             coming.length > 0 ? 'mt-3.5 border-t border-line-soft pt-3.5' : 'mt-3'
           }`}
         >
-          {pages} pages of reading still open across {paged}{' '}
-          {paged === 1 ? 'reading' : 'readings'}
-          {unpaged > 0 && <>, and {unpaged} without a page count</>}, about{' '}
-          {formatHM(Math.round((pages / rate) * 3600))} at{' '}
-          {pace.measured ? 'your' : 'the usual'} {rate} pages an hour.
+          {pages} pages left to read in {paged} {paged === 1 ? 'reading' : 'readings'}.
+          {unpaged > 0 && <> {unpaged} more {unpaged === 1 ? 'has' : 'have'} no page count.</>}
         </p>
       )}
     </section>
   );
+}
+
+/** "today", "tomorrow" or "in 12 days", said after the word Exam. */
+function countdown(days: number): string {
+  if (days <= 0) return 'today';
+  return days === 1 ? 'tomorrow' : `in ${days} days`;
 }
 
 function weekday(date: string | null): string {
@@ -233,7 +188,7 @@ export function TodayHours({
       <div className="flex items-baseline justify-between">
         <p className="eyebrow m-0 text-ink-soft">Today</p>
         {goalHours > 0 && (
-          <span className="font-serif text-[12.5px] italic text-muted">
+          <span className="text-[12.5px] text-muted">
             of <span className="font-mono text-[11px] not-italic tabular-nums">{goalHours}h</span>
           </span>
         )}
@@ -416,13 +371,13 @@ function DayLedger({
         ))}
       </div>
       {unplacedSeconds >= 60 && (
-        <p className="m-0 mt-2.5 font-serif text-[12.5px] italic leading-snug text-muted">
+        <p className="m-0 mt-2.5 text-[12.5px] leading-snug text-muted">
           <span className="font-mono not-italic tabular-nums text-ink-soft">{formatHM(unplacedSeconds)}</span>{' '}
-          logged without a start time, so not on the strip
+          added by hand, so not shown on the timeline
         </p>
       )}
       {carriedSeconds >= 60 && (
-        <p className="m-0 mt-2.5 font-serif text-[12.5px] italic leading-snug text-muted">
+        <p className="m-0 mt-2.5 text-[12.5px] leading-snug text-muted">
           <span className="font-mono not-italic tabular-nums text-ink-soft">{formatHM(carriedSeconds)}</span>{' '}
           before {cutoffLabel}, counted to {yesterdayName} ·{' '}
           <Link href="/settings#goals" className="text-muted underline decoration-line-strong underline-offset-2 hover:text-ink">
@@ -492,7 +447,7 @@ export function WeekHours({
       <div className="flex items-baseline justify-between">
         <p className="eyebrow m-0 text-ink-soft">This week</p>
         {goalHours > 0 && (
-          <span className="font-serif text-[12.5px] italic text-muted">
+          <span className="text-[12.5px] text-muted">
             of <span className="font-mono text-[11px] not-italic tabular-nums">{goalHours}h</span>
           </span>
         )}
@@ -535,7 +490,7 @@ export function WeekHours({
           <span
             key={d.date}
             className={`eyebrow rounded-[3px] px-1 py-0.5 ${
-              d.date === today ? 'text-ink' : d.date > today ? 'text-muted-soft' : 'text-muted'
+              d.date === today ? 'text-ink' : d.date > today ? 'text-muted' : 'text-muted'
             }`}
             style={d.date === today ? { background: 'var(--highlight-yellow)' } : undefined}
           >
@@ -565,7 +520,7 @@ export function WeekHours({
       )}
 
       {goalHours > 0 ? (
-        <p className="m-0 mt-3 font-serif text-[13px] italic text-ink-soft">
+        <p className="m-0 mt-3 text-[13px] text-ink-soft">
           {left > 0 ? (
             <>
               <span className="font-mono text-[12px] not-italic tabular-nums text-ink">{formatHM(left)}</span>{' '}
@@ -578,7 +533,7 @@ export function WeekHours({
       ) : resting ? null : (
         <Link
           href="/settings#courses"
-          className="mt-3 inline-block font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"
+          className="tap mt-3 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           Give your courses a weekly goal →
         </Link>
@@ -627,7 +582,7 @@ export function CourseLine({
         <p className="eyebrow m-0 text-ink-soft">Your courses this week</p>
         <Link
           href="/courses"
-          className="font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"
+          className="tap text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           all courses →
         </Link>
@@ -662,10 +617,10 @@ export function CourseLine({
                   height={18}
                   max={12}
                   className="mt-2.5"
-                  label={`${formatHM(secs)} of ${course.weeklyGoalHours} hours this week`}
+                  label={`${formatHM(secs)} of ${hourCount(course.weeklyGoalHours)} this week`}
                 />
               )}
-              <span className="mt-2 font-serif text-[12.5px] italic text-muted">
+              <span className="mt-2 text-[12.5px] text-muted">
                 {count === 0 ? 'nothing open' : `${count} open`}
               </span>
             </Link>

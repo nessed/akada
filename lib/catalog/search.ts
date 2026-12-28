@@ -30,12 +30,34 @@ export async function loadCatalog(semesterLabel?: string | null): Promise<Catalo
 export const MAX_CATALOG_RESULTS = 5;
 
 /** "CS 200" / "cs-200" / "cs200" all collapse to "cs200" for comparison. */
-function normalizeCode(value: string): string {
+export function normalizeCode(value: string): string {
   return value.toLowerCase().replace(/[\s-]/g, '');
 }
 
 function normalize(value: string): string {
   return value.toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * The courses with exactly these codes, by `normalizeCode`. The semester's own
+ * list is read first; a code it does not have is looked for in the other
+ * terms' lists, since a course keeps its title when it skips a term.
+ */
+export async function findByCode(
+  codes: string[],
+  semesterLabel?: string | null,
+): Promise<Map<string, CatalogCourse>> {
+  const wanted = new Set(codes.map(normalizeCode).filter(Boolean));
+  const found = new Map<string, CatalogCourse>();
+  const lists = [() => loadCatalog(semesterLabel), ...Object.values(CATALOGS).reverse()];
+  for (const load of lists) {
+    if (found.size === wanted.size) break;
+    for (const course of await load()) {
+      const key = normalizeCode(course.code);
+      if (wanted.has(key) && !found.has(key)) found.set(key, course);
+    }
+  }
+  return found;
 }
 
 /**

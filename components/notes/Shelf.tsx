@@ -2,13 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import Icon from './Icon';
 import { NoQuizzesYet, QuizRow, quizDone, quizHref, quizStatus, quizTouched } from './QuizShelf';
 import { countChecks, getMarkdownHeadings } from './markdown-outline';
-import { noteColor, readLastRead, readProgress, readStore, relativeLabel, wordCount, writeStore, type CheckResult } from '@/lib/notes/store';
-import { minutesForNote, readingPace, type ReadingPace } from '@/lib/notes/reads';
+import { minutesFor, noteColor, readLastRead, readProgress, readStore, relativeLabel, wordCount, writeStore, type CheckResult } from '@/lib/notes/store';
 import type { NoteRead } from '@/lib/data';
 import { resolveTint } from '@/lib/utils';
 import type { Course, Quiz } from '@/lib/data';
@@ -95,8 +93,6 @@ interface Props {
   onFocus: (id: string) => void;
   onDelete: (id: string) => void;
   onNew: () => void;
-  onOpenFile: () => void;
-  onPrompt: () => void;
   onDeleteQuiz: (id: string, title: string) => void;
 }
 
@@ -107,7 +103,7 @@ interface Props {
  * wants something (a note not read through, a quiz not taken or not marked)
  * is on the page; what is finished folds away under Done at the foot.
  */
-export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew, onOpenFile, onPrompt, onDeleteQuiz }: Props) {
+export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew, onDeleteQuiz }: Props) {
   const router = useRouter();
   const { quizzes: allQuizzes, loaded: quizzesLoaded, available: quizzesAvailable } = useQuizzes();
   const quizzes = useMemo(() => (quizzesAvailable ? allQuizzes : []), [allQuizzes, quizzesAvailable]);
@@ -121,12 +117,10 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
   useEffect(() => { writeStore(SHELF_KEY, JSON.stringify({ kind, doneOpen })); }, [kind, doneOpen]);
   const [cursor, setCursor] = useState(-1);
   const searchRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
 
   const courseOf = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
   const taskOf = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
-  const pace = useMemo(() => readingPace(notes), [notes]);
-  const minutesOf = (note: ShelfEntry) => minutesForNote(note, wordCount(note.markdown), pace);
+  const minutesOf = (note: ShelfEntry) => minutesFor(wordCount(note.markdown));
 
   // Reading positions live in this browser, so they are read on the client
   // only; the shelf does not render before the page's own prefs are in.
@@ -145,11 +139,11 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
     let minutes = 0;
     let revisit = 0;
     for (const note of notes) {
-      minutes += minutesForNote(note, wordCount(note.markdown), pace);
+      minutes += minutesFor(wordCount(note.markdown));
       revisit += Object.values(note.checks).filter((r) => r === 'miss').length;
     }
     return { minutes, revisit };
-  }, [notes, pace]);
+  }, [notes]);
 
   const items = useMemo<Item[]>(() => [
     ...notes.map((note): Item => ({ kind: 'note', id: note.id, title: note.title, at: note.updatedAt, courseId: note.courseId, done: (reading.get(note.id) ?? 0) >= 0.98, note })),
@@ -181,11 +175,19 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
     return list.sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : b.at - a.at));
   }, [items, q, kind, filter, sort, courseOf]);
 
-  const open = useMemo(() => matched.filter((item) => !item.done), [matched]);
+  // Quizzes nobody has taken yet lead the page, over the notes. A filter, a
+  // search or the A to Z order asks for one list, so they go back into it.
+  const lead = kind === 'all' && filter === 'all' && sort === 'recent' && !q;
+  const isToTake = (item: Item) => item.kind === 'quiz' && item.quiz.attempts.length === 0;
+  const toTake = useMemo(() => (lead ? matched.filter(isToTake) : []), [matched, lead]);
+  const open = useMemo(
+    () => matched.filter((item) => !item.done && !(lead && isToTake(item))),
+    [matched, lead],
+  );
   const done = useMemo(() => matched.filter((item) => item.done), [matched]);
   // A search looks through the finished ones too, so they open for it.
   const doneShown = doneOpen || !!q;
-  const shown = useMemo(() => (doneShown ? [...open, ...done] : open), [open, done, doneShown]);
+  const shown = useMemo(() => [...toTake, ...open, ...(doneShown ? done : [])], [toTake, open, done, doneShown]);
 
   const groups = useMemo(() => {
     if (sort !== 'recent' || q) return [{ label: '', items: open }];
@@ -205,7 +207,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
 
   useEffect(() => {
     if (cursor < 0) return;
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${cursor}"]`)?.scrollIntoView({ block: 'nearest' });
+    document.querySelector<HTMLElement>(`.notes .shelf-row[data-index="${cursor}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [cursor]);
 
   useEffect(() => {
@@ -269,7 +271,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
     const read = reading.get(note.id) ?? 0;
     const total = countChecks(note.markdown);
     const text = plain(note.markdown);
-    const parts = [course?.code, relativeLabel(note.updatedAt), note.source === 'mcp' ? 'from your assistant' : ''].filter(Boolean).join(' · ');
+    const parts = [course?.code, relativeLabel(note.updatedAt), note.source === 'mcp' ? 'from Claude' : ''].filter(Boolean).join(' · ');
     return (
       <li key={note.id}>
         <div
@@ -295,7 +297,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
               {Array.from({ length: total }, (_, k) => <span key={k} data-r={note.checks[String(k)] ?? ''} />)}
             </span>
           )}
-          <span className="mins" title={note.reads.length ? `About ${minutes} min, from ${note.reads.length === 1 ? 'the one timed read' : `the ${note.reads.length} timed reads`}` : read >= 0.98 ? 'Read through' : read > 0.03 ? `${minutes} min in all` : undefined}>
+          <span className="mins" title={read >= 0.98 ? 'Read through' : read > 0.03 ? `${minutes} min in all` : undefined}>
             {read >= 0.98 ? <span className="read-through"><HandCheck size={14} /></span>
               : read > 0.03 ? <>{Math.max(1, Math.round(minutes * (1 - read)))}m <em>left</em></>
                 : <>{minutes}m</>}
@@ -330,26 +332,27 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
       <header className="page-head">
         <div>
           <p className="standfirst">
-            {notes.length} {notes.length === 1 ? 'note' : 'notes'} · {hoursLabel(stats.minutes)} of reading{pace.personal ? ' at your pace' : ''}
+            {notes.length} {notes.length === 1 ? 'note' : 'notes'} · {hoursLabel(stats.minutes)} to read
             {stats.revisit > 0 && <> · {stats.revisit} {stats.revisit === 1 ? 'check' : 'checks'} to revisit</>}
             {quizzes.length > 0 && <> · {quizzes.length} {quizzes.length === 1 ? 'quiz' : 'quizzes'}{quizLine && <>, {quizLine}</>}</>}
           </p>
           <h1 className="screen-title">Study</h1>
         </div>
         <div className="actions">
-          <button type="button" className="btn btn-ghost" onClick={onPrompt} title="A prompt for your AI">
-            <Icon name="copy" size={16} />Prompt for an AI
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onOpenFile} title="Open a file (O)">
-            <Icon name="upload" size={16} />Open
-          </button>
           <button type="button" className="btn btn-primary" onClick={onNew} title="New note (N)">
             <Icon name="plus" size={16} />New note
           </button>
         </div>
       </header>
 
-      {last && <LeadBand pace={pace} note={last.note} section={last.section} at={last.at} progress={reading.get(last.note.id) ?? 0} course={last.note.courseId ? courseOf.get(last.note.courseId) : undefined} onOpen={onOpen} onFocus={onFocus} />}
+      {toTake.length > 0 && (
+        <section className="to-take" aria-label="Quizzes to take">
+          <h2 className="eyebrow">Quizzes to take</h2>
+          <ul className="shelf">{toTake.map(row)}</ul>
+        </section>
+      )}
+
+      {last && <LeadBand note={last.note} section={last.section} at={last.at} progress={reading.get(last.note.id) ?? 0} course={last.note.courseId ? courseOf.get(last.note.courseId) : undefined} onOpen={onOpen} onFocus={onFocus} />}
 
       <div className="fold" />
 
@@ -378,7 +381,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
               </button>
             ))}
             {filters.unfiled && (
-              <button type="button" className="mark" aria-pressed={filter === 'none'} onClick={() => setFilter(filter === 'none' ? 'all' : 'none')}><span>Unfiled</span></button>
+              <button type="button" className="mark" aria-pressed={filter === 'none'} onClick={() => setFilter(filter === 'none' ? 'all' : 'none')}><span>No course</span></button>
             )}
           </div>
         )}
@@ -399,9 +402,9 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
       </div>
 
       {open.length === 0 && done.length > 0 && !q && (
-        <p className="standfirst" style={{ marginTop: 20 }}>All read and taken. The finished ones are under Done.</p>
+        <p className="standfirst" style={{ marginTop: 20 }}>You have finished everything here. See Done below.</p>
       )}
-      <ul className="shelf" ref={listRef}>
+      <ul className="shelf">
         {groups.map((group) => (
           <Fragment key={group.label || 'all'}>
             {group.label && <li className="shelf-group"><span className="eyebrow">{group.label}</span></li>}
@@ -423,7 +426,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
       </ul>
       {matched.length === 0 ? (
         <p className="standfirst" style={{ marginTop: 20 }}>
-          {q ? 'Nothing mentions that.' : 'Nothing filed here yet.'}
+          {q ? 'Nothing found.' : 'Nothing here yet.'}
         </p>
       ) : null}
 
@@ -431,7 +434,6 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
         <p className="quiz-hint"><span className="eyebrow">Quizzes</span> <NoQuizzesYet /></p>
       )}
 
-      <PaceLine pace={pace} />
 
       <div className="keys keys-foot" aria-label="Keyboard shortcuts">
         <span><span className="kbd">↑</span><span className="kbd">↓</span> move</span>
@@ -451,8 +453,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
  * draws a week: "four of seven" is where you are in a note, a bar would only
  * say how much.
  */
-function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }: {
-  pace: ReadingPace;
+function LeadBand({ note, section, at, progress, course, onOpen, onFocus }: {
   note: ShelfEntry;
   section: string;
   at: number;
@@ -463,7 +464,7 @@ function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }
 }) {
   const sections = useMemo(() => getMarkdownHeadings(note.markdown).filter((h) => h.level === 2), [note.markdown]);
   const at2 = sections.findIndex((s) => s.text === section);
-  const minutes = minutesForNote(note, wordCount(note.markdown), pace);
+  const minutes = minutesFor(wordCount(note.markdown));
   const left = Math.max(0, Math.round(minutes * (1 - progress)));
   const finished = progress >= 0.98;
   const excerpt = useMemo(() => {
@@ -504,7 +505,7 @@ function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }
         </div>
       </div>
       <div className="lead-side">
-        <HandNote size={21} rotate={-3}>{finished ? 'read through' : left < 1 ? 'nearly there' : `~ ${left} min left`}</HandNote>
+        <p className="lead-meta" style={{ margin: 0 }}>{finished ? 'Finished' : left < 1 ? 'Under a minute left' : `About ${left} min left`}</p>
         {sections.length > 1 && (
           <div className="lead-strokes">
             <div className="strokes" aria-hidden>
@@ -524,30 +525,5 @@ function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }
         )}
       </div>
     </section>
-  );
-}
-
-/**
- * What the timed reads have taught, said back in a line. Before any read has
- * been timed it says how that happens, once, since otherwise the minutes on
- * every row are a guess nobody knows how to improve.
- */
-function PaceLine({ pace }: { pace: ReadingPace }) {
-  if (!pace.timed) {
-    return (
-      <p className="pace-line">
-        minutes assume 200 words a minute until you time a read from the top, on a task’s clock
-      </p>
-    );
-  }
-  return (
-    <div className="pace-line pace-known">
-      <span className="eyebrow">Your reading</span>
-      <p>
-        {pace.personal ? <>about <b>{Math.round(pace.wpm)}</b> words a minute · </> : null}
-        a read-through takes you <b>{Math.max(1, Math.round(pace.medianMinutes))}</b> min · <b>{pace.timed}</b> timed across <b>{pace.notesTimed}</b> {pace.notesTimed === 1 ? 'note' : 'notes'}
-        {!pace.personal && <> · one more and the minutes here are yours</>}
-      </p>
-    </div>
   );
 }

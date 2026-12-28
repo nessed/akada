@@ -8,7 +8,7 @@ import {
   readRefreshToken,
   secureEqual,
 } from '@/lib/mcp-auth';
-import { checkResource, mcpSupabase, mcpUrl, oauthError } from '../_shared';
+import { AUTH_OUTAGE, checkResource, isAuthOutage, mcpSupabase, mcpUrl, oauthError } from '../_shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -97,12 +97,23 @@ export async function POST(request: NextRequest) {
   if (grantType === 'refresh_token') {
     const refreshToken = form.get('refresh_token');
     if (typeof refreshToken !== 'string') return oauthError('invalid_request', 'refresh_token is required.');
+    let payload: ReturnType<typeof readRefreshToken>;
     try {
-      const payload = readRefreshToken(refreshToken);
-      if (!secureEqual(payload.clientId, clientId) || !checkResource(payload.resource)) {
-        return oauthError('invalid_grant', 'The refresh token does not match this connector.');
-      }
+      payload = readRefreshToken(refreshToken);
+    } catch {
+      return oauthError('invalid_grant', 'The refresh token is invalid or expired.');
+    }
+    if (!secureEqual(payload.clientId, clientId) || !checkResource(payload.resource)) {
+      return oauthError('invalid_grant', 'The refresh token does not match this connector.');
+    }
+    try {
       const { data, error } = await mcpSupabase('').auth.refreshSession({ refresh_token: payload.supabaseRefreshToken });
+      // invalid_grant makes Claude drop the connection for good, so it is
+      // only said when Supabase really turned the session down.
+      if (error && isAuthOutage(error)) {
+        console.error('[mcp:token] supabase could not refresh', error.status, error.message);
+        return oauthError('temporarily_unavailable', AUTH_OUTAGE, 503);
+      }
       if (error || !data.session || data.user?.id !== payload.userId) {
         return oauthError('invalid_grant', 'Your Akada session has expired. Reconnect Claude to continue.');
       }
@@ -113,8 +124,9 @@ export async function POST(request: NextRequest) {
         supabaseRefreshToken: data.session.refresh_token,
         supabaseExpiresAt: data.session.expires_at,
       });
-    } catch {
-      return oauthError('invalid_grant', 'The refresh token is invalid or expired.');
+    } catch (cause) {
+      console.error('[mcp:token] refresh failed', cause instanceof Error ? cause.message : cause);
+      return oauthError('temporarily_unavailable', AUTH_OUTAGE, 503);
     }
   }
 

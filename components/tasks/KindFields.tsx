@@ -3,12 +3,12 @@
 import { useCallback, useState } from 'react';
 import type { TaskKind } from '@/lib/data';
 import { pagesTyped } from '@/lib/pages-typed';
-import { looksLikeReading } from '@/lib/recall';
+import { looksLikeReading } from '@/lib/derive';
 
 const KINDS: { v: TaskKind; l: string }[] = [
   { v: 'task', l: 'Task' },
   { v: 'reading', l: 'Reading' },
-  { v: 'exam', l: 'Exam' },
+  { v: 'exam', l: 'Exam or quiz' },
 ];
 
 /** A typed number, or null for blank. */
@@ -34,10 +34,17 @@ export function useKindDraft(initial?: { kind?: TaskKind; pages?: number | null;
 
   // Stable, so a screen can reset the form from inside its own effects.
   const reset = useCallback(
-    (next?: { kind?: TaskKind; pages?: number | null; weight?: number | null }) => {
+    (next?: {
+      kind?: TaskKind;
+      pages?: number | null;
+      weight?: number | null;
+      /** The boxes exactly as typed, for a draft being put back (lib/task-draft.ts). */
+      pagesTyped?: string;
+      weightTyped?: string;
+    }) => {
       setChosen(next?.kind ?? null);
-      setPages(next?.pages ? String(next.pages) : '');
-      setWeight(next?.weight != null ? String(next.weight) : '');
+      setPages(next?.pagesTyped ?? (next?.pages ? String(next.pages) : ''));
+      setWeight(next?.weightTyped ?? (next?.weight != null ? String(next.weight) : ''));
     },
     [],
   );
@@ -74,7 +81,7 @@ export type KindDraft = ReturnType<typeof useKindDraft>;
  * reading, the share of the grade for a task or an exam. The same control in
  * the New task form, the inline adders and the Edit sheet, so the forms
  * cannot drift apart. Knowing a row is a reading is what turns its pages into
- * hours, brings it back in recall, and lets a weight count toward the grade.
+ * hours, and a weight is what counts toward the grade.
  */
 export default function KindFields({
   draft,
@@ -88,8 +95,7 @@ export default function KindFields({
   compact?: boolean;
 }) {
   const kind = draft.kindFor(title);
-  const h = compact ? 'h-9' : 'h-11';
-  const inner = compact ? 'h-7' : 'h-9';
+  const h = compact ? 'h-9 touch:h-11' : 'h-11';
   const field = `flex ${h} shrink-0 items-center gap-1 rounded-[10px] border border-line bg-paper px-3`;
 
   return (
@@ -97,7 +103,7 @@ export default function KindFields({
       <div
         role="radiogroup"
         aria-label="What this is"
-        className={`flex ${h} min-w-[216px] flex-1 items-center rounded-[10px] border border-line bg-paper p-1`}
+        className={`flex ${h} min-w-[180px] flex-1 items-center rounded-[10px] border border-line bg-paper`}
       >
         {KINDS.map((option) => (
           <button
@@ -106,11 +112,16 @@ export default function KindFields({
             role="radio"
             aria-checked={kind === option.v}
             onClick={() => draft.setKind(option.v)}
-            className={`${inner} flex-1 rounded-[7px] text-[13px] transition-colors ${
-              kind === option.v ? 'bg-bg-tint font-medium text-ink' : 'bg-transparent text-muted hover:text-ink'
-            }`}
+            // The whole height of the box is the press; the tint sits inside it.
+            className="group/kind h-full flex-auto whitespace-nowrap bg-transparent p-1"
           >
-            {option.l}
+            <span
+              className={`flex h-full items-center justify-center rounded-[7px] text-[13px] transition-colors ${
+                kind === option.v ? 'bg-bg-tint font-medium text-ink' : 'text-muted group-hover/kind:text-ink'
+              }`}
+            >
+              {option.l}
+            </span>
           </button>
         ))}
       </div>
@@ -127,7 +138,7 @@ export default function KindFields({
             inputMode="text"
             placeholder="—"
             aria-label="How many pages, or a range"
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted-soft"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted"
           />
           <span aria-hidden className="font-mono text-[11px] text-muted">pp</span>
         </label>
@@ -139,7 +150,7 @@ export default function KindFields({
             inputMode="decimal"
             placeholder="—"
             aria-label="Worth, as a percentage of the course grade"
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted-soft"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted"
           />
           <span aria-hidden className="font-mono text-[11px] text-muted">%</span>
         </label>

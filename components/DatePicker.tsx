@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDismiss } from '@/lib/use-dismiss';
+import { usePlaced } from '@/lib/use-placed';
 import { addDays, isoDate } from '@/lib/utils';
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
   /** What clearing the field means here. A task with no date is open ended;
       a term with no date is simply unset, so the word is passed in. */
   clearLabel?: string;
+  /** What the date is for, under the month: "due date", "first day". */
+  label?: string;
   className?: string;
 }
 
@@ -60,6 +63,7 @@ export default function DatePicker({
   compact = false,
   allowClear = true,
   clearLabel = 'Clear',
+  label,
   className = '',
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -71,31 +75,9 @@ export default function DatePicker({
     if (open) setViewMonth(monthStart(parseIso(value) || lastMonth || new Date()));
   }, [open, value]);
 
-  // Up when there is no room below. Near the foot of a sheet the calendar ran
-  // off the screen with one week showing.
   const panelRef = useRef<HTMLDivElement>(null);
-  const [upward, setUpward] = useState(false);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const field = rootRef.current?.getBoundingClientRect();
-    const height = panelRef.current?.offsetHeight ?? 0;
-    if (!field) return;
-    const below = window.innerHeight - field.bottom - 8;
-    setUpward(below < height && field.top - 8 > below);
-  }, [open]);
-
-  // Escape closes the calendar and stops there. It used to reach the page as
-  // well, which closed the form under it and lost what had been typed.
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setOpen(false);
-    }
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  const placed = usePlaced(open, rootRef, panelRef, close);
 
   useDismiss(rootRef, open, setOpen);
 
@@ -131,11 +113,11 @@ export default function DatePicker({
         aria-expanded={open}
         className={`flex w-full items-center justify-between gap-2 border border-line bg-bg-tint text-left text-ink-soft outline-none transition-colors hover:border-line-strong focus:border-primary ${
           compact
-            ? 'rounded-md px-2.5 py-1.5 text-[11px]'
-            : 'rounded-lg px-3 py-2.5 text-xs'
+            ? 'rounded-md px-2.5 py-1.5 text-[11px] touch:min-h-[44px] touch:text-[13px]'
+            : 'rounded-lg px-3 py-2.5 text-xs touch:min-h-[44px] touch:text-[13px]'
         }`}
       >
-        <span className={value ? 'text-ink-soft' : 'text-muted-soft'}>
+        <span className={value ? 'text-ink-soft' : 'text-muted'}>
           {value ? formatDisplay(value) : placeholder}
         </span>
         <svg aria-hidden
@@ -158,7 +140,8 @@ export default function DatePicker({
       {open && (
         <div
           ref={panelRef}
-          className={`absolute left-0 ${upward ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]'} z-[100] w-[min(20rem,calc(100vw-2*var(--density-gutter)))] overflow-hidden rounded-[14px] border border-line bg-paper shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-slide-up`}
+          style={placed}
+          className="absolute z-[100] max-h-[calc(var(--visible,100dvh)-16px)] w-[min(20rem,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-paper shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-slide-up"
         >
           <div className="flex items-center justify-between border-b border-line bg-bg px-3.5 py-3">
             <button
@@ -184,9 +167,7 @@ export default function DatePicker({
                   year: 'numeric',
                 })}
               </p>
-              <p className="eyebrow mt-0.5 mb-0 text-muted">
-                due date
-              </p>
+              {label && <p className="eyebrow mt-0.5 mb-0 text-muted">{label}</p>}
             </div>
             <button
               type="button"
@@ -206,18 +187,18 @@ export default function DatePicker({
             </button>
           </div>
 
-          <div className="px-3.5 pb-3.5 pt-3">
-            <div className="grid grid-cols-7 gap-1 pb-1.5">
+          <div className="px-3.5 pb-3.5 pt-3 touch:px-2">
+            <div className="grid grid-cols-7 gap-1 pb-1.5 touch:gap-0">
               {WEEKDAYS.map((day, index) => (
                 <span
                   key={`${day}-${index}`}
-                  className="text-center text-[10px] font-semibold text-muted-soft"
+                  className="text-center text-[10px] font-semibold text-muted"
                 >
                   {day}
                 </span>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-1 touch:gap-0">
               {days.map((date) => {
                 const dayIso = isoDate(date);
                 const inMonth = date.getMonth() === viewMonth.getMonth();
@@ -236,7 +217,7 @@ export default function DatePicker({
                           ? 'bg-bg-tint text-ink'
                           : inMonth
                             ? 'text-ink-soft hover:bg-bg-tint'
-                            : 'text-muted-soft opacity-50 hover:bg-bg-tint'
+                            : 'text-muted opacity-50 hover:bg-bg-tint'
                     }`}
                   >
                     {date.getDate()}
@@ -249,14 +230,14 @@ export default function DatePicker({
               <button
                 type="button"
                 onClick={() => selectDate(todayIso)}
-                className="hand-underline flex-1 bg-transparent py-1 font-serif text-[13px] text-ink-soft"
+                className="hand-underline tap flex-1 bg-transparent py-1 font-serif text-[13px] text-ink-soft"
               >
                 Today
               </button>
               <button
                 type="button"
                 onClick={() => selectDate(tomorrowIso)}
-                className="hand-underline flex-1 bg-transparent py-1 font-serif text-[13px] text-ink-soft"
+                className="hand-underline tap flex-1 bg-transparent py-1 font-serif text-[13px] text-ink-soft"
               >
                 Tomorrow
               </button>
@@ -264,7 +245,7 @@ export default function DatePicker({
                 <button
                   type="button"
                   onClick={() => selectDate('')}
-                  className="flex-1 bg-transparent py-1 font-serif text-[13px] italic text-muted"
+                  className="tap flex-1 bg-transparent py-1 text-[13px] text-muted"
                 >
                   {clearLabel}
                 </button>

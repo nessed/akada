@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import HandNote from '@/components/notebook/HandNote';
 import { BREAK_LENGTHS } from '@/lib/session-safety';
 
 /** Zero is "no break": a block that ends simply carries on counting. */
@@ -9,7 +8,7 @@ const CHOICES = [0, ...BREAK_LENGTHS];
 
 /** How the choice reads in a sentence. */
 export function breakLengthLabel(minutes: number): string {
-  return minutes <= 0 ? 'keeps going' : `${minutes} minutes off`;
+  return minutes <= 0 ? 'no break' : `${minutes} minutes off`;
 }
 
 /**
@@ -42,7 +41,7 @@ export default function BreakLengthPicker({
         className="flex w-full items-baseline gap-2 bg-transparent text-left"
       >
         <span className="flex-1 font-serif text-[15px] text-ink">
-          A block that ends{' '}
+          When a block ends{' '}
           <span className="hl-swipe text-ink">{breakLengthLabel(value)}</span>
         </span>
         <span className="eyebrow">{open ? 'Done' : 'Change'}</span>
@@ -72,11 +71,7 @@ export default function BreakLengthPicker({
               );
             })}
           </div>
-          <p className="mt-2.5 mb-0 text-right">
-            <HandNote size={16} rotate={-1.5} color="var(--muted)">
-              breaks are counted, never added to your hours
-            </HandNote>
-          </p>
+          <p className="mt-2.5 mb-0 text-[12.5px] text-muted">Breaks are not added to your study hours.</p>
         </div>
       )}
     </div>

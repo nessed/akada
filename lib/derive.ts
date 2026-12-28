@@ -50,13 +50,18 @@ export function gradeStanding(course: Pick<Course, 'assessments' | 'grading'>) {
     0,
   );
   const total = counted.reduce((acc, a) => acc + a.weight, 0);
-  // `dropped` is the ids the rules excluded, so the card can grey those rows
-  // rather than silently showing a piece that is not being counted.
+  // `dropped` is the ids the rules excluded from the sum.
   const countedIds = new Set(counted.map((a) => a.id));
+  const dropped = rows.filter((a) => !countedIds.has(a.id));
   return {
     rows,
     counted,
-    dropped: rows.filter((a) => !countedIds.has(a.id)).map((a) => a.id),
+    dropped: dropped.map((a) => a.id),
+    // The ones to cross out on a screen. A drop with no mark to land on is
+    // taken off a piece still to come so the total is right, but nobody
+    // knows yet which piece it will be, and crossing one out says that quiz
+    // is not happening.
+    struck: dropped.filter((a) => a.score !== null && a.outOf).map((a) => a.id),
     basis: course.grading?.basis ?? 'absolute',
     total,
     marked,
@@ -188,6 +193,14 @@ export interface Countdown {
   days: number;
 }
 
+/** Soonest first. On one day the exam leads, then the heavier piece. */
+function byDueThenWeight(a: Task, b: Task): number {
+  const byDate = (a.dueDate as string).localeCompare(b.dueDate as string);
+  if (byDate !== 0) return byDate;
+  if ((a.kind === 'exam') !== (b.kind === 'exam')) return a.kind === 'exam' ? -1 : 1;
+  return (b.weight ?? 0) - (a.weight ?? 0);
+}
+
 /**
  * What is coming and what it is worth. Exams first, then anything carrying a
  * weight — so this leads with the midterm rather than with tomorrow's problem
@@ -203,14 +216,7 @@ export function countdowns(
   return tasks
     .filter((t) => !t.completed && t.dueDate && t.dueDate >= today)
     .filter((t) => t.kind === 'exam' || (t.weight ?? 0) > 0)
-    .sort((a, b) => {
-      const byDate = (a.dueDate as string).localeCompare(b.dueDate as string);
-      if (byDate !== 0) return byDate;
-      // Same day: the exam outranks the essay, and a heavier piece outranks
-      // a lighter one.
-      if ((a.kind === 'exam') !== (b.kind === 'exam')) return a.kind === 'exam' ? -1 : 1;
-      return (b.weight ?? 0) - (a.weight ?? 0);
-    })
+    .sort(byDueThenWeight)
     .slice(0, limit)
     .map((task) => ({
       task,
@@ -220,8 +226,36 @@ export function countdowns(
 }
 
 /**
+ * Today's Coming list: the next dated pieces, soonest first, whether or not
+ * anybody gave them a weight. The last place is held for the next exam, and
+ * with none ahead for the next weighted piece, so a midterm is not buried
+ * under a week of problem sets. Plain readings are left to the line
+ * under the list that adds up their pages.
+ */
+export function comingUp(tasks: Task[], courses: Course[], today = isoDate(), limit = 3): Countdown[] {
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const [counts] = countdowns(tasks, courses, today, 1);
+  const soonest = tasks
+    .filter((t) => !t.completed && t.dueDate && t.dueDate >= today)
+    .filter((t) => t.kind !== 'reading' || (t.weight ?? 0) > 0)
+    .sort(byDueThenWeight)
+    .slice(0, limit)
+    .map((task) => ({
+      task,
+      course: byId.get(task.courseId),
+      days: daysBetween(today, task.dueDate as string),
+    }));
+  // An exam has to be plain on Today, so the next one always has a row. With
+  // none ahead, the place goes to the next weighted piece.
+  const exam = tasks.filter((t) => t.kind === 'exam');
+  const [held = counts] = countdowns(exam, courses, today, 1);
+  if (!held || soonest.some((c) => c.task.id === held.task.id)) return soonest;
+  return [...soonest.slice(0, limit - 1), held];
+}
+
+/**
  * Whether a finished task was taken off the list without being done. Nothing
- * that reads a tick as evidence of work (recall, pages, a study day, Finished
+ * that reads a tick as evidence of work (pages, a study day, Finished
  * early) ever counts one.
  */
 export function isSkipped(task: Pick<Task, 'completed' | 'completedVia'>): boolean {
@@ -235,8 +269,7 @@ export function isSkipped(task: Pick<Task, 'completed' | 'completedVia'>): boole
  * studied or learned. A finished task is **worked** when time was logged
  * against it: a session on it, or a kept timed read-through of a note studied
  * under it. Everything the app derives about the reader from finished work
- * (pages an hour, study days, Finished early, what recall asks about) reads
- * this set rather than the tick, so every one of them makes the same call.
+ * (pages an hour, study days, Finished early) reads this set rather than the tick, so every one of them makes the same call.
  * A skipped task is never worked, whatever time went on it: the reader said
  * it was not done.
  *
@@ -382,4 +415,85 @@ export function readingRateDetail(
     hoursRead: pairs.reduce((acc, p) => acc + p.seconds, 0) / 3600,
     readings: pairs.length,
   };
+}
+
+/* ── Major pieces ─────────────────────────────────────────────────────── */
+
+/**
+ * A piece worth at least this much of a course counts as one to prepare for.
+ * Twenty rather than ten because a course with a weekly problem set worth ten
+ * per cent would always have one coming.
+ */
+const MAJOR_WEIGHT = 20;
+
+// A midterm or a final, named as one.
+const MAJOR_EXAM = /\b(mid-?terms?|finals?|exams?|examinations?)\b/i;
+
+/**
+ * Whether a piece is one to prepare for: worth a fifth of the course, or an
+ * unweighted exam that calls itself a midterm, a final or an exam. By its
+ * weight whenever that is known, since a weekly quiz is marked as an exam as
+ * often as not. Shared by Up next's run-up and the Coming list.
+ */
+export function preparesFor(task: Pick<Task, 'weight' | 'kind' | 'title'>): boolean {
+  if (task.weight != null) return task.weight >= MAJOR_WEIGHT;
+  return task.kind === 'exam' && MAJOR_EXAM.test(task.title);
+}
+
+/** How long before the semester ends Today starts asking for missing finals. */
+export const FINALS_ASK_DAYS = 30;
+
+const FINAL = /\bfinals?\b|\bend[- ]?(of[- ]?)?(semester|term)\b/i;
+
+/**
+ * The courses to ask for a final's date, in the last month of the semester.
+ * Not one with a final dated, whatever kind it was filed as, or any exam
+ * still ahead, which by then is the final under another name. Not one with an
+ * undated final on its list, which "To sort out" already names, and not one
+ * with nothing in it at all, which has a line of its own.
+ */
+export function finalsToAsk<C extends Pick<Course, 'id'>>(
+  courses: C[],
+  tasks: Pick<Task, 'courseId' | 'title' | 'kind' | 'dueDate' | 'completed'>[],
+  today: string,
+): C[] {
+  return courses.filter((c) => {
+    const mine = tasks.filter((t) => t.courseId === c.id);
+    if (mine.length === 0) return false;
+    return !mine.some(
+      (t) => FINAL.test(t.title) || (t.kind === 'exam' && !t.completed && t.dueDate !== null && t.dueDate >= today),
+    );
+  });
+}
+
+/* ── What counts as a reading ─────────────────────────────────────────── */
+
+export const READ_PREFIX = /^\s*(re-?read|reading|read)\b[\s:–—-]*/i;
+// "(2011)", "(1912)", "(2013a)": an author-date citation, which is how a
+// syllabus names a reading and how nothing else on a task list is written.
+const CITATION = /\(\s*(1[5-9]|20)\d{2}[a-z]?\s*\)/;
+const CHAPTER = /\b(ch\.?|chapters?)\s*\d+/i;
+// Work that names a chapter without being the reading of it: "Practice
+// response paper: Machiavelli Ch 15 & 18", "Watch the Ch 3 lecture".
+const NOT_READING = /^\s*(practice|watch|write|solve|submit|attempt|draft)\b/i;
+// Work that is named as work anywhere in the title, whatever chapter it
+// cites: "Ch 3 problem set", "Lab 4: lists", "HW 2 (2024)". A task marked a
+// reading by hand is still one; this only reads a title.
+const NAMED_WORK =
+  /\b(problem\s*sets?|p-?sets?|ps\s*\d+|homework|hw\s*\d*|assignments?|quiz(zes)?|labs?|tutorials?|exercises?)\b/i;
+
+/**
+ * Whether a task is a reading.
+ *
+ * `kind` says so when anybody set it. Most tasks arrive without one, typed
+ * quickly or read off a syllabus, so the title is read as well, for the three
+ * ways a reading announces itself on a list: it starts with "Read", it cites
+ * an author and a year, or it names a chapter.
+ */
+export function looksLikeReading(task: Pick<Task, 'kind' | 'title'>): boolean {
+  if (task.kind === 'reading') return true;
+  if (task.kind === 'exam') return false;
+  const title = task.title ?? '';
+  if (NOT_READING.test(title) || NAMED_WORK.test(title)) return false;
+  return READ_PREFIX.test(title) || CITATION.test(title) || CHAPTER.test(title);
 }

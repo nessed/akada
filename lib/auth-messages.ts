@@ -15,7 +15,7 @@ export function authRedirectErrorMessage(code: string): string {
     case 'reset_elsewhere':
       return 'Open the reset link in the same browser you asked for it from, or tap “Forgot password?” here to get a new one.';
     case 'supabase_not_configured':
-      return 'Sign-in is not configured for this build. Please contact support.';
+      return 'Sign-in is not working right now. Please try again later.';
     case 'callback_failed':
       return 'We could not finish signing you in. Please try again.';
     default:
@@ -48,6 +48,17 @@ export function friendlyAuthError(
     // Deliberately vague: revealing that an address is taken lets anyone
     // enumerate who has an account.
     return 'Check your email to continue setting up your account.';
+  }
+  // The project's hourly email allowance, which a minute's wait will not clear.
+  if (message.includes('email rate limit')) {
+    return 'Akada cannot send more email right now. Try again in an hour.';
+  }
+  if (message.includes('only request this after')) {
+    return 'Wait a minute before asking for another email.';
+  }
+  // Supabase's own sender refuses anyone outside the project's team.
+  if (message.includes('email address') && message.includes('not authorized')) {
+    return 'Akada cannot send email to that address yet. The Privacy page says who to write to.';
   }
   if (message.includes('rate limit') || message.includes('too many requests')) {
     return 'Too many attempts. Please wait a minute and try again.';

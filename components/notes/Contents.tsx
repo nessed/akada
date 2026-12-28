@@ -1,6 +1,5 @@
 'use client';
 
-import HandNote from '@/components/notebook/HandNote';
 import type { MarkdownHeading } from './markdown-outline';
 import type { CheckResult } from '@/lib/notes/store';
 
@@ -45,17 +44,15 @@ export function CheckStrokes({ total, checks }: { total: number; checks: Record<
       <p className="strokes-label">
         {got > 0 && <><b>{got}</b> got · </>}
         {miss > 0 && <><b>{miss}</b> to revisit · </>}
-        {left > 0 ? <><b>{left}</b> untried</> : <>all tried</>}
+        {left > 0 ? <><b>{left}</b> not tried</> : <>All tried</>}
       </p>
     </div>
   );
 }
 
 export function MinutesLeft({ minutes, progress }: { minutes: number; progress: number }) {
-  const text = progress >= 0.98 ? 'read through' : minutes < 1 ? 'under a minute left' : `~ ${minutes} min left`;
+  const text = progress >= 0.98 ? 'Finished' : minutes < 1 ? 'Under a minute left' : `About ${minutes} min left`;
   return (
-    <HandNote className="left-note" rotate={-3} size={19}>
-      {text}
-    </HandNote>
+    <p className="strokes-label left-note">{text}</p>
   );
 }

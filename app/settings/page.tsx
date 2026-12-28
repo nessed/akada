@@ -4,16 +4,18 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import AppearanceEditor from '@/components/settings/AppearanceEditor';
 import CoursesEditor from '@/components/settings/CoursesEditor';
+import DeletedByClaude from '@/components/settings/DeletedByClaude';
 import BreakLengthPicker from '@/components/settings/BreakLengthPicker';
 import RoundsPicker from '@/components/settings/RoundsPicker';
 import DayEndPicker from '@/components/settings/DayEndPicker';
 import SoundSampler from '@/components/settings/SoundSampler';
 import SemesterManager from '@/components/SemesterManager';
+import { chooseDayEnd } from '@/lib/day-end';
 import {
   Chevron,
   PANEL_RADIUS,
@@ -23,13 +25,16 @@ import {
 } from '@/components/settings/SettingsPrimitives';
 import { useNotice } from '@/components/Notice';
 import { createClient } from '@/lib/supabase';
-import { clearClientSessionState } from '@/lib/session-cleanup';
+import { clearClientSessionState, signOutHere } from '@/lib/session-cleanup';
 import { CONTACT_EMAIL } from '@/lib/contact';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { downloadSessionsCsv } from '@/lib/sessions-csv';
 import { usePreferences } from '@/lib/preferences';
 import { totalSeconds } from '@/lib/utils';
 import { useClaudeConnected } from '@/lib/use-claude-connected';
+import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
+import { outlinePrompt } from '@/lib/claude-asks';
+import { CLAUDE_NEW_CHAT } from '@/lib/claude-page';
 import { useTimerState } from '@/lib/timer-context';
 import {
   deleteAccountAndData,
@@ -47,7 +52,7 @@ import {
  * looking for, and each opening the same way: its name, one line on what is
  * in it, then the rows. It used to be eight sections under three group
  * labels (Study, You, More) that sorted nothing: the day's end and a lifetime
- * tally sat under Goals, the tap sounds under Timer, the privacy policy
+ * total sat under Goals, the tap sounds under Timer, the privacy policy
  * under Data, and Profile was a whole section holding one field with its own
  * Cancel and Save. Every nested view also kept the "← Back" it had from the
  * phone sheet, so half the sections sat indented under a button that went
@@ -59,41 +64,34 @@ import {
 
 type Section = 'goals' | 'timer' | 'courses' | 'term' | 'look' | 'claude' | 'account';
 
-const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
+const SECTIONS: { id: Section; label: string }[] = [
   {
     id: 'goals',
     label: 'Goals',
-    standfirst: 'What a day and a week are measured against, when your day ends, and what happens when you get there.',
   },
   {
     id: 'timer',
     label: 'Timer',
-    standfirst: 'How a sitting runs: the break after a block, the pomodoro, the chime, and what grows while you work.',
   },
   {
     id: 'courses',
     label: 'Courses',
-    standfirst: 'Names, colours, order and each course’s weekly goal.',
   },
   {
     id: 'term',
-    label: 'Term',
-    standfirst: 'The semester your courses, tasks and hours are filed under.',
+    label: 'Semester',
   },
   {
     id: 'look',
     label: 'Look & feel',
-    standfirst: 'The paper, the type, how tight the page sits, and the sounds under your finger.',
   },
   {
     id: 'claude',
     label: 'Claude',
-    standfirst: 'Let Claude read your planner and write into it.',
   },
   {
     id: 'account',
     label: 'Account',
-    standfirst: 'Your name, signing out, and what is kept.',
   },
 ];
 
@@ -115,8 +113,10 @@ export default function SettingsPage() {
   const [dailyGoal, setDailyGoal] = useState(4);
   const [confirming, setConfirming] = useState<'reset' | 'signOut' | 'delete' | null>(null);
   const [email, setEmail] = useState('');
-  const claudeConnected = useClaudeConnected(section === 'claude');
-  const timerRunning = Boolean(useTimerState().active);
+  const claudeSince = useClaudeConnected(section === 'claude');
+  const claude = useClaudeSheet();
+  const { active, clearTimerState } = useTimerState();
+  const timerRunning = Boolean(active);
 
   useEffect(() => {
     if (settings) {
@@ -175,7 +175,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <PageShell wide>
-        <LoadingIndicator label="Opening settings" />
+        <PageLoading label="Loading" />
       </PageShell>
     );
   }
@@ -216,20 +216,12 @@ export default function SettingsPage() {
   }
 
   async function signOut() {
-    try {
-      // This device only. The SDK's default is every device at once, so
-      // signing out of a library computer used to sign the laptop at home
-      // out mid-session too, and its open pages started failing.
-      await createClient().auth.signOut({ scope: 'local' });
-    } catch {
-      // Includes the local adapter, where there is no Supabase to sign out of.
-      // Falls through either way: a failed server sign-out must not leave
-      // someone stuck signed in on this device.
-    }
-    // The timer, preferences and anything the local adapter cached all
-    // outlive the Supabase session, so wipe them before leaving. Otherwise
-    // the next person on a shared laptop inherits them.
-    clearClientSessionState();
+    // This device only. The SDK's default is every device at once, so signing
+    // out of a library computer used to sign the laptop at home out mid-session
+    // too, and its open pages started failing. The timer, preferences and
+    // anything the local adapter cached go with it, or the next person on a
+    // shared laptop inherits them.
+    await signOutHere(() => createClient().auth.signOut({ scope: 'local' }));
     // A hard navigation rather than router.replace, so the SWR cache, the
     // timer context and every other in-memory copy of the previous user's
     // data goes with the page.
@@ -245,26 +237,40 @@ export default function SettingsPage() {
       <ConfirmSheet
         open={confirming === 'reset'}
         title="Reset the planner?"
-        body="Every semester, course, task and session goes with it."
+        body="This deletes every semester, course, task and session."
         confirmLabel="Reset"
         requirePhrase="RESET"
         onCancel={() => setConfirming(null)}
         onConfirm={async () => {
           setConfirming(null);
-          await resetAllData();
+          try {
+            await resetAllData();
+          } catch (error) {
+            console.error('Failed to reset the planner:', error);
+            notify('The planner did not reset. Check your connection and try again.');
+            return;
+          }
+          clearTimerState();
           router.replace('/onboarding');
         }}
       />
       <ConfirmSheet
         open={confirming === 'delete'}
         title="Delete your account?"
-        body="Your courses, tasks, sessions and sign-in all go. This cannot be undone."
+        body="This deletes your courses, tasks, sessions and sign-in. You cannot undo it."
         confirmLabel="Delete"
         requirePhrase="DELETE"
         onCancel={() => setConfirming(null)}
         onConfirm={async () => {
           setConfirming(null);
-          await deleteAccountAndData();
+          try {
+            await deleteAccountAndData();
+          } catch (error) {
+            console.error('Failed to delete the account:', error);
+            notify('Your account was not deleted. Check your connection and try again.');
+            return;
+          }
+          clearTimerState();
           clearClientSessionState();
           window.location.replace('/auth');
         }}
@@ -273,7 +279,7 @@ export default function SettingsPage() {
         open={confirming === 'signOut'}
         title="Sign out?"
         body={`${email ? `${email}, on this device only.` : 'On this device only.'}${
-          timerRunning ? ' The clock is still running, and it keeps running on your account. Sign back in to take it over, or finish it first.' : ''
+          timerRunning ? ' The timer is still running. It keeps running until you sign in again and finish it.' : ''
         }`}
         confirmLabel="Sign out"
         cancelLabel="Stay"
@@ -316,12 +322,9 @@ export default function SettingsPage() {
 
         <div className="min-w-0 max-w-[680px]">
           <div key={current.id} className="animate-fade-in">
-            <h2 className="m-0 font-serif text-[22px] font-medium tracking-[-0.02em]">
+            <h2 className="m-0 mb-5 font-serif text-[22px] font-medium tracking-[-0.02em]">
               {current.label}
             </h2>
-            <p className="m-0 mt-1 mb-6 font-serif text-[13.5px] italic leading-snug text-muted">
-              {current.standfirst}
-            </p>
 
             {section === 'goals' && (
               <>
@@ -333,23 +336,22 @@ export default function SettingsPage() {
                         {dailyGoal}h
                       </span>
                     </div>
-                    <p className="m-0 mt-0.5 text-[11px] text-muted">
-                      What today&apos;s hours are drawn against on Today
-                    </p>
-                    <input
-                      type="range"
-                      min={1}
-                      max={12}
-                      step={1}
-                      value={dailyGoal}
-                      onChange={(e) => void saveDailyGoal(Number(e.target.value))}
-                      aria-label="Daily study goal in hours"
-                      className="pl-range mt-3 w-full"
-                    />
+                    <div className="mt-3 flex">
+                      <input
+                        type="range"
+                        min={1}
+                        max={12}
+                        step={1}
+                        value={dailyGoal}
+                        onChange={(e) => void saveDailyGoal(Number(e.target.value))}
+                        aria-label="Daily study goal in hours"
+                        className="pl-range w-full"
+                      />
+                    </div>
                   </div>
                   <DayEndPicker
                     value={prefs.dayEndingHour}
-                    onChange={(v) => setPrefs({ dayEndingHour: v })}
+                    onChange={chooseDayEnd}
                   />
                 </SettingGroup>
 
@@ -373,25 +375,17 @@ export default function SettingsPage() {
                         {weeklyGoal}h
                       </span>
                     ) : (
-                      <span className="font-serif text-[13px] italic text-muted">none set</span>
+                      <span className="text-[13px] text-muted">none set</span>
                     )}
                     <Chevron />
                   </button>
                 </SettingGroup>
 
-                <SettingGroup label="Reaching one">
-                  <SettingToggleRow
-                    label="Celebrate goals and milestones"
-                    sub="A stamp and a note when a day, a week or a course's goal is met, a round number of hours passed or a new stamp struck"
-                    value={prefs.celebrations}
-                    onChange={(v) => setPrefs({ celebrations: v })}
-                  />
-                </SettingGroup>
               </>
             )}
 
             {section === 'timer' && (
-              <SettingGroup label="A sitting" first>
+              <SettingGroup label="Sessions" first>
                 <BreakLengthPicker
                   value={prefs.breakMinutes}
                   onChange={(breakMinutes) => setPrefs({ breakMinutes })}
@@ -404,8 +398,8 @@ export default function SettingsPage() {
                   onChange={(patch) => setPrefs(patch)}
                 />
                 <SettingToggleRow
-                  label="Chime on a block and a break"
-                  sub="A soft note when a block ends and when the rest is up"
+                  label="Timer sound"
+                  sub="Plays when a block or a break ends"
                   value={prefs.sessionSound}
                   onChange={(v) => setPrefs({ sessionSound: v })}
                 />
@@ -431,47 +425,56 @@ export default function SettingsPage() {
                     want either without the other. */}
                 <SettingGroup label="Sound">
                   <SettingToggleRow
-                    label="Sounds under your finger"
-                    sub="Wood for a tap or a tick, paper for something put away"
+                    label="Button sounds"
+                    sub="For tasks, the timer and switches"
                     value={prefs.uiSounds}
                     onChange={(v) => setPrefs({ uiSounds: v })}
                   />
                   <SoundSampler />
-                </SettingGroup>
-
-                {/* `hideWeekends` is read in exactly one place, the Stats
-                    heatmap. It once sat under Goals claiming the streak and
-                    the weekly pace skipped weekends, which neither has ever
-                    done. */}
-                <SettingGroup label="Stats">
-                  <SettingToggleRow
-                    label="Hide weekends from the heatmap"
-                    sub="The grid on Stats drops Sat and Sun"
-                    value={prefs.hideWeekends}
-                    onChange={(v) => setPrefs({ hideWeekends: v })}
-                  />
                 </SettingGroup>
               </>
             )}
 
             {section === 'claude' && (
               <SettingGroup label="Akada in Claude" first>
-                <p className="m-0 px-[18px] py-4 font-serif text-[14px] leading-[1.6] text-ink-soft">
-                  Connect Akada to Claude once and it can read your planner and write into
-                  it. Hand it a course outline and every deadline goes in, ask it what to
-                  start first, or have it quiz you on your recall.
-                </p>
-                {claudeConnected && (
-                  <p className="m-0 border-t border-line px-[18px] py-4 font-serif text-[14px] leading-[1.6] text-ink">
-                    You have connected Claude to this account. If you removed it there since,
-                    the steps connect it again.
+                <div className="border-b border-line-soft px-[18px] py-4">
+                  <p className="m-0 font-serif text-[14px] leading-[1.6] text-ink-soft">
+                    {claudeSince
+                      ? `You let Claude into Akada on ${new Date(claudeSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Akada can't tell if you removed it in Claude after that. To check, open Connectors in Claude and look for Akada.`
+                      : 'Claude is an AI app like ChatGPT. Let it into Akada once, and it can put a whole course outline in for you, tell you what to start first, or quiz you.'}
                   </p>
-                )}
-                <SettingRow label={claudeConnected ? 'The steps, and what to ask' : 'How to connect it, and what to ask'} href="/claude#setup" />
+                  {claudeSince ? (
+                    <a
+                      href={CLAUDE_NEW_CHAT}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3.5 inline-flex h-11 items-center rounded-[10px] bg-primary px-5 text-[13px] font-medium text-primary-contrast"
+                    >
+                      Open Claude
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        claude.ask({
+                          does: 'Claude reads a course outline and puts its deadlines into Akada.',
+                          prompt: outlinePrompt(courses.map((c) => c.code)),
+                          course: courses[0]?.code,
+                        })
+                      }
+                      className="mt-3.5 inline-flex h-11 items-center rounded-[10px] bg-primary px-5 text-[13px] font-medium text-primary-contrast"
+                    >
+                      Let Claude in
+                    </button>
+                  )}
+                </div>
+                <SettingRow label={claudeSince ? 'Let Claude in again, and what to ask' : 'How it works, and what to ask'} href="/claude#setup" />
                 <SettingRow label="Everything the connector can do" href="/docs" />
                 <SettingRow label="What happens to your data" href="/privacy#assistants" />
               </SettingGroup>
             )}
+            {section === 'claude' && <DeletedByClaude />}
 
             {section === 'account' && (
               <>
@@ -498,7 +501,7 @@ export default function SettingsPage() {
                           e.currentTarget.blur();
                         }
                       }}
-                      placeholder="What Today calls you"
+                      placeholder="Shown with your photo"
                       className="w-full rounded-none border-0 border-b border-line-strong bg-transparent px-0.5 py-1.5 font-serif text-[16px] text-ink outline-none focus:border-primary"
                     />
                     {email && (
@@ -507,12 +510,12 @@ export default function SettingsPage() {
                   </div>
                 </section>
 
-                <SettingGroup label="Your record">
+                <SettingGroup label="Your sessions">
                   <SettingRow
                     label="Export sessions as CSV"
                     sub={`${safeSessions.length} ${
                       safeSessions.length === 1 ? 'session' : 'sessions'
-                    }, ${totalHours.toFixed(1)}h in all`}
+                    }, ${totalHours.toFixed(1)}h in total`}
                     onClick={exportSessions}
                   />
                 </SettingGroup>
@@ -520,21 +523,21 @@ export default function SettingsPage() {
                 <SettingGroup label="This device">
                   <SettingRow
                     label="Sign out"
-                    sub="Only here. Your other devices stay signed in."
+                    sub="Your other devices stay signed in."
                     onClick={() => setConfirming('signOut')}
                   />
                 </SettingGroup>
 
-                <SettingGroup label="Careful">
+                <SettingGroup label="Delete">
                   <SettingRow
                     label="Reset the planner"
-                    sub="Every semester, course, task and session. The account stays."
+                    sub="Deletes every semester, course, task and session. You keep your account."
                     tone="warn"
                     onClick={() => setConfirming('reset')}
                   />
                   <SettingRow
                     label="Delete your account"
-                    sub="Everything, sign-in included. This cannot be undone."
+                    sub="Deletes everything, your sign-in too. You cannot undo it."
                     tone="warn"
                     onClick={() => setConfirming('delete')}
                   />
@@ -545,14 +548,14 @@ export default function SettingsPage() {
 
           {/* Not settings, so not a section: the way to the guide and the
               small print, on every section's foot. */}
-          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 font-serif text-[12.5px] italic text-muted">
-            <Link href="/guide" className="hover:text-ink">How Akada works</Link>
+          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-muted touch:gap-y-6">
+            <Link href="/guide" className="tap hover:text-ink">How Akada works</Link>
             <span aria-hidden>·</span>
-            <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link href="/privacy" className="tap hover:text-ink">Privacy</Link>
             <span aria-hidden>·</span>
-            <Link href="/terms" className="hover:text-ink">Terms</Link>
+            <Link href="/terms" className="tap hover:text-ink">Terms</Link>
             <span aria-hidden>·</span>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-ink">Contact</a>
+            <a href={`mailto:${CONTACT_EMAIL}`} className="tap hover:text-ink">Contact</a>
           </p>
         </div>
       </div>

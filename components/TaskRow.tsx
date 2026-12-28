@@ -19,8 +19,9 @@ import HandCheck from './notebook/HandCheck';
  * the app has always opened. The play mark is what replaced the floating
  * action button: a timer starts from the row it belongs to.
  *
- * Below md the course column folds away, since the colour mark beside the
- * title already says which course it is.
+ * Below md there is no room for the course column, so the row takes a second
+ * line under the title: the course's colour, its code, and what the piece is
+ * worth. A phone row with a second line is 56px tall, and one without is 48.
  */
 
 /** The menu's own box, used to place it against the trigger. */
@@ -197,20 +198,24 @@ export default function TaskRow({
   const color = course?.color ?? 'var(--muted)';
   const mark = kindMark(task);
   const steps = stepCount(task);
+  // A phone's second line, under a title that may take two of its own. The
+  // course is left out on a screen about one course.
+  const underCourse = !hideCourse && Boolean(course);
+  const under = underCourse || Boolean(mark);
 
   const row = (
     <div
       data-task-row={task.id}
-      className={`group relative grid h-12 items-center gap-x-2 border-b border-line-soft pl-1 pr-2 text-ink transition-[background-color,opacity] duration-300 last:border-b-0 md:gap-x-0 ${
+      className={`group relative grid ${under ? 'min-h-14' : 'min-h-12'} items-center py-1.5 md:h-12 md:min-h-0 md:py-0 gap-x-2 border-b border-line-soft pl-1 pr-2 text-ink transition-[background-color,opacity] duration-300 last:border-b-0 md:gap-x-0 ${
         selected ? 'bg-bg-tint' : ground === 'page' ? 'bg-bg hover:bg-bg-tint' : 'bg-paper hover:bg-paper-2'
       } ${done ? 'opacity-50' : ''} ${
         hideDue
           ? hideCourse
-            ? 'grid-cols-[40px_minmax(0,1fr)_40px] md:grid-cols-[40px_minmax(0,1fr)_128px_88px]'
-            : 'grid-cols-[40px_minmax(0,1fr)_40px] md:grid-cols-[40px_minmax(0,1fr)_132px_128px_88px]'
+            ? 'grid-cols-[var(--tap)_minmax(0,1fr)_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
+            : 'grid-cols-[var(--tap)_minmax(0,1fr)_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
           : hideCourse
-            ? 'grid-cols-[40px_minmax(0,1fr)_78px_40px] md:grid-cols-[40px_minmax(0,1fr)_128px_88px]'
-            : 'grid-cols-[40px_minmax(0,1fr)_78px_40px] md:grid-cols-[40px_minmax(0,1fr)_132px_128px_88px]'
+            ? 'grid-cols-[var(--tap)_minmax(0,1fr)_auto_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
+            : 'grid-cols-[var(--tap)_minmax(0,1fr)_auto_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
       }`}
       style={{
         boxShadow: focused ? 'inset 0 0 0 1.5px var(--ink)' : undefined,
@@ -260,24 +265,15 @@ export default function TaskRow({
           own gap-x is zeroed at that width (below it, gap-x-2 already does
           the job), and whichever badge — steps, mark or the running clock —
           happens to be last in this row otherwise lands flush against it. */}
-      <span className="flex min-w-0 items-center gap-2 md:pr-3.5">
-        {task.priority === 'high' && !task.completed && (
-          <span
-            aria-hidden
-            className="font-hand shrink-0 text-[13px] font-semibold text-priority"
-            style={{ transform: 'rotate(-3deg)' }}
-            title="High priority"
-          >
-            !!
-          </span>
-        )}
+      <span className="relative flex min-w-0 flex-col justify-center self-stretch md:pr-3.5">
+      <span className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={() => onOpen?.(task)}
-          className={`min-w-0 flex-1 truncate bg-transparent text-left text-[14px] leading-[1.3] ${
+          className={`line-clamp-2 min-w-0 flex-1 bg-transparent text-left text-[14px] leading-[1.3] md:line-clamp-none md:truncate ${
             onOpen ? 'task-open cursor-pointer' : ''
           }`}
-          title={onOpen ? `${task.title} — open it` : task.title}
+          title={task.title}
         >
           {task.title}
         </button>
@@ -294,7 +290,7 @@ export default function TaskRow({
         )}
         {mark && !running && (
           <span
-            className="hidden shrink-0 font-mono text-[10.5px] tracking-[0.04em] text-muted md:inline"
+            className="hidden shrink-0 text-[11.5px] tabular-nums text-muted md:inline"
             title={mark.title}
           >
             {mark.label}
@@ -302,13 +298,25 @@ export default function TaskRow({
         )}
         {running && (
           <span
-            className="shrink-0 font-mono text-[11px] tabular-nums"
-            style={{ color }}
-            aria-label={paused ? 'Timer held on this task' : 'Timer running on this task'}
+            className="shrink-0 font-mono text-[11px] tabular-nums text-ink-soft"
+            aria-label={paused ? 'Timer paused on this task' : 'Timer running on this task'}
           >
             <FocusSoFar />
           </span>
         )}
+      </span>
+      {under && (
+        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] leading-[1.35] text-muted md:hidden">
+          {underCourse && (
+            <>
+              <span aria-hidden className="course-rule !h-[3px] !w-3" style={{ ['--c' as string]: color }} />
+              <span className="shrink-0 text-ink-soft">{course?.code}</span>
+            </>
+          )}
+          {underCourse && mark && <span aria-hidden>·</span>}
+          {mark && <span className={`truncate ${task.kind === 'exam' ? 'font-medium text-ink' : ''}`}>{mark.label}</span>}
+        </span>
+      )}
       </span>
 
       {!hideCourse && (
@@ -318,7 +326,7 @@ export default function TaskRow({
             className="block h-3.5 w-[3px] shrink-0 rounded-[1px]"
             style={{ background: color }}
           />
-          <span className="truncate">{course?.code ?? '—'}</span>
+          <span className="truncate">{course?.code ?? 'No course'}</span>
         </span>
       )}
 
@@ -329,14 +337,12 @@ export default function TaskRow({
         <span aria-hidden className="hidden md:block" />
       ) : (
         <span
-          className={`tnum font-mono text-[10.5px] tracking-[0.02em] md:text-[11.5px] ${
+          className={`tnum w-fit whitespace-nowrap ${task.completed || !due ? 'text-[12px]' : 'font-mono text-[11.5px]'} ${
           due?.category === 'overdue' && task.kind !== 'exam'
             ? 'text-warn'
             : due?.category === 'today'
               ? 'hl-swipe text-ink'
-              : !due && !task.completed
-                ? 'text-muted-soft'
-                : 'text-muted'
+              : 'text-muted'
         }`}
       >
         {task.completed
@@ -345,7 +351,12 @@ export default function TaskRow({
             : 'done'
           : due
             ? due.category === 'overdue' && task.kind !== 'exam'
-              ? `${due.formattedDate} · ${-due.days}d`
+              ? (
+                <>
+                  {due.formattedDate}
+                  <span className="hidden md:inline"> · {-due.days}d</span>
+                </>
+              )
               : due.category === 'today'
                 ? 'today'
                 : due.formattedDate
@@ -360,7 +371,7 @@ export default function TaskRow({
               <button
                 type="button"
                 onClick={onTogglePause}
-                aria-label={paused ? 'Let the timer run again' : 'Hold the timer'}
+                aria-label={paused ? 'Resume the timer' : 'Pause the timer'}
                 className="grid h-10 w-10 place-items-center rounded-[10px] bg-transparent transition-colors hover:bg-bg-tint"
                 style={{ color }}
               >
@@ -518,8 +529,7 @@ export default function TaskRow({
  * What a row is, when it is not just a task: an exam, the pages of a reading,
  * or what a piece is worth. One mark rather than three, because the row has
  * 40-odd characters of title to protect and this is the margin note beside
- * it, not a column. Hidden on a phone, where the title already crowds the
- * date.
+ * it, not a column. On a phone it moves to the line under the title.
  */
 /** A task's steps, or null when it has none to show. */
 function stepCount(task: Task): { done: number; total: number } | null {
@@ -532,12 +542,12 @@ function kindMark(task: Task): { label: string; title: string } | null {
   const weight = task.weight ?? 0;
   if (task.kind === 'exam') {
     return {
-      label: weight > 0 ? `EXAM ${trim(weight)}%` : 'EXAM',
+      label: weight > 0 ? `Exam ${trim(weight)}%` : 'Exam',
       title: weight > 0 ? `Exam, worth ${trim(weight)}% of the course` : 'Exam',
     };
   }
   if (task.kind === 'reading' && task.pages) {
-    return { label: `${task.pages}pp`, title: `Reading, ${task.pages} pages` };
+    return { label: `${task.pages} pages`, title: `Reading, ${task.pages} pages` };
   }
   if (weight > 0) {
     return { label: `${trim(weight)}%`, title: `Worth ${trim(weight)}% of the course` };
@@ -567,7 +577,7 @@ function MenuItem({
       disabled={disabled}
       className={`flex h-10 w-full items-center rounded-[8px] px-3 text-left text-[13px] transition-colors ${
         disabled
-          ? 'cursor-default text-muted-soft'
+          ? 'cursor-default text-muted opacity-60'
           : `hover:bg-bg-tint ${tone === 'warn' ? 'text-warn' : 'text-ink-soft hover:text-ink'}`
       }`}
     >

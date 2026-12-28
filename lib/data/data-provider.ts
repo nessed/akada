@@ -1,8 +1,6 @@
+import type { DeletedItem } from '@/lib/deleted-items';
 import type {
   Course,
-  RecallRecord,
-  RecallRecordInput,
-  RecallRecords,
   Session,
   StudyNote,
   StudyNoteInput,
@@ -21,6 +19,9 @@ import type {
   UserSettings,
 } from './types';
 import type { LiveSittingSnapshot } from '../live-sitting';
+
+/** The message on the error every read gives when nobody is signed in. */
+export const NOT_SIGNED_IN = 'Not authenticated';
 
 export interface DataProvider {
   // Courses, always scoped to the active semester. Use getCoursesForSemester
@@ -51,42 +52,6 @@ export interface DataProvider {
   addTask(task: Omit<Task, 'id' | 'createdAt' | 'completed' | 'completedAt'>): Promise<Task>;
   updateTask(id: string, updates: Partial<Task>): Promise<Task>;
   deleteTask(id: string): Promise<void>;
-  /**
-   * Writes the order the student dragged one course's tasks into.
-   * `orderedIds` is that course's open list, first task first; a task not
-   * named keeps the position it had. Unavailable the way reorderCourses is:
-   * against a database without tasks.sort_order it throws, and the list puts
-   * the rows back and says the order did not save.
-   */
-  reorderTasks(orderedIds: string[]): Promise<void>;
-
-  // Recall, scoped to the active semester, same rule as courses.
-  /**
-   * Everything kept for recall that has a row. A finished reading has none
-   * until it is first answered or let go (see lib/recall). Against a
-   * database that has not run the latest supabase/schema.sql this resolves
-   * with `available: false` rather than throwing, because the readings can
-   * still be read off the tasks; it is only writing that needs the table.
-   */
-  getRecall(): Promise<RecallRecords>;
-  /**
-   * Writes one kept thing whole, by its key: a first answer, a later one, a
-   * let go. Rejects with a sentence the reader can act on when the table is
-   * not there yet.
-   */
-  saveRecall(input: RecallRecordInput): Promise<RecallRecord>;
-  /**
-   * Keeps things without touching anything they already have. A key with no
-   * row gets one as given; a key that has a row keeps its answers, and is
-   * brought back if it was let go. Keeping is never a reason to lose a
-   * history, whatever the screen that asked believed was stored.
-   */
-  keepRecall(inputs: RecallRecordInput[]): Promise<RecallRecord[]>;
-  /**
-   * Removes a row outright. Only undo uses it, to put a finished reading that
-   * had never been answered back to having no row at all.
-   */
-  deleteRecall(key: string): Promise<void>;
 
   // Notes. Not semester-scoped: every note the student has, newest first.
   /**
@@ -120,6 +85,12 @@ export interface DataProvider {
   setWeakPointStatus(id: string, status: WeakPointStatus): Promise<void>;
   deleteWeakPoint(id: string): Promise<void>;
 
+  // What an assistant deleted over MCP, for the 30 days it can be restored.
+  /** Newest first. Empty when the project has no such table. */
+  getDeletedItems(): Promise<DeletedItem[]>;
+  /** Puts one back as it was. Throws a sentence for the reader when it cannot. */
+  restoreDeletedItem(id: string): Promise<void>;
+
   // Semesters
   /** The semester Dashboard/Tasks/Timer currently write into, or null before onboarding finishes it. */
   getActiveSemester(): Promise<Semester | null>;
@@ -127,6 +98,8 @@ export interface DataProvider {
   getSemesters(): Promise<Semester[]>;
   /** Creates a new semester and makes it active. Existing courses/tasks/sessions stay exactly where they were, they just stop being the default view. */
   createSemester(input: NewSemesterInput): Promise<Semester>;
+  /** Moves a semester's two ends. What is filed under it stays, dates outside them included. */
+  updateSemesterDates(id: string, startDate: string, endDate: string): Promise<Semester>;
   deleteSemester(id: string): Promise<void>;
   /** Read-only archive lookups for a specific (usually non-active) semester. */
   getCoursesForSemester(semesterId: string): Promise<Course[]>;
@@ -145,12 +118,14 @@ export interface DataProvider {
   getUserSettings(): Promise<UserSettings | null>;
   updateUserSettings(settings: Partial<UserSettings>): Promise<void>;
   /**
-   * Tell the server what day it is for this student: the device's time zone
-   * and the late night cutoff. Only the connector reads it back (see
-   * lib/student-day.ts). Quietly does nothing when nobody is signed in or the
-   * project has not added the columns yet; it is never worth an error.
+   * Tell the server what day it is for this student: the device's time zone,
+   * and the late night cutoff when there is a pick to send. Quietly does
+   * nothing when nobody is signed in or the project has not added the columns
+   * yet; it is never worth an error. See lib/day-end.ts and lib/student-day.ts.
    */
-  recordClock(clock: { timeZone: string; dayEndingHour: number }): Promise<void>;
+  recordClock(clock: { timeZone: string; dayEndingHour?: number }): Promise<void>;
+  /** The cutoff on the account, or null when there is none to read. */
+  readDayEnd(): Promise<number | null>;
   /**
    * Put the sitting on the clock where the connector can read it, or null
    * once it is logged or thrown away (see lib/live-sitting.ts). Quiet the way

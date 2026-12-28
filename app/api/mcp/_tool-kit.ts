@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { SITE_URL } from '@/lib/site-url';
 import type { readAccessToken } from '@/lib/mcp-auth';
 import { siteUrl, type mcpSupabase } from './_shared';
@@ -11,11 +12,36 @@ import { siteUrl, type mcpSupabase } from './_shared';
 
 /**
  * What a tool says when the student connected Claude before setting Akada
- * up. "No active semester is set" sent them nowhere: Claude cannot make a
- * term or a course, so it has to say where that is done, and with what.
+ * up. It names the tool that fixes it, and the app for a connection that may
+ * only read, which is not offered that tool.
  */
 export const NO_TERM =
-  `This student has not set up a term in Akada yet, so there are no courses to read or write. That is done in the app, not here: ask them to open ${SITE_URL}, pick their courses and check the term dates (about two minutes), then say when it is done and try again.`;
+  `This student has no term in Akada yet, so there are no courses. Ask which courses they are taking, then add_courses sets up the term and the courses together. They can also do it themselves at ${SITE_URL}.`;
+
+/** A term with nothing in it, which reads as an empty list with no reason. */
+export const NO_COURSES = 'No courses in Akada yet. Add them with add_courses.';
+
+/**
+ * A course_id that is not a course in the term Akada is on. Names both ways
+ * out: "find the course again" alone goes round in a circle when the student
+ * has no courses to find.
+ */
+export const COURSE_NOT_IN_TERM =
+  'That course is not in the student’s term. find_course lists the ones that are; add_courses adds a new one.';
+
+/** The same for notes, quizzes and weak points, which any term's course will do for. */
+export const COURSE_NOT_THEIRS =
+  'That course is not one of the student’s. find_course lists theirs; add_courses adds a new one.';
+
+/**
+ * An id a tool takes. Checked here rather than by `z.uuid()`, which also
+ * prints its whole pattern into the tool list: about 200 characters a time,
+ * some forty times over, sent with every conversation. What reaches Claude is
+ * a plain string, and a made-up id is still refused, in words it can act on.
+ */
+const UUID = z.uuid();
+export const idParam = () =>
+  z.string().refine((value) => UUID.safeParse(value).success, 'That is not an Akada id. Use an id from a read, such as find_course or get_tasks.');
 
 export type AuthenticatedToken = ReturnType<typeof readAccessToken>;
 export type McpSupabaseClient = ReturnType<typeof mcpSupabase>;
@@ -44,6 +70,23 @@ export function result(value: unknown) {
 
 export function toolError(message: string) {
   return { content: [{ type: 'text' as const, text: message }], isError: true };
+}
+
+/**
+ * For a column that is read, changed and written back whole. `attempt` writes
+ * only if nothing changed since it read, and says null when something had, so
+ * it is read again and nobody's change is lost. Claude often sends calls at
+ * the same moment: one gets through each time round, so the tries are how many
+ * can arrive together.
+ */
+const WRITE_TRIES = 10;
+export async function untilWritten<T>(attempt: () => Promise<T | null>, giveUp: string) {
+  for (let tries = 0; tries < WRITE_TRIES; tries += 1) {
+    if (tries > 0) await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 80));
+    const reply = await attempt();
+    if (reply) return reply;
+  }
+  return toolError(giveUp);
 }
 
 /** Codes, messages and hints only: PostgREST puts row values in `details`. */

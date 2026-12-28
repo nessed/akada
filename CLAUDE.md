@@ -25,13 +25,20 @@ Never ask about the mechanics of shipping.
 
 ## What CI actually runs
 
-`.github/workflows/ci.yml` runs exactly two things, and they're what to run
-locally before pushing:
+`.github/workflows/ci.yml` runs exactly three things, the first two in one
+job and the tests in another beside it, and they're what to run locally before
+pushing:
 
 ```
 npm run typecheck   # next typegen && tsc --noEmit
 npm run lint        # eslint .
+npm test            # the unit tests, a few minutes on a busy machine
 ```
+
+`npm test` runs the files named in the `test` script in `package.json` and no
+others, so a new test file goes in that list or it never runs. A test that
+passes only in one time zone, or only on one day, is broken: fix it, never skip
+it.
 
 **`npm run build` fails locally and that is expected.** It reaches
 `✓ Compiled successfully`, finishes TypeScript, then dies at prerender with
@@ -73,12 +80,14 @@ change belongs. Treat its "What We Strictly Avoid" section as binding.
 
 The short version, so a wrong turn is obvious before you open it: the app is a
 paper notebook — cream tones, deckle edges, doodles in the margin, Fraunces
-for headings, handwriting for marginalia. Small type has a job. The serif sets
-prose and standfirsts, `.eyebrow` (10px uppercase sans) sets labels and section
-headers, and mono is digits only: the timer face, hour counts, grades, anything
-tabular. Mono never sets prose, and never sits as a kicker above a serif
-heading — that shape is what makes an app look machine-made and it was
-deliberately removed.
+for headings, handwriting for marginalia. The serif sets titles
+and the names of things, upright. Everything small is the sans: `.eyebrow`
+(12px, 600, sentence case) sets labels and section headers, and mono is digits
+only: the timer face, hour counts, grades, anything tabular. No capital
+labels, no italic words in a heading, and no small label stacked above one:
+those shapes are what make an app look machine-made and they were deliberately
+removed. Words on a screen say what a thing does, short and plain, with no em
+dash and no line that would work as a quote on a poster.
 
 **When a change alters any of that, update `readmedesign.md` in the same
 commit.** A spec that lags the code is worse than no spec, because the next
@@ -97,8 +106,12 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **Terms** (their dates, which are still ahead, whether the active one is on,
   not begun or over, and `CATALOG_TERM`, the term the landing page names) are
   `lib/terms.ts`, read in components through `useTerm` (`lib/use-term.ts`).
-  Each term's course list is `lib/catalog/<term>.ts`, wired up in
+  What makes a
+  semester's edited dates wrong is `termDatesProblem` there (the form is in
+  `components/SemesterManager.tsx`). Each term's course list is `lib/catalog/<term>.ts`, wired up in
   `lib/catalog/search.ts`, built by `scripts/build-catalog.py`.
+- **The link preview** is `app/opengraph-image.tsx`, its two fonts in
+  `app/fonts/og/`.
 - **Overdue** is `isOverdue` in `lib/derive.ts`, never an inline date
   comparison: a past exam is `isPastExam`, and is not overdue.
 - **Timer keys** (`P`, `B`, `K`, `R`, from any screen) are in
@@ -110,13 +123,24 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **Destructive actions** ask through `components/ConfirmSheet.tsx`. Never
   `window.confirm()` or `prompt()`.
 - **The Sound menu** (speaker button in the timer's header, only in the deep, click plays the tank, hold opens
-  its volume) is `components/SoundMenu.tsx`. **Keep the picture** (the
-  timer's picture button, the finish sheet's link, the mark on a sitting in
-  Stats) is `components/SavePicture.tsx`. "This moment" is
+  its volume) is `components/SoundMenu.tsx`. **Save a picture** (the
+  timer's picture button, the one way in) is `components/SavePicture.tsx`, which fetches the sheet itself
+  (`components/SavePictureSheet.tsx`) only when wanted. "This moment" is
   `lib/wallpaper.ts`; any canvas that should be in it registers a layer
   there. "The whole sitting" is `lib/ocean/picture/`. Both go out through
   `lib/print/` (strip rendering, the streaming PNG, the print frame and
   sizes).
+- **Stats** is five panels (`components/stats/` and
+  `components/term/GradeWeighting.tsx`) over the readings in
+  `lib/stats-lens.ts`. A panel with nothing to say is not drawn.
+- **How a reader usually studies** (block and session lengths, the hours
+  they study in, their reading pace) is `lib/progression/habits.ts`, read in
+  components through `useHabits` (`lib/use-habits.ts`).
+- **The count of opened screens** (Vercel Web Analytics, page views only) is
+  `components/ScreenCount.tsx`. It sends a screen's name and nothing else, and
+  the names are the list in `lib/screen-name.ts`: a new page goes on that list
+  or in its test's list of pages that are never counted. `/privacy` says what
+  is sent, so change both together.
 - **The deep's pen** (one ink, pressure lines, hatching, stipple, watercolour
   fills) is `lib/ocean/pen.ts`. Anything new drawn in the sea uses it.
 - **Fish forms** (which kind of fish: jack, disc, hatchet, grenadier…) are
@@ -138,16 +162,25 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   trench's own sightings are `lib/ocean/sightings-hadal.ts`, and the first
   hours' (dolphins, a manta, a whale shark, a sperm whale, a vampire squid)
   `lib/ocean/sightings-early.ts`.
+- **The landing page's pictures** (the timer, Today, Coming) are the real
+  screens, taken by `scripts/landing-shots.mjs` into `public/landing/` and
+  shown by `components/public/AppShot.tsx`. Changing how those screens look
+  means running it again.
 - **Connecting to Claude** (the button, the steps, and the switch for when
   Akada is in Claude's directory) is `lib/claude-page.ts` and
-  `components/claude/ConnectSteps.tsx`; the listing's text is
+  `components/claude/ConnectSteps.tsx`; the sheet every Claude button opens is
+  `components/claude/ClaudeSheet.tsx`, the outline message `lib/claude-asks.ts`,
+  the permission page `app/api/mcp/authorize`; the listing's text is
   `docs/claude-directory.md`.
+- **What Claude deleted** (a copy kept for 30 days, restored in Settings,
+  Claude) is `lib/deleted-items.ts` for the kinds and what goes with each,
+  `app/api/mcp/delete-tool.ts` saving the copy, `lib/data/restore-deleted.ts`
+  putting it back and `components/settings/DeletedByClaude.tsx`. A connector
+  tool that goes away leaves its name in `app/api/mcp/retired-tools.ts`.
 - **Audio hooks** are `lib/use-*.ts` (`use-aquarium-sound`). Sounds are synthesised in Web Audio, not shipped as
   files, so they work on iOS and offline.
-- **Celebrations** (the card when a goal is met or a milestone crossed) are
-  `components/Celebrations.tsx`, mounted in the root layout; what counts as
-  reached, and the device's record of what was already celebrated, is
-  `lib/celebrations.ts`.
+- **Meeting a goal** is one sentence on the "logged" notice, worked out in
+  `lib/goal-line.ts` (`useGoalLine`) for the log sheet and Log time.
 - **Why the timer stopped on its own** is `lib/timer-ended.ts` (`announceEnded`).
   Any new way for the clock to end or drop a sitting calls it.
 - **The running sitting on the server** (so the connector sees it before it
@@ -156,7 +189,8 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   `user_settings.live_sitting`; the snapshot, its reading and the handoff
   rules (`sittingFromSnapshot`, `handoffVerdict`) are `lib/live-sitting.ts`,
   the device's id `lib/device.ts`, the "on your laptop · Take over" dock
-  `components/ElsewhereDock.tsx`, the tool `app/api/mcp/live-tool.ts`.
+  `components/ElsewhereDock.tsx`, the connector's read of it (`current_session`
+  in get_briefing) `app/api/mcp/live-tool.ts`.
 - **What the browser keeps for an account** (the timer, the pending sitting,
   the ledgers) is cleared on sign-out and tied to the account that wrote it
   by `claimDeviceStorage` in `lib/session-cleanup.ts`, called from the

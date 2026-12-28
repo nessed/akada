@@ -7,19 +7,14 @@ import PageShell from '@/components/PageShell';
 import HandNote from '@/components/notebook/HandNote';
 import Icon from '@/components/notes/Icon';
 import QuizText from '@/components/notes/QuizText';
-import { addQuizAttemptOptimistic, useCourses, useNotes, useQuizzes, useTasks } from '@/lib/data-hooks';
+import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
+import { useUndo } from '@/components/Undo';
+import { missedPrompt } from '@/lib/claude-asks';
+import { addQuizAttemptOptimistic, fixWeakPointsFromQuiz, setWeakPointStatusOptimistic, useCourses, useNotes, useQuizzes, useTasks, useWeakPoints } from '@/lib/data-hooks';
 import { LETTERS, bestSitting, isWritten, markQuiz, writtenTally } from '@/lib/quiz/format';
 import { clearQuizDraft, loadQuizDraft, saveQuizDraft } from '@/lib/quiz/draft';
 import { relativeLabel } from '@/lib/notes/store';
 import type { Quiz, QuizAttempt, QuizQuestion } from '@/lib/data';
-import { clockFace } from '@/lib/utils';
-
-function spokenRemaining(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m} ${m === 1 ? 'minute' : 'minutes'} ${sec} ${sec === 1 ? 'second' : 'seconds'}`;
-}
 
 export default function QuizPage() {
   return (
@@ -37,14 +32,13 @@ function QuizScreen() {
   return (
     <PageShell wide>
       <div className="notes quiz">
-        <Link href="/notes" className="back"><Icon name="back" size={14} />Notes</Link>
+        <Link href="/notes" className="back tap"><Icon name="back" size={14} />Study</Link>
         {!available ? (
-          <p className="standfirst">Quizzes aren’t set up in the database yet. Run the latest supabase/schema.sql once.</p>
+          <p className="standfirst">Quizzes are not working right now. Please try again later.</p>
         ) : !loaded ? null : !quiz ? (
           <div className="empty">
-            <p className="standfirst">Not on the shelf</p>
-            <h1 className="screen-title">No such quiz</h1>
-            <p className="lede">It may have been deleted. Ask your assistant to send another.</p>
+            <h1 className="screen-title">Quiz not found</h1>
+            <p className="lede">It may have been deleted. Ask Claude to make another.</p>
           </div>
         ) : (
           <Sitting key={quiz.id} quiz={quiz} />
@@ -84,35 +78,17 @@ function Sitting({ quiz }: { quiz: Quiz }) {
   const [pending, setPending] = useState<QuizAttempt | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // How many weak points handing this in marked fixed.
+  const [fixedCount, setFixedCount] = useState(0);
+  const { offer } = useUndo();
+  const claude = useClaudeSheet();
+  const { weakPoints } = useWeakPoints();
 
-  // The assistant's suggested timer, if it sent one. Running by default; the
-  // student can turn it off, on this device, before or during the sitting.
-  const hasTimer = quiz.timerMinutes != null;
-  const [timerOn, setTimerOn] = useState(() => hasTimer && draft?.timerPausedRemaining == null);
-  const [timerEndsAt, setTimerEndsAt] = useState<number | null>(() => {
-    if (!hasTimer) return null;
-    if (draft?.timerEndsAt) return Date.parse(draft.timerEndsAt);
-    if (draft?.timerPausedRemaining != null) return null;
-    return Date.now() + quiz.timerMinutes! * 60_000;
-  });
-  const [pausedRemaining, setPausedRemaining] = useState<number | null>(() => (hasTimer ? draft?.timerPausedRemaining ?? null : null));
-  const [tick, setTick] = useState(() => Date.now());
-  const autoSubmitted = useRef(false);
   // The stored copy, so marks the assistant writes show up here when they land.
   const marked = viewing ? quiz.attempts.find((a) => a.at === viewing) ?? (pending?.at === viewing ? pending : null) : null;
   const answered = quiz.questions.filter((q, i) => (isWritten(q) ? !!written[String(i)]?.trim() : picks[i] >= 0 || unclear.includes(i))).length;
   const total = quiz.questions.length;
   const mcqCount = total - quiz.questions.filter(isWritten).length;
-
-  // Ticking toward `timerEndsAt` rather than counting seconds down in state
-  // means nothing needs saving every second: the deadline itself is what's
-  // kept, so a refresh mid-quiz just reads the clock again.
-  const remaining = hasTimer
-    ? timerOn && timerEndsAt != null
-      ? Math.max(0, Math.round((timerEndsAt - tick) / 1000))
-      : pausedRemaining ?? quiz.timerMinutes! * 60
-    : 0;
-  const showTimer = hasTimer && !marked;
 
   useEffect(() => {
     if (viewing) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -125,40 +101,9 @@ function Sitting({ quiz }: { quiz: Quiz }) {
         picks,
         written,
         unclear,
-        timerEndsAt: timerEndsAt != null ? new Date(timerEndsAt).toISOString() : null,
-        timerPausedRemaining: pausedRemaining,
       });
     }
-  }, [quiz.id, viewing, picks, written, unclear, timerEndsAt, pausedRemaining]);
-
-  useEffect(() => {
-    if (!showTimer || !timerOn || timerEndsAt == null) return;
-    const id = setInterval(() => setTick(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [showTimer, timerOn, timerEndsAt]);
-
-  useEffect(() => {
-    if (showTimer && timerOn && timerEndsAt != null && remaining <= 0 && !autoSubmitted.current) {
-      autoSubmitted.current = true;
-      handIn();
-    }
-    // handIn closes over the latest picks/written/unclear; it's rebound every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showTimer, timerOn, timerEndsAt, remaining]);
-
-  const toggleTimer = () => {
-    if (timerOn) {
-      setPausedRemaining(timerEndsAt != null ? Math.max(0, Math.round((timerEndsAt - Date.now()) / 1000)) : 0);
-      setTimerEndsAt(null);
-      setTimerOn(false);
-    } else {
-      const rem = pausedRemaining ?? quiz.timerMinutes! * 60;
-      setTick(Date.now());
-      setTimerEndsAt(Date.now() + rem * 1000);
-      setPausedRemaining(null);
-      setTimerOn(true);
-    }
-  };
+  }, [quiz.id, viewing, picks, written, unclear]);
 
   const file = async (attempt: QuizAttempt) => {
     setSaving(true);
@@ -166,6 +111,20 @@ function Sitting({ quiz }: { quiz: Quiz }) {
     try {
       await addQuizAttemptOptimistic(quiz, attempt);
       clearQuizDraft(quiz.id);
+      // Only once the answers are saved. If this part fails, "Save it" runs
+      // both again: the same attempt is not added twice, and a weak point
+      // already fixed is left as it is.
+      const fixed = await fixWeakPointsFromQuiz(quiz, attempt);
+      setFixedCount((n) => n + fixed.length);
+      if (fixed.length > 0) {
+        offer({
+          label: fixed.length === 1 ? `Fixed: ${fixed[0].summary}` : `${fixed.length} weak points fixed`,
+          restore: async () => {
+            for (const w of fixed) await setWeakPointStatusOptimistic(w.id, 'open');
+            setFixedCount(0);
+          },
+        });
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -187,31 +146,30 @@ function Sitting({ quiz }: { quiz: Quiz }) {
     clearQuizDraft(quiz.id);
     setViewing(null);
     setPending(null);
-    autoSubmitted.current = false;
-    if (hasTimer) {
-      setTick(Date.now());
-      setTimerEndsAt(Date.now() + quiz.timerMinutes! * 60_000);
-      setPausedRemaining(null);
-      setTimerOn(true);
-    }
+    setFixedCount(0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const history = quiz.attempts;
   const best = useMemo(() => bestSitting(marked ? [...history, marked] : history), [history, marked]);
   const tally = marked ? writtenTally(quiz.questions, marked) : null;
-  const standfirst = [
-    course?.code,
-    task?.title,
-    `${total} ${total === 1 ? 'question' : 'questions'}${hasWritten && mcqCount ? `, ${total - mcqCount} written` : ''}`,
-  ].filter(Boolean).join(' · ');
-
   const strokeFor = (attempt: QuizAttempt, q: QuizQuestion, i: number) => {
     if (!isWritten(q)) return attempt.unclear?.includes(i) ? 'unclear' : attempt.picks[i] === q.answer ? 'got' : 'miss';
     const mark = attempt.marks?.[String(i)];
     if (!mark) return 'wait';
     return mark.score >= mark.outOf ? 'got' : mark.score > 0 ? 'part' : 'miss';
   };
+
+  // Marked, with something wrong on it: what to do about that comes next.
+  const missed = marked && tally && tally.pending === 0
+    ? quiz.questions.some((q, i) => ['miss', 'part'].includes(strokeFor(marked, q, i)))
+    : false;
+  const openPoints = course ? weakPoints.filter((w) => w.courseId === course.id && w.status === 'open').length : 0;
+  const standfirst = [
+    course?.code,
+    task?.title,
+    `${total} ${total === 1 ? 'question' : 'questions'}${hasWritten && mcqCount ? `, ${total - mcqCount} written` : ''}`,
+  ].filter(Boolean).join(' · ');
 
   return (
     <article style={{ ['--c' as string]: course?.color ?? 'var(--line-strong)' }}>
@@ -228,24 +186,13 @@ function Sitting({ quiz }: { quiz: Quiz }) {
         </div>
       </header>
 
-      {showTimer && (
-        <div className="quiz-timer" data-urgent={timerOn && remaining <= 60 ? '' : undefined}>
-          <span className="quiz-timer-face" aria-label={`${spokenRemaining(remaining)} left${timerOn ? '' : ', timer off'}`}>
-            {clockFace(remaining)}
-          </span>
-          <button type="button" className="quiz-timer-toggle" role="switch" aria-checked={timerOn} onClick={toggleTimer}>
-            {timerOn ? 'timer running · turn off' : 'timer off · turn back on'}
-          </button>
-        </div>
-      )}
-
       {marked && tally ? (
         <section className="quiz-mark" aria-live="polite">
           <div className="quiz-mark-hand">
             {mcqCount > 0 && <HandNote size={34} rotate={-4}>{marked.score} / {marked.total}</HandNote>}
             {tally.count > 0 && (
               <HandNote size={mcqCount ? 21 : 34} rotate={-3}>
-                {tally.pending === tally.count ? 'written: to mark' : `${mcqCount ? 'written ' : ''}${tally.score} / ${tally.pending ? tally.outOf : tally.possible}`}
+                {tally.pending === tally.count ? 'not marked yet' : `${mcqCount ? 'written ' : ''}${tally.score} / ${tally.pending ? tally.outOf : tally.possible}`}
               </HandNote>
             )}
           </div>
@@ -254,17 +201,18 @@ function Sitting({ quiz }: { quiz: Quiz }) {
               {quiz.questions.map((q, i) => <span key={i} data-r={strokeFor(marked, q, i)} />)}
             </div>
             <p className="strokes-label">
-              {saving ? 'filing it…'
-                : failed ? 'it didn’t save, try handing in again'
+              {saving ? 'Saving…'
+                : failed ? 'Not saved. Try again.'
                   : tally.pending > 0
-                    ? <>{tally.pending} written {tally.pending === 1 ? 'answer' : 'answers'} waiting · tell your assistant “grade my quiz”</>
-                    : <>filed{course ? <> under <em>{course.code}</em></> : null}{marked.unclear?.length ? <> · {marked.unclear.length} unclear, not counted</> : null}{best && history.length > 1 ? <> · best <b>{best.score}</b>/{best.total}</> : null}</>}
+                    ? <>{tally.pending} written {tally.pending === 1 ? 'answer' : 'answers'} to mark. Tell Claude “grade my quiz”.</>
+                    : <>Saved{course ? <> in {course.code}</> : null}{marked.unclear?.length ? <> · {marked.unclear.length} unclear, not counted</> : null}{best && history.length > 1 ? <> · best <b>{best.score}</b>/{best.total}</> : null}</>}
+              {!saving && !failed && fixedCount > 0 && <> · {fixedCount} weak {fixedCount === 1 ? 'point' : 'points'} fixed</>}
             </p>
           </div>
         </section>
       ) : history.length > 0 ? (
         <section className="quiz-history" aria-label="Past attempts">
-          <span className="eyebrow">Before</span>
+          <span className="eyebrow">Past attempts</span>
           <ul>
             {history.slice(-5).reverse().map((a) => {
               const t = writtenTally(quiz.questions, a);
@@ -294,7 +242,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
               <li key={i} className="quiz-q quiz-written" data-state={state}>
                 <p className="quiz-prompt">
                   <span className="quiz-n">{i + 1}</span>
-                  <span>
+                  <span className="quiz-prompt-text">
                     <QuizText text={q.prompt} />
                     <span className="quiz-marks">{q.marks ?? 1} {(q.marks ?? 1) === 1 ? 'mark' : 'marks'}</span>
                   </span>
@@ -315,13 +263,13 @@ function Sitting({ quiz }: { quiz: Quiz }) {
                       {mark.feedback && <p>{mark.feedback}</p>}
                       {q.modelAnswer && (
                         <details>
-                          <summary>What a full answer says</summary>
+                          <summary>See a full answer</summary>
                           <p><QuizText text={q.modelAnswer} /></p>
                         </details>
                       )}
                     </div>
                   ) : (
-                    <p className="quiz-why">waiting for your assistant to mark it</p>
+                    <p className="quiz-why">Not marked yet</p>
                   )
                 )}
               </li>
@@ -334,7 +282,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
             <li key={i} className="quiz-q" data-state={marked ? (flagged ? 'unclear' : right ? 'got' : 'miss') : undefined} data-unclear={flagged || undefined}>
               <p className="quiz-prompt">
                 <span className="quiz-n">{i + 1}</span>
-                <QuizText text={q.prompt} />
+                <span className="quiz-prompt-text"><QuizText text={q.prompt} /></span>
               </p>
               <div className="quiz-options" role="radiogroup" aria-label={`Question ${i + 1}`}>
                 {q.options.map((option, k) => {
@@ -363,16 +311,16 @@ function Sitting({ quiz }: { quiz: Quiz }) {
                   type="button"
                   className="quiz-flag"
                   aria-pressed={flagged}
-                  title={flagged ? 'Count this question again' : 'Badly worded? Flag it and it won’t count toward your mark'}
+                  title={flagged ? 'Count this question again' : 'If the question is not clear, mark it. It will not count.'}
                   onClick={() => setUnclear((all) => (all.includes(i) ? all.filter((j) => j !== i) : [...all, i]))}
                 >
-                  {flagged ? 'unclear · won’t count' : 'unclear?'}
+                  {flagged ? 'Unclear, will not count' : 'Unclear?'}
                 </button>
               )}
               {marked && (
                 <p className="quiz-why">
-                  {flagged ? <>marked unclear, not counted · it was <b>{LETTERS[q.answer]}</b>. </>
-                    : right ? null : pick < 0 ? <>left blank · it was <b>{LETTERS[q.answer]}</b>. </> : <>it was <b>{LETTERS[q.answer]}</b>. </>}
+                  {flagged ? <>Marked unclear, so not counted. The answer is <b>{LETTERS[q.answer]}</b>. </>
+                    : right ? null : pick < 0 ? <>Left blank. The answer is <b>{LETTERS[q.answer]}</b>. </> : <>The answer is <b>{LETTERS[q.answer]}</b>. </>}
                   {q.explain ? <QuizText text={q.explain} /> : null}
                 </p>
               )}
@@ -385,15 +333,29 @@ function Sitting({ quiz }: { quiz: Quiz }) {
         {marked ? (
           <>
             <button type="button" className="btn btn-primary" onClick={again}><Icon name="read" size={16} />Take it again</button>
+            {missed && !failed && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => claude.ask({ does: 'Claude goes over what you got wrong and keeps it as weak points.', prompt: missedPrompt(quiz.title) })}
+              >
+                Go over what I missed
+              </button>
+            )}
+            {course && openPoints > 0 && (
+              <Link href={`/courses/${encodeURIComponent(course.id)}#weak`} className="btn btn-ghost">
+                {openPoints} weak {openPoints === 1 ? 'point' : 'points'} in {course.code}
+              </Link>
+            )}
             {failed && pending && <button type="button" className="btn" onClick={() => void file(pending)}>Save it</button>}
-            <Link href="/notes" className="btn btn-ghost">Back to notes</Link>
+            <Link href="/notes" className="btn btn-ghost">Back to Study</Link>
           </>
         ) : (
           <>
             <button type="button" className="btn btn-primary" onClick={handIn} disabled={!answered}>
-              <Icon name="check" size={16} />Hand it in
+              <Icon name="check" size={16} />Finish quiz
             </button>
-            <span className="standfirst">{answered === total ? 'all answered' : `${answered} of ${total} answered`}{answered ? ' · kept on this device' : ''}</span>
+            <span className="standfirst">{answered === total ? 'All answered' : `${answered} of ${total} answered`}{answered ? ' · saved on this device' : ''}</span>
           </>
         )}
       </footer>

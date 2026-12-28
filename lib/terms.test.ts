@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CATALOG_TERM, atRest, nextTerm, termLabelOf, termPhase, termProgress, termStanding, upcomingTerms } from './terms';
+import { CATALOG_TERM, atRest, nextTerm, termLabelOf, termPhase, termProgress, termStanding, upcomingTerms, termDatesProblem } from './terms';
 
 const FALL = { startDate: '2026-08-31', endDate: '2026-12-18' };
 const labels = (today: string) => upcomingTerms(today).map((t) => t.label);
@@ -63,4 +63,13 @@ test('a semester’s name gives up its term however it is written', () => {
   assert.equal(termLabelOf('FALL 2026'), 'Fall 2026');
   assert.equal(termLabelOf('Third year'), null);
   assert.equal(termLabelOf(CATALOG_TERM), CATALOG_TERM);
+});
+
+test('semester dates need both ends, in order, within a year', () => {
+  assert.ok(termDatesProblem('', '2027-05-14'));
+  assert.ok(termDatesProblem('2027-01-11', ''));
+  assert.ok(termDatesProblem('2027-05-14', '2027-01-11'));
+  assert.ok(termDatesProblem('2027-01-11', '2027-01-11'));
+  assert.ok(termDatesProblem('2027-01-11', '2028-05-14'));
+  assert.equal(termDatesProblem('2027-01-11', '2027-05-14'), null);
 });

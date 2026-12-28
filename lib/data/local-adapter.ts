@@ -2,9 +2,6 @@ import type { DataProvider } from './data-provider';
 import { nextCoursePosition, sortCourses } from './course-order';
 import type {
   Course,
-  RecallRecord,
-  RecallRecordInput,
-  RecallRecords,
   Session,
   StudyNote,
   StudyNoteInput,
@@ -36,7 +33,7 @@ import { seasonLabel } from '@/lib/utils';
 import { cleanChecks } from '@/lib/notes/checks';
 import { cleanReads } from '@/lib/notes/reads';
 import { cleanNoteMarkdown, cleanNoteTitle } from '@/lib/notes/limits';
-import { cleanAttempts } from '@/lib/quiz/format';
+import { withAttempt } from '@/lib/quiz/format';
 import {
   clampDailyGoalHours,
   clampWeeklyGoalHours,
@@ -52,18 +49,16 @@ import {
   cleanKind,
   cleanOptionalDate,
   cleanPages,
-  cleanRecallKey,
-  cleanRecallPrompt,
-  cleanRecallSource,
   cleanSessionNote,
   cleanTaskTitle,
   cleanText,
   cleanWeight,
   sanitizeAssessments,
   sanitizeGrading,
-  sanitizeRecallHistory,
   requireIsoDate,
 } from '@/lib/planner-safety';
+import { DELETED_SHAPE, stillKept, type DeletedItem, type DeletedKind } from '@/lib/deleted-items';
+import { COURSE_GONE, NOT_KEPT } from './restore-deleted';
 
 const KEYS = {
   courses: 'lums.courses',
@@ -77,6 +72,7 @@ const KEYS = {
   notes: 'lums.notes',
   quizzes: 'lums.quizzes',
   weakPoints: 'lums.weakPoints',
+  deletedItems: 'lums.deletedItems',
 } as const;
 
 /**
@@ -88,7 +84,17 @@ const KEYS = {
 type StoredCourse = Course & { semesterId: string };
 type StoredTask = Task & { semesterId: string };
 type StoredSession = Session & { semesterId: string };
-type StoredRecall = RecallRecord & { semesterId: string };
+/** Kept from when the app asked about finished readings. Nothing reads it now; it goes with its course or semester. */
+type StoredRecall = { courseId: string; semesterId: string };
+type LocalDeleted = DeletedItem & { row: { id: string; courseId?: string } };
+
+const LOCAL_LISTS: Record<DeletedKind, string> = {
+  task: KEYS.tasks,
+  study_session: KEYS.sessions,
+  note: KEYS.notes,
+  quiz: KEYS.quizzes,
+  weak_point: KEYS.weakPoints,
+};
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
@@ -208,20 +214,6 @@ function sanitizeTask(task: Task): Task {
     weight: cleanWeight(task.weight),
     pages: cleanPages(task.pages),
     position: cleanPosition(task.position),
-  };
-}
-
-function sanitizeRecall(record: RecallRecord): RecallRecord {
-  return {
-    id: record.id,
-    key: cleanRecallKey(record.key),
-    courseId: cleanText(record.courseId, 80),
-    prompt: cleanRecallPrompt(record.prompt),
-    source: cleanRecallSource(record.source),
-    ref: record.ref ? cleanText(record.ref, 200) : null,
-    history: sanitizeRecallHistory(record.history),
-    letGo: Boolean(record.letGo),
-    createdAt: record.createdAt,
   };
 }
 
@@ -441,92 +433,12 @@ export class LocalAdapter implements DataProvider {
     return tasks[idx];
   }
 
-  async reorderTasks(orderedIds: string[]): Promise<void> {
-    if (orderedIds.length === 0) return;
-    const rank = new Map(orderedIds.map((id, index) => [id, index]));
-    const tasks = read<StoredTask[]>(KEYS.tasks, []).map((task) => {
-      const position = rank.get(task.id);
-      return position === undefined ? task : { ...task, position };
-    });
-    write(KEYS.tasks, tasks);
-  }
-
   async deleteTask(id: string): Promise<void> {
     const tasks = read<Task[]>(KEYS.tasks, []).filter((t) => t.id !== id);
     write(KEYS.tasks, tasks);
     // notes.task_id is `on delete set null` in Postgres.
     const notes = read<StudyNote[]>(KEYS.notes, []);
     if (notes.some((n) => n.taskId === id)) write(KEYS.notes, notes.map((n) => (n.taskId === id ? { ...n, taskId: null } : n)));
-  }
-
-  // ---- Recall
-  // Scoped to the active semester, inheriting it from the course the way the
-  // recall_items_set_semester_id trigger does in Postgres.
-
-  async getRecall(): Promise<RecallRecords> {
-    const activeId = activeSemesterId();
-    const records = read<StoredRecall[]>(KEYS.recall, [])
-      .filter((record) => record.semesterId === activeId)
-      .map(({ semesterId: _semesterId, ...record }) => sanitizeRecall(record))
-      .filter((record) => record.key && record.courseId && record.prompt);
-    return { records, available: true };
-  }
-
-  async saveRecall(input: RecallRecordInput): Promise<RecallRecord> {
-    const clean = sanitizeRecall({ ...input, id: '', createdAt: '' });
-    if (!clean.key || !clean.courseId || !clean.prompt) {
-      throw new Error('A kept thing needs a course and something to recall.');
-    }
-    const records = read<StoredRecall[]>(KEYS.recall, []);
-    const idx = records.findIndex((record) => record.key === clean.key);
-    const course = read<StoredCourse[]>(KEYS.courses, []).find((c) => c.id === clean.courseId);
-    const saved: StoredRecall =
-      idx === -1
-        ? { ...clean, id: uid(), createdAt: nowIso(), semesterId: course?.semesterId ?? activeSemesterId() }
-        : { ...records[idx], ...clean, id: records[idx].id, createdAt: records[idx].createdAt };
-    if (idx === -1) records.push(saved);
-    else records[idx] = saved;
-    write(KEYS.recall, records);
-    const { semesterId: _semesterId, ...record } = saved;
-    return record;
-  }
-
-  async keepRecall(inputs: RecallRecordInput[]): Promise<RecallRecord[]> {
-    const records = read<StoredRecall[]>(KEYS.recall, []);
-    const courses = read<StoredCourse[]>(KEYS.courses, []);
-    const kept: RecallRecord[] = [];
-    for (const input of inputs) {
-      const clean = sanitizeRecall({ ...input, id: '', createdAt: '' });
-      if (!clean.key || !clean.courseId || !clean.prompt) {
-        throw new Error('A kept thing needs a course and something to recall.');
-      }
-      const idx = records.findIndex((record) => record.key === clean.key);
-      // Already there: its answers stay, and it comes back if it was let go.
-      const saved: StoredRecall =
-        idx === -1
-          ? {
-              ...clean,
-              letGo: false,
-              id: uid(),
-              createdAt: nowIso(),
-              semesterId:
-                courses.find((c) => c.id === clean.courseId)?.semesterId ?? activeSemesterId(),
-            }
-          : { ...records[idx], letGo: false };
-      if (idx === -1) records.push(saved);
-      else records[idx] = saved;
-      const { semesterId: _semesterId, ...record } = saved;
-      kept.push(record);
-    }
-    write(KEYS.recall, records);
-    return kept;
-  }
-
-  async deleteRecall(key: string): Promise<void> {
-    write(
-      KEYS.recall,
-      read<StoredRecall[]>(KEYS.recall, []).filter((record) => record.key !== key),
-    );
   }
 
   // ---- Semesters
@@ -550,6 +462,15 @@ export class LocalAdapter implements DataProvider {
     const created = createSemesterRecord(input);
     write(KEYS.activeSemesterId, created.id);
     return { ...created, isActive: true };
+  }
+
+  async updateSemesterDates(id: string, startDate: string, endDate: string): Promise<Semester> {
+    const semesters = read<Semester[]>(KEYS.semesters, []);
+    const found = semesters.find((semester) => semester.id === id);
+    if (!found) throw new Error('Semester not found.');
+    const updated: Semester = { ...found, startDate, endDate };
+    write(KEYS.semesters, semesters.map((semester) => (semester.id === id ? updated : semester)));
+    return { ...updated, isActive: read<string | null>(KEYS.activeSemesterId, null) === id };
   }
 
   async deleteSemester(id: string): Promise<void> {
@@ -646,7 +567,7 @@ export class LocalAdapter implements DataProvider {
   async addQuizAttempt(id: string, attempt: QuizAttempt): Promise<QuizAttempt[]> {
     const now = new Date().toISOString();
     const quizzes = read<Quiz[]>(KEYS.quizzes, []);
-    const attempts = cleanAttempts([...(quizzes.find((q) => q.id === id)?.attempts ?? []), attempt]);
+    const attempts = withAttempt(quizzes.find((q) => q.id === id)?.attempts, attempt);
     write(KEYS.quizzes, quizzes.map((q) => (q.id === id ? { ...q, attempts, updatedAt: now } : q)));
     return attempts;
   }
@@ -667,6 +588,27 @@ export class LocalAdapter implements DataProvider {
 
   async deleteWeakPoint(id: string): Promise<void> {
     write(KEYS.weakPoints, read<WeakPoint[]>(KEYS.weakPoints, []).filter((w) => w.id !== id));
+  }
+
+  // ---- Deleted by the connector, which local mode does not have. The list
+  // is here so its place in Settings can be worked on without a database.
+  async getDeletedItems(): Promise<DeletedItem[]> {
+    return read<LocalDeleted[]>(KEYS.deletedItems, [])
+      .filter((item) => stillKept(item.deletedAt))
+      .map(({ row: _row, ...item }) => item);
+  }
+
+  async restoreDeletedItem(id: string): Promise<void> {
+    const kept = read<LocalDeleted[]>(KEYS.deletedItems, []);
+    const item = kept.find((one) => one.id === id);
+    if (!item) throw new Error(NOT_KEPT);
+    if (DELETED_SHAPE[item.kind].needsCourse && !read<StoredCourse[]>(KEYS.courses, []).some((c) => c.id === item.row.courseId)) {
+      throw new Error(COURSE_GONE);
+    }
+    const key = LOCAL_LISTS[item.kind];
+    const rows = read<{ id: string }[]>(key, []);
+    if (!rows.some((row) => row.id === item.row.id)) write(key, [...rows, item.row]);
+    write(KEYS.deletedItems, kept.filter((one) => one.id !== id));
   }
 
   async resetAll(): Promise<void> {
@@ -712,6 +654,10 @@ export class LocalAdapter implements DataProvider {
 
   // No server to tell: the device already knows its own day.
   async recordClock(): Promise<void> {}
+
+  async readDayEnd(): Promise<null> {
+    return null;
+  }
 
   // Nothing off the device reads it here.
   async recordLiveSitting(): Promise<void> {}

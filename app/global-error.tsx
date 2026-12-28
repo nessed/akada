@@ -31,14 +31,11 @@ export default function GlobalError({
           }}
         >
           <div style={{ maxWidth: 360, textAlign: 'center' }}>
-            <p style={{ margin: 0, fontSize: 12, letterSpacing: 1.8, textTransform: 'uppercase' }}>
+            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 600 }}>
               Something went wrong
-            </p>
-            <h1 style={{ margin: '14px 0 0', fontSize: 30, fontWeight: 600 }}>
-              Akada needs a reload.
             </h1>
             <p style={{ margin: '12px 0 0', fontSize: 14, lineHeight: 1.6 }}>
-              Your local timer state is preserved where the browser allows it.
+              If your timer was running, it should still be there.
             </p>
             <button
               type="button"
@@ -47,11 +44,11 @@ export default function GlobalError({
                 marginTop: 28,
                 height: 48,
                 border: 0,
-                borderRadius: 999,
+                borderRadius: 16,
                 padding: '0 24px',
                 background: '#1A1714',
                 color: '#F8F5EF',
-                fontWeight: 700,
+                fontWeight: 500,
               }}
             >
               Try again

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Course, Session, Task } from '@/lib/data/types';
-import { readingRateDetail } from '@/lib/derive';
 import { readHabits } from '@/lib/progression/habits';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { shiftDate } from '@/lib/student-day';
@@ -80,7 +79,6 @@ function term(today: string): Record<string, Row[]> {
       { id: 's1', user_id: 'user-1', semester_id: TERM, course_id: MATH, task_id: 'task-set', date: shiftDate(today, -1), duration_seconds: 3000, created_at: `${shiftDate(today, -1)}T18:00:00Z`, score: 6, score_out_of: 10 },
       { id: 's2', user_id: 'user-1', semester_id: TERM, course_id: POL, task_id: 'task-done', date: shiftDate(today, -4), duration_seconds: 7200, created_at: `${shiftDate(today, -4)}T18:00:00Z` },
     ],
-    recall_items: [],
     weak_points: [
       { id: 'w1', user_id: 'user-1', course_id: MATH, summary: 'Mixes up continuity and differentiability', error_type: 'concept', times_missed: 2, status: 'open', first_seen_at: '2026-09-10T00:00:00Z', last_seen_at: '2026-09-20T00:00:00Z' },
       { id: 'w2', user_id: 'user-1', course_id: MATH, summary: 'Fixed already', error_type: 'algebra', times_missed: 1, status: 'fixed', first_seen_at: '2026-09-10T00:00:00Z', last_seen_at: '2026-09-20T00:00:00Z' },
@@ -135,9 +133,6 @@ test('get_briefing joins the term into one read, on the app’s own rules', asyn
   assert.equal(midterm.open_weak_points, 1);
   assert.equal(midterm.course_has_grading_scheme, false);
 
-  // A finished reading is in recall on its own, with no table rows at all.
-  assert.ok(out.recall.due >= 1);
-
   assert.equal(out.reading_backlog.pages, 30);
   assert.deepEqual(out.quizzes_awaiting_marking.map((q: any) => q.id), ['quiz-1']);
   assert.deepEqual(out.loose_ends.grading_proposals_waiting.map((c: any) => c.code), ['POL 100']);
@@ -155,15 +150,32 @@ test('get_briefing joins the term into one read, on the app’s own rules', asyn
   assert.match(out.day_note, /time zone/);
 });
 
-test('get_briefing still answers on a project without recall, weak points or quizzes', async () => {
+test('get_briefing does not round a week into done, or call a forgotten timer a usual length', async () => {
   const today = utcToday();
   const tables = term(today);
-  delete tables.recall_items;
+  const session = (id: string, minutes: number, extra: Row = {}): Row => ({ id, user_id: 'user-1', semester_id: TERM, course_id: MATH, task_id: null, date: today, duration_seconds: minutes * 60, created_at: `${today}T10:00:00Z`, ...extra });
+  // MATH's goal is 8 hours: 7h 57m of it, in three sessions.
+  tables.sessions = [session('a', 159), session('b', 159), session('c', 159)];
+  const math = async () => read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
+  const row = (out: any) => out.week.courses.find((c: any) => c.course.code === 'MATH 101');
+  let out = await math();
+  assert.deepEqual([row(out).hours_logged, row(out).short_by_hours], [7.9, 0.1]);
+  assert.equal(out.about_the_student.last_28_days.median_sitting_minutes, 159);
+
+  // Two that ran on their own: the hours count, the length says nothing.
+  tables.sessions.push(session('d', 180, { recovery: 'idle' }), session('e', 600), session('f', 700));
+  out = await math();
+  assert.equal(row(out).short_by_hours, 0);
+  assert.equal(out.about_the_student.last_28_days.median_sitting_minutes, 159);
+});
+
+test('get_briefing still answers on a project without weak points or quizzes', async () => {
+  const today = utcToday();
+  const tables = term(today);
   delete tables.weak_points;
   delete tables.quizzes;
   const out = read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
 
-  assert.equal(out.recall.stored, false);
   assert.equal(out.weak_points, null);
   assert.deepEqual(out.quizzes_awaiting_marking, []);
   assert.equal(out.coming.find((c: any) => c.task.id === 'task-midterm').open_weak_points, null);
@@ -205,7 +217,7 @@ test('get_briefing turns a near exam into its run-up, never the exam itself', as
   assert.equal(out.up_next.task, null);
   assert.equal(out.up_next.title, 'Before Midterm I');
   assert.equal(out.up_next.course.id, MATH);
-  assert.equal(out.up_next.reason, 'nothing on the MATH list leads up to it');
+  assert.equal(out.up_next.reason, 'nothing on the MATH 101 list leads up to it');
   assert.equal(out.up_next.prepares_for.id, 'task-midterm');
   assert.equal(out.up_next.prepares_for.title, 'Midterm I');
   assert.equal(out.up_next.prepares_for.days, 4);
@@ -241,12 +253,10 @@ async function todayReads(tables: Record<string, Row[]>, today: string) {
 
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const reading = readUpNext({ today, courses, tasks, sessions: logged });
-  const habits = readHabits(courses, logged, tasks);
-  const detail = readingRateDetail(tasks, logged);
+  const habits = readHabits(courses, logged);
   const minutes = (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>) =>
     sizeSession(c, {
       habits,
-      pace: { pagesPerHour: detail.pagesPerHour, measured: detail.measured },
       tonight: null,
       lastUsedMinutes: null,
       returning: reading.returning,
@@ -298,7 +308,7 @@ test('get_briefing keeps the order the student dragged the list into', async () 
   const out = read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
 
   assert.equal(out.up_next.task.id, 'hume');
-  assert.equal(out.up_next.reason, 'next on the POL list');
+  assert.equal(out.up_next.reason, 'next on the POL 100 list');
   assert.deepEqual(briefingReads(out), await todayReads(tables, today));
 });
 
@@ -396,7 +406,7 @@ test('get_briefing offers the course Today offers when nothing is up', async () 
   assert.equal(out.up_next, null);
   assert.equal(out.up_next_quiet.why, 'far');
   assert.equal(out.up_next_quiet.course.code, 'MATH 101');
-  assert.match(out.up_next_quiet.heading, /^No work is due before /);
+  assert.match(out.up_next_quiet.heading, /^Apart from exams, no work is due before /);
   assert.equal(out.up_next_quiet.reason, 'MATH 101 is next, for Midterm I');
   assert.equal(out.up_next_quiet.prepares_for.id, 'task-midterm');
   assert.equal(out.up_next_quiet.prepares_for.days, 18);
@@ -429,8 +439,26 @@ test('get_briefing asks nothing of a term that is over', async () => {
   assert.equal(out.week.goal_hours, 0);
   assert.equal(out.week.daily_goal_hours, null);
   assert.ok(out.suggestions.some((s: string) => s.includes('nothing in it is owed')));
-  assert.ok(!out.suggestions.some((s: string) => /overdue\. Before|short of its|due for recall|no sitting/.test(s)));
+  assert.ok(!out.suggestions.some((s: string) => /overdue\. Before|short of its|no session/.test(s)));
   // Marks still land after a term ends, so the past exam is still raised.
   assert.equal(out.past_exams.count, 1);
   assert.equal(out.overdue.tasks.some((t: { kind: string }) => t.kind === 'exam'), false);
+});
+
+test('an empty account is told what it is missing first, with or without a term', async () => {
+  const none = read(await getBriefingTool(token, {}, fakeSupabase({ user_settings: [] }) as never));
+  assert.match(none.suggestions[0], /no courses yet.*add_courses/);
+  assert.match(none.message, /add_courses sets up the term and the courses together/);
+
+  const today = utcToday();
+  const tables = { ...term(today), courses: [], tasks: [], sessions: [], weak_points: [], quizzes: [] };
+  for (const semesters of [[], [{ id: TERM, user_id: 'user-1', label: 'Fall 2026', start_date: '2025-08-31', end_date: shiftDate(today, -3) }]]) {
+    const out = read(await getBriefingTool(token, {}, fakeSupabase({ ...tables, semesters }) as never));
+    assert.match(out.suggestions[0], /Akada is empty: no courses yet/);
+    // An ended term with nothing in it is not raised beside that.
+    assert.ok(!out.suggestions.some((s: string) => /ended on/.test(s)));
+  }
+  // And nobody with courses is told their Akada is empty.
+  const full = read(await getBriefingTool(token, {}, fakeSupabase(term(today)) as never));
+  assert.ok(!full.suggestions.some((s: string) => /Akada is empty/.test(s)));
 });

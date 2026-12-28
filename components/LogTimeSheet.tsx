@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Course, Task } from '@/lib/data';
 import { addSessionOptimistic } from '@/lib/data-hooks';
 import { isoDate } from '@/lib/utils';
 import { useLeaving } from './Leaving';
-import { useEnterKey } from '@/lib/use-enter-key';
+import { useGoalLine } from '@/lib/use-goal-line';
+import { useEnterKey, useSheetFocus } from '@/lib/use-enter-key';
 import DatePicker from './DatePicker';
 import { ButtonSpinner } from './LoadingIndicator';
 
@@ -38,7 +39,8 @@ export default function LogTimeSheet({
   /** The task the time starts attached to, for a sheet opened off a tick. */
   initialTaskId?: string;
   onClose: () => void;
-  onSaved?: (minutes: number) => void;
+  /** `goal` is the sentence to add when this met the day's or week's goal. */
+  onSaved?: (minutes: number, goal: string | null) => void;
 }) {
   const [minutes, setMinutes] = useState<number>(30);
   const [typed, setTyped] = useState('');
@@ -46,6 +48,7 @@ export default function LogTimeSheet({
   const [date, setDate] = useState(isoDate());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const goalLineFor = useGoalLine();
 
   useEffect(() => {
     if (!open) return;
@@ -70,6 +73,8 @@ export default function LogTimeSheet({
 
   const [shown, leaving] = useLeaving(open);
   useEnterKey(open, () => void save());
+  const panelRef = useRef<HTMLElement>(null);
+  useSheetFocus(open, panelRef);
   if (!shown) return null;
 
   const typedMinutes = typed.trim() ? Math.round(Number(typed)) : null;
@@ -86,14 +91,14 @@ export default function LogTimeSheet({
     setSaving(true);
     setError('');
     try {
-      await addSessionOptimistic({
+      const saved = await addSessionOptimistic({
         courseId: course.id,
         taskId: taskId || null,
         date,
         durationSeconds: length * 60,
         note: '',
       });
-      onSaved?.(length);
+      onSaved?.(length, goalLineFor(saved));
       onClose();
     } catch (err) {
       console.error('Failed to log time:', err);
@@ -112,10 +117,12 @@ export default function LogTimeSheet({
         className="absolute inset-0 scrim backdrop-blur-sm"
       />
       <section
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`Log time on ${course.code}`}
-        className="relative max-h-[92vh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-bg px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up md:mx-auto md:max-w-xl"
+        className="relative max-h-[92vh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-bg outline-none px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up md:mx-auto md:max-w-xl"
       >
         <div className="mx-auto mb-[18px] h-1 w-9 rounded-full bg-line-strong" />
         <p className="eyebrow m-0 text-ink-soft">
@@ -126,14 +133,13 @@ export default function LogTimeSheet({
           />
           {course.code}
         </p>
-        <h3 className="mb-1.5 mt-2 font-serif text-[22px] font-medium tracking-[-0.01em]">Log time</h3>
-        <p className="m-0 font-serif text-[13px] italic leading-[1.5] text-muted">
-          For time spent without the timer, like a chapter on paper. It counts the way a timed
-          session does.
+        <h3 className="mb-1.5 mt-2 font-serif text-[22px] font-medium text-ink tracking-[-0.01em]">Log time</h3>
+        <p className="m-0 text-[13px] leading-[1.5] text-muted">
+          For study without the timer. It counts the same.
         </p>
 
         <p className="eyebrow m-0 mt-6">How long</p>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-2 touch:mt-0 touch:gap-x-1.5 touch:gap-y-0">
           {LENGTHS.map((value) => {
             const chosen = !typed.trim() && minutes === value;
             return (
@@ -145,15 +151,17 @@ export default function LogTimeSheet({
                   setTyped('');
                 }}
                 aria-pressed={chosen}
-                className={`tnum bg-transparent px-0.5 font-mono text-[13px] ${
-                  chosen ? 'hand-underline text-ink' : 'text-muted hover:text-ink'
+                className={`tnum bg-transparent px-0.5 font-mono text-[13px] touch:h-11 touch:min-w-[44px] ${
+                  chosen ? 'text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
-                {value < 60 ? `${value}m` : `${Math.floor(value / 60)}h${value % 60 ? ` ${value % 60}m` : ''}`}
+                <span className={chosen ? 'hand-underline' : ''}>
+                  {value < 60 ? `${value}m` : `${Math.floor(value / 60)}h${value % 60 ? ` ${value % 60}m` : ''}`}
+                </span>
               </button>
             );
           })}
-          <label className="flex items-baseline gap-1.5 font-serif text-[13px] italic text-muted">
+          <label className="flex items-baseline gap-1.5 text-[13px] text-muted">
             or
             <input
               inputMode="numeric"
@@ -169,12 +177,12 @@ export default function LogTimeSheet({
 
         <p className="eyebrow m-0 mt-6">On</p>
         <div className="mt-2">
-          <DatePicker value={date} onChange={(value) => setDate(value || isoDate())} allowClear={false} />
+          <DatePicker value={date} onChange={(value) => setDate(value || isoDate())} allowClear={false} label="study day" />
         </div>
 
         {choices.length > 0 && (
           <>
-            <p className="eyebrow m-0 mt-6">Against a task</p>
+            <p className="eyebrow m-0 mt-6">Task (optional)</p>
             <select
               value={taskId}
               onChange={(event) => setTaskId(event.target.value)}
@@ -192,10 +200,10 @@ export default function LogTimeSheet({
         )}
 
         {(!valid || future || error) && (
-          <p className="m-0 mt-4 font-serif text-[13px] italic text-warn">
+          <p className="m-0 mt-4 text-[13px] text-warn">
             {error ||
               (future
-                ? 'That day has not happened yet.'
+                ? 'That day is in the future.'
                 : `Between 1 minute and ${MAX_MINUTES / 60} hours.`)}
           </p>
         )}

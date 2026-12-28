@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 import { useNotice } from './Notice';
-import { updateTaskOptimistic, useCourses, useTasks } from '@/lib/data-hooks';
+import { addTaskOptimistic, updateTaskOptimistic, useCourses, useTasks } from '@/lib/data-hooks';
 import type { Task } from '@/lib/data';
 import LogTimeSheet from './LogTimeSheet';
 
@@ -57,10 +57,11 @@ export function useUndo(): UndoApi {
 
 export default function UndoProvider({ children }: { children: React.ReactNode }) {
   const { notify } = useNotice();
-  const { courses } = useCourses();
-  const { tasks } = useTasks();
   const [entry, setEntry] = useState<UndoEntry | null>(null);
   const entryRef = useRef<UndoEntry | null>(null);
+  /* Where the focus was when the slip went up: the tick itself, usually. */
+  const offeredFrom = useRef<Element | null>(null);
+  const slipRef = useRef<HTMLDivElement>(null);
   /* The task being logged against. Kept after the sheet closes so it can
      lower on its way out rather than vanish. */
   const [logging, setLogging] = useState<Task | null>(null);
@@ -68,6 +69,7 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
 
   const offer = useCallback((next: UndoEntry) => {
     entryRef.current = next;
+    offeredFrom.current = document.activeElement;
     setEntry(next);
   }, []);
 
@@ -104,7 +106,9 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
 
   // Enter, only while a tick's slip is up. Bound in the capture phase so the
   // Tasks list, which opens the row under the cursor on Enter, does not
-  // answer the same press.
+  // answer the same press. On any other button or link, Enter presses that:
+  // on the slip's own Undo it used to open Log time instead. The tick that
+  // put the slip up is the exception, since the focus is still on it.
   useEffect(() => {
     if (!entry?.task) return;
     function onKey(event: KeyboardEvent) {
@@ -112,6 +116,12 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
       if (event.altKey || event.shiftKey || event.metaKey || event.ctrlKey || event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable=true]')) return;
+      const control = target?.closest('button, a, summary');
+      if (control && control !== offeredFrom.current) {
+        // On the slip itself, the page's own Enter must not answer either.
+        if (slipRef.current?.contains(control)) event.stopImmediatePropagation();
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       logTime();
@@ -143,12 +153,13 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
       {children}
       {entry && (
         <div
+          ref={slipRef}
           // Clear of the bottom nav and the Tasks bulk bar on a phone.
           className="pointer-events-none fixed inset-x-0 bottom-[calc(160px+env(safe-area-inset-bottom))] z-40 flex animate-fade-in justify-center px-4 md:bottom-[calc(6rem+env(safe-area-inset-bottom))]"
           role="status"
           aria-live="polite"
         >
-          <div className="pointer-events-auto flex max-w-md items-center gap-3 rounded-[10px] border border-line bg-paper py-2 pl-3.5 pr-2 shadow-[0_8px_20px_rgba(57,48,36,.12)]">
+          <div className="pointer-events-auto flex min-w-0 max-w-md items-center gap-3 rounded-[10px] border border-line bg-paper py-2 pl-3.5 pr-2 shadow-[0_8px_20px_rgba(57,48,36,.12)]">
             <span className="min-w-0 truncate text-[13px] text-ink">{entry.label}</span>
             {entry.task && (
               <button
@@ -171,17 +182,47 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
           </div>
         </div>
       )}
-      {logging && courses.find((c) => c.id === logging.courseId) && (
-        <LogTimeSheet
+      {logging && (
+        <LogForTask
+          task={logging}
           open={loggingOpen}
-          course={courses.find((c) => c.id === logging.courseId)!}
-          tasks={tasks.filter((t) => t.courseId === logging.courseId)}
-          initialTaskId={logging.id}
           onClose={() => setLoggingOpen(false)}
-          onSaved={(minutes) => notify(`${minutes} min logged on ${logging.title}.`)}
+          onSaved={(minutes, goal) => notify(`${minutes} min logged on ${logging.title}. ${goal ?? ''}`)}
         />
       )}
     </UndoContext.Provider>
+  );
+}
+
+/**
+ * Apart from the provider, which is on every page: reading the courses from
+ * there asked for them on the sign-in page, where the answer is a failure
+ * that was still in the cache when the student arrived on Today.
+ */
+function LogForTask({
+  task,
+  open,
+  onClose,
+  onSaved,
+}: {
+  task: Task;
+  open: boolean;
+  onClose: () => void;
+  onSaved: (minutes: number, goal: string | null) => void;
+}) {
+  const { courses } = useCourses();
+  const { tasks } = useTasks();
+  const course = courses.find((c) => c.id === task.courseId);
+  if (!course) return null;
+  return (
+    <LogTimeSheet
+      open={open}
+      course={course}
+      tasks={tasks.filter((t) => t.courseId === task.courseId)}
+      initialTaskId={task.id}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   );
 }
 
@@ -205,6 +246,46 @@ export function skippedUndo(task: Task): UndoEntry {
     label: `Skipped: ${task.title}`,
     restore: async () => {
       await updateTaskOptimistic(task.id, { completed: false, completedAt: null, completedVia: null });
+    },
+  };
+}
+
+/**
+ * The slip a delete leaves, for one task or a whole selection.
+ *
+ * A deleted row cannot come back with its old id, so undo writes the same
+ * task again, and all of it: what it is worth, its pages, its steps. An undo
+ * that quietly keeps some of a row is worse than one that refuses, because
+ * nothing says what went.
+ */
+export function deletedUndo(tasks: Task[]): UndoEntry {
+  return {
+    label: tasks.length === 1 ? `Deleted: ${tasks[0].title}` : `Deleted ${tasks.length} tasks`,
+    restore: async () => {
+      await Promise.all(
+        tasks.map(async (t) => {
+          const written = await addTaskOptimistic({
+            courseId: t.courseId,
+            title: t.title,
+            description: t.description,
+            subtasks: t.subtasks,
+            dueDate: t.dueDate,
+            priority: t.priority,
+            kind: t.kind,
+            weight: t.weight,
+            pages: t.pages,
+          });
+          // Adding a task always writes it open, so a finished one has its
+          // tick put back on the row that was actually written.
+          if (t.completed) {
+            await updateTaskOptimistic(written.id, {
+              completed: true,
+              completedAt: t.completedAt,
+              completedVia: t.completedVia ?? null,
+            });
+          }
+        }),
+      );
     },
   };
 }

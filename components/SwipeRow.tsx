@@ -57,8 +57,8 @@ export default function SwipeRow({
       {onComplete && (
         <div className="swipe-bg-complete pointer-events-none absolute inset-0 z-0 flex items-center justify-start px-4">
           <span
-            className="eyebrow flex items-center gap-1.5 tracking-[0.08em]"
-            style={{ color: accent || 'var(--ink)' }}
+            className="eyebrow flex items-center gap-1.5"
+            style={{ color: 'var(--ink)' }}
           >
             <HandCheck size={14} color="currentColor" strokeWidth={1.8} />
             Complete
@@ -67,7 +67,7 @@ export default function SwipeRow({
       )}
       {onDelete && (
         <div className="swipe-bg-delete pointer-events-none absolute inset-0 z-0 flex items-center justify-end px-4">
-          <span className="eyebrow flex items-center gap-1.5 text-warn tracking-[0.08em]">
+          <span className="eyebrow flex items-center gap-1.5 text-warn">
             Delete
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
               <path

@@ -9,7 +9,7 @@ import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
 import { useTimerState } from '@/lib/timer-context';
 import { useMinuteClock, type UpNextView } from '@/lib/use-up-next';
 import type { UpNextCandidate } from '@/lib/up-next';
-import { dayWord, orLine, pickLine, quietCopy, reasonParts, shortCode, type LinePart } from '@/lib/up-next-copy';
+import { dayWord, orLine, pickLine, quietCopy, type LinePart } from '@/lib/up-next-copy';
 import { bringBackAll } from '@/lib/up-next-day';
 import { planFor, type PlanMove, type UpNextSession } from '@/lib/up-next-session';
 import { shiftDate } from '@/lib/student-day';
@@ -46,8 +46,6 @@ export interface UpNextProps {
    * the pick never sees the live sitting.
    */
   sessions: Session[];
-  /** Today's recall queue, for the plan's "Start with". */
-  recallQueue: { courseId: string }[];
   /** Null unless the weak points have loaded and the table exists. */
   weakPoints: WeakPoint[] | null;
   onStart(c: UpNextCandidate, minutes: number): void;
@@ -147,18 +145,18 @@ function useRunningLine(): { key: string; text: string } | null {
 
 function TimerLine({ line }: { line: { key: string; text: string } }) {
   return (
-    <p key={line.key} className="m-0 mt-6 animate-settle font-serif text-[13.5px] italic text-muted">
+    <p key={line.key} className="m-0 mt-6 animate-settle text-[13.5px] text-muted">
       {line.text}
     </p>
   );
 }
 
-function CourseLine({ course }: { course: Course }) {
+function CourseLine({ course, drawn = false }: { course: Course; drawn?: boolean }) {
   return (
     <div className="mt-4 flex items-center gap-2.5">
-      <span aria-hidden className="course-rule rule-draw" style={{ ['--c' as string]: course.color }} />
-      <span className="eyebrow text-ink-soft">{course.code}</span>
-      <span className="min-w-0 truncate font-serif text-[13.5px] italic text-muted">{course.name}</span>
+      <span aria-hidden className={`course-rule ${drawn ? 'rule-draw' : ''}`} style={{ ['--c' as string]: course.color }} />
+      <span className="eyebrow shrink-0 whitespace-nowrap text-ink-soft">{course.code}</span>
+      <span className="min-w-0 truncate text-[13.5px] text-muted">{course.name}</span>
     </div>
   );
 }
@@ -168,7 +166,6 @@ function CourseLine({ course }: { course: Course }) {
 export function UpNext({
   view,
   sessions,
-  recallQueue,
   weakPoints,
   onStart,
   onPickLength,
@@ -195,6 +192,9 @@ export function UpNext({
   const [leaving, setLeaving] = useState<string | null>(null);
   const pickKey = pick?.key ?? null;
   if (leaving !== null && leaving !== pickKey) setLeaving(null);
+  // What was up when the screen opened. Only a later one animates in.
+  const [firstKey, setFirstKey] = useState(pickKey);
+  if (firstKey === null && pickKey !== null) setFirstKey(pickKey);
   useEffect(() => {
     if (!leaving) return;
     const t = window.setTimeout(() => setLeaving(null), RESTORE_MS);
@@ -230,9 +230,8 @@ export function UpNext({
   const course = pick.course;
   const onClock = active !== null && active.courseId === course.id && active.taskId === (task?.id ?? null);
   const session = sizeOf(pick, now);
-  const plan = planFor(pick, session, { recallQueue, weakPoints });
+  const plan = planFor(pick, { weakPoints });
   const line = pickLine(pick, today);
-  const { high } = reasonParts(pick, today);
   // Mirrors the order of the reason's first half (lib/up-next-copy.ts): a
   // course key and a lifted task say something else first, so only then is
   // "you were on this" what the line says, and the Spent suffix would repeat it.
@@ -258,7 +257,7 @@ export function UpNext({
             key={reading.setAside}
             type="button"
             onClick={() => bringBackAll(today)}
-            className="-my-3 min-h-10 animate-settle bg-transparent p-0 font-serif text-[12.5px] italic text-muted transition-colors hover:text-ink"
+            className="-my-3 min-h-10 animate-settle bg-transparent p-0 text-[12.5px] text-muted transition-colors hover:text-ink"
           >
             <span className="tnum font-mono text-[11px] not-italic">{reading.setAside}</span> set aside today · bring back
           </button>
@@ -267,8 +266,11 @@ export function UpNext({
 
       {/* Everything about the candidate itself, keyed on it, so a new one
           settles in and draws its rule fresh. */}
-      <div key={pick.key} className={leaving === pick.key ? 'lift-away' : 'animate-settle'}>
-        <CourseLine course={course} />
+      <div
+        key={pick.key}
+        className={leaving === pick.key ? 'lift-away' : pick.key !== firstKey ? 'animate-settle' : undefined}
+      >
+        <CourseLine course={course} drawn={pick.key !== firstKey} />
 
         <h2
           id="up-next-title"
@@ -291,16 +293,9 @@ export function UpNext({
 
         {/* Why this one, and when it is due, in one serif line under the
             title: never a mono kicker over it. */}
-        {(line.length > 0 || high) && (
-          <p className="m-0 mt-2 max-w-[560px] font-serif text-[15px] italic leading-[1.45] text-ink-soft">
+        {line.length > 0 && (
+          <p className="m-0 mt-2 max-w-[560px] font-serif text-[15px] leading-[1.45] text-ink-soft">
             <Line parts={line} />
-            {high && (
-              <span
-                className={`eyebrow ${line.length > 0 ? 'ml-2' : ''} rounded-[4px] bg-priorityTint px-1.5 py-[3px] !tracking-[0.12em] text-priority not-italic`}
-              >
-                High
-              </span>
-            )}
           </p>
         )}
 
@@ -324,7 +319,7 @@ export function UpNext({
             <UpNextFact label="Spent">
               <span className="tnum font-mono text-[16px] font-medium">{formatHM(spent)}</span>
               {lastSat && !whyIsCarry && (
-                <span className="ml-2 font-serif text-[12.5px] italic text-muted">{spentWhen(lastSat, today)}</span>
+                <span className="ml-2 text-[12.5px] text-muted">{spentWhen(lastSat, today)}</span>
               )}
             </UpNextFact>
           )}
@@ -447,7 +442,7 @@ export function UpNext({
             onClick={(e) => onPickLength(pick, session.minutes, e.currentTarget)}
             className={`${TEXT_BUTTON} col-span-2 justify-self-center md:ml-2`}
           >
-            <span className="hand-underline font-serif text-[13px] italic text-muted transition-colors hover:text-ink">
+            <span className="hand-underline text-[13px] text-muted transition-colors hover:text-ink">
               Another length
             </span>
           </button>
@@ -474,7 +469,7 @@ export function UpNext({
                 <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: c.course.color }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-serif text-[15px] text-ink">{c.title}</span>
-                  <span className="mt-0.5 block truncate font-serif text-[12.5px] italic text-muted">
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">
                     <span className="eyebrow mr-1.5 not-italic text-ink-soft">{c.course.code}</span>
                     {orLine(c, today)}
                   </span>
@@ -516,9 +511,7 @@ function OrPlay({
 /** Why the session is the length it is, when there is something worth saying. */
 function SessionSuffix({ session }: { session: UpNextSession }) {
   const note =
-    session.basis === 'finishes' ? (
-      'finishes it'
-    ) : session.basis === 'fits' && session.stopLabel ? (
+    session.basis === 'fits' && session.stopLabel ? (
       <>
         before <Hour label={session.stopLabel} />
       </>
@@ -526,7 +519,7 @@ function SessionSuffix({ session }: { session: UpNextSession }) {
       'your usual'
     ) : null;
   if (!note) return null;
-  return <span className="ml-2 font-serif text-[12.5px] italic text-muted">{note}</span>;
+  return <span className="ml-2 text-[12.5px] text-muted">{note}</span>;
 }
 
 /** When the task last had time: "earlier today", "yesterday", "on 20 Sep". */
@@ -538,41 +531,10 @@ function spentWhen(lastSat: string, today: string): string {
 
 /** One line of the plan, as a noun phrase. */
 function PlanText({ move }: { move: PlanMove }) {
-  if (move.kind === 'recall') {
-    return (
-      <>
-        the <Figure>{move.count}</Figure> {move.code} {move.count === 1 ? 'card' : 'cards'}{' '}
-        <a href="#recall" className="hand-underline text-ink-soft no-underline">
-          in recall, just below
-        </a>
-      </>
-    );
-  }
-  if (move.kind === 'weak-point') {
-    return (
-      <>
-        {move.summary}
-        {move.where && <span className="italic text-muted"> · {move.where}</span>}
-      </>
-    );
-  }
-  const r = move.reading;
-  const pace = `at ${r.measured ? 'your' : 'the usual'} pace`;
-  if (r.finishes) {
-    if (r.pagesLeft === 1) return <>{move.spent ? 'the last page' : 'its one page'}, {pace}</>;
-    return (
-      <>
-        {move.spent ? 'the last' : 'all'} <Figure>{r.pagesLeft}</Figure> pages, {pace}
-      </>
-    );
-  }
-  return move.spent ? (
+  return (
     <>
-      about <Figure>{r.pagesThisSession}</Figure> of the <Figure>{r.pagesLeft}</Figure> pages left, {pace}
-    </>
-  ) : (
-    <>
-      about <Figure>{r.pagesThisSession}</Figure> of its <Figure>{r.pages}</Figure> pages, {pace}
+      {move.summary}
+      {move.where && <span className="text-muted"> · {move.where}</span>}
     </>
   );
 }
@@ -617,7 +579,7 @@ export function UpNextQuiet({ view, onStart, onAddTask }: UpNextQuietProps) {
           {copy.heading}
         </p>
         {copy.line && (
-          <p className="m-0 mt-1.5 max-w-[560px] font-serif text-[14px] italic leading-[1.55] text-muted">
+          <p className="m-0 mt-1.5 max-w-[560px] font-serif text-[14px] leading-[1.55] text-muted">
             <Line parts={copy.line} />
           </p>
         )}
@@ -633,7 +595,7 @@ export function UpNextQuiet({ view, onStart, onAddTask }: UpNextQuietProps) {
         ) : (
           <button type="button" onClick={() => onStart(candidate, minutes)} className={PRIMARY}>
             {PLAY}
-            Start {shortCode(course.code)} {minutes} min
+            Start {course.code}, {minutes} min
           </button>
         )}
         {quiet.why === 'set-aside' ? (

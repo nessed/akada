@@ -11,7 +11,9 @@ To maintain the soul of the app, we actively reject standard SaaS UI/UX "best pr
 - **No Over-Explaining, after the first time:** We avoid explicit, wordy labels (e.g., "0.0h logged out of 9h goal") on the screens a reader lives in. But a quiet screen only works for someone who already knows it, and for a long time this rule was read as "never explain anything", which left every new reader to find the app out by poking. A thing is explained **once, in place, the first time a reader meets it**, and then it goes quiet for good. See "Explained once".
 - **No Clutter & Cramping:** Generous whitespace is a strict requirement. We do not compress or compact elements just to fit more on a screen. 
 - **No Alarmist Indicators:** We avoid bright red badges, aggressive error alerts, or high-contrast strikethroughs. For example, completed tasks gently fade, and overdue items use muted tones rather than screaming for attention.
-- **No Mono Kicker Over a Serif Heading:** A tiny monospaced line stacked above a large serif title is the shape every generated app arrives in. Metadata above a screen title is a standfirst and is set in the serif. Mono is for digits.
+- **No Label Over a Heading:** A small label stacked above a large serif title is the shape every generated app arrives in, whatever face the label is in. A heading stands on its own. The date, the week and the counts sit beside a screen title as one plain muted line. Mono is for digits.
+- **No Capital Labels, Italic Words in Headings or Coloured Full Stops:** `.eyebrow` is sentence case. A heading is upright all through and ends without a stop in another colour.
+- **No Lines That Try to Sound Wise:** Say what it does. Short, common words. If a line would work as a quote on a poster, cut it. No em dashes, no "X, not Y", no film or craft comparisons, no praise. Nothing a student can read mentions the database.
 - **No Generic Dashboard Components:** We avoid typical software widgets like text-heavy progress bars, thick tab underlines, or loud "empty state" placeholder blocks.
 
 ## 🖌️ Color Palette
@@ -41,14 +43,16 @@ paint.
   `#C9C0A8`. Borders and dividers resemble the faint ruled lines of a notebook
   rather than harsh digital borders.
 - **Text (`ink`, `ink-soft`, `muted`, `muted-soft`)**: `#1A1714`, `#4B4640`,
-  `#8C8576`, `#B5AE99`. Instead of pure black, text relies on deep, warm
+  `#6A6456`, `#807969`. Instead of pure black, text relies on deep, warm
   charcoals, mimicking pen ink and reducing eye strain. `muted` carries every
-  label and caption; `muted-soft` is for text that should barely register.
+  label and caption and reaches 4.5:1 on every ground of every tone (4.56 at
+  the lowest, on the `Warm` desk; 4.74 on `Night`). `muted-soft` does not, so
+  it is for icons, marks and rules and never for words.
 - **Primary (`primary`)**: resolves to `ink`. The "Sage" accent in Look & feel
   swaps it for the sage pastel.
 
 ### The Pastel Highlighter Palette
-For course categorization and tags, Akada uses a beautifully crafted palette of muted pastels. Each color is paired with a soft "tint" version used for backgrounds, while the strong value is used for text, borders, or accents.
+For course categorization and tags, Akada uses a beautifully crafted palette of muted pastels. Each color is paired with a soft "tint" version used for backgrounds, while the strong value is used for borders, rules and marks. It is never the colour of a word: on cream a pastel reads at 1.5 to 2:1, so a course's name is ink with the course's mark beside it.
 
 `PASTEL_PALETTE` in `lib/utils.ts` is the source of truth, it is what a course
 is actually coloured with. The `--sage`…`--mauve` variables in `globals.css`
@@ -77,25 +81,26 @@ writing on them.
 ### The Alarm Ramp (muted terracotta, never red)
 Two semantic ramps carry everything the interface would otherwise say in red.
 They are warm clays, and that is the point, see "No Alarmist Indicators".
-- **`warn` / `warnSoft` / `warnTint`**: `#B5694C`, `#A38046`, `#F4ECDC`. The
+- **`warn` / `warnSoft` / `warnTint`**: `#9C4A2A`, `#7D5F28`, `#F4ECDC`. The
   quiet tone: an overdue date, a course that has gone untouched.
-- **`priority` / `prioritySoft` / `priorityTint`**: `#C97A6B`, `#A85C42`,
-  `#F4DCD2`. Inline errors, high-priority tasks, destructive affordances.
+- **`priority` / `prioritySoft` / `priorityTint`**: `#9B4A3B`, `#9B4F36`,
+  `#F4DCD2`. Inline errors, destructive affordances.
 
 ## 🖋️ Typography
 Typography in Akada blends modern readability with classic literary elegance.
 - **Sans-Serif (`Inter`)**: Used for the majority of the UI, providing clean, highly legible structure.
 - **Serif (`Fraunces`)**: Applied to headings, quotes, or focal points to give the application an elegant, editorial, and sophisticated character. It is the default; **Cormorant Garamond**, **Lora** and **Merriweather** are selectable in Look & feel and swap in through `--font-serif`, so no component names a family.
 - **Monospace (`IBM Plex Mono`)**: Digits only, the timer face, hour counts, grades and anything tabular. It replaced JetBrains Mono, which is a code editor typeface and read like one on paper; Plex carries the same `0.600em` character advance, so the swap moved nothing. Its x-height is lower (`0.516em` against `0.550em`), which is why the handful of labels under 11px are set half a pixel larger than the face they replaced. Mono never sets prose.
-- **Handwriting (`Caveat`)**: Reserved for marginalia, the `HandNote` primitive and the `.font-hand` utility. Never for UI text.
+- **Handwriting (`Caveat`)**: Reserved for marginalia, the `HandNote` primitive and the `.font-hand` utility. At most one note a page, and only where it points at something. Never for UI text. It is not preloaded: it is 75 KB, and the public pages have no hand notes.
 
 ### The Eyebrow
-One caption spec, `.eyebrow` in `globals.css`: 10px, 600 weight, uppercase,
-`0.16em` tracking, `muted`. Section headers, field labels, course codes and
-"Wk 17" all use it. It sits in `@layer components`, so a colour or a tighter
-tracking set alongside it still wins, that is how the badges and the timer's
-display caption keep their own letterspacing. Nothing sets it in mono: the one
-element that did was put back on the sans.
+One caption spec, `.eyebrow` in `globals.css`: 12px, 600 weight, sentence
+case, no tracking, `muted`. Section headers, field labels, course codes and
+"Wk 17" all use it. It was 10px in capitals with wide tracking, which was hard
+to read at arm's length and is the first thing people name when they say a
+screen looks machine-made. It sits in `@layer components`, so a colour set
+alongside it still wins. Nothing sets it in mono. `.stamp` follows it: 11px,
+600, sentence case, in a thin box.
 
 ### The icon
 
@@ -113,29 +118,30 @@ as an outline, never `<text>`, so the tab does not fall back to Georgia.
   zone. The PNGs are rendered from it by `scripts/build-icons.mjs`; rerun
   that after changing it.
 
+### The link preview
+
+`app/opengraph-image.tsx`, drawn on the `Paper` tone: the ribbon mark, "Every
+deadline this semester, on one page.", and a short "Due soon" list with dates
+and course marks. It uses Fraunces and Inter from `app/fonts/og/`, since the
+image renderer cannot read the app's variable fonts. What it says has to be
+true of the app a visitor then opens.
+
 ### Type scale
 Two title tiers, so a screen title is recognisable as one:
 - **Screen title**, `text-[36px]` at `tracking-[-0.025em]`, serif, dropping
   to `32px` on phone.
 - **Section heading**, `text-[17px]`/`text-[20px]`, serif medium.
 
-One deliberate exception: the stats masthead is `52px`, which is the one
-editorial flourish in the app. Every screen title sits under a **standfirst**
-carrying the date, the week and the counts, rather than turning that
-information into the title. It is set in the same serif as the title above it,
-italic, `13.5px`, muted, the way a magazine sets the line under a headline.
+Every screen title is this size, Stats included. With it goes
+one line carrying the date, the week and the counts, in the sans at `13.5px`,
+muted. The serif sets titles, and task and course names;
+everything small is the sans, upright.
 
-It used to be a `12px` line of mono, and that was the single thing that made
-these screens look machine-made. `13.5` is not arbitrary: Fraunces has a
-`0.470em` x-height against the mono's `0.516em`, so 12px of mono and 13.2px of
-serif read at the same size, and 13.5 rounds that up to give the line some
-presence.
-
-Scales the desktop screens are built on: type 10 / 11 / 12 / 13 / 13.5 / 14 /
+Scales the desktop screens are built on: type 11 / 12 / 13 / 13.5 / 14 /
 17 / 20 / 28 / 36, plus half-steps at 9.5 / 10.5 / 11.5 where mono labels needed
 them back; space 4 / 8 / 12 / 16 / 24 / 32 / 48; radii 4 for marks, 10 for
 fields and buttons, 14 for the few things that still float (popovers,
-sheets). Hit targets are 40px and a task row is 48px.
+sheets). Hit targets are 40px, 44px under a finger, and a task row is 48px.
 
 ### Layout: the rail and the sheet
 The app is one design read at two widths.
@@ -143,15 +149,9 @@ The app is one design read at two widths.
 Below `md` it is the sheet it has always been: a centred column, `BottomNav`
 along the bottom, and the timer dock floating at the top while a session runs.
 **The bar never changes on the reader**: Today, Tasks, Courses, Study, Stats,
-always in that order. It used to put Courses in the fifth slot until the
-first session and then swap it for the Record, so the tab a reader had just
-learned moved; it also lit Today on a course page. The Record is reached from
-Stats ("The record →") and from the Next Mark line on Today, which links to
-it, and on `/stamps` the bar lights Stats, the page it hangs off. The rail on
-a wide screen still leaves the Record out until the first session
-(`useRecordEarned`, read off the sessions, true while they load so it never
-blinks for someone who has them), since it has a row to spare and a list that
-grows is not a tab that moves.
+always in that order, and the rail on a wide screen carries the same five.
+There was a sixth screen, the Record (tallies, stamps, weeks in a row). It is
+gone, its week table is on Stats, and `/stamps` redirects there.
 
 At `md` and above a **232px rail** takes over and both of those hide
 themselves. The rail is **the margin of the page**, where the contents and
@@ -176,7 +176,7 @@ is the whole screen, as it always was.
   pencil underline a task title draws; the keyboard gets a thin ink ring, the
   task list's cursor. Three marks, never confused. A course page swipes its
   course and leaves Courses in ink, so a page has one mark. Tasks carries the
-  open count in mono; Record carries the news dot.
+  open count in mono.
 - **The courses**, in the order they were dragged into, each a 3px spine in
   its colour with its code and open count. A press and hold on a spine lifts
   it, through the same `ReorderList` the dashboard's own course cards use,
@@ -203,6 +203,8 @@ is the whole screen, as it always was.
   on the minute. It used to be a dashed box with a
   `00:00` in it that linked to `/timer`, which sends anyone without a running
   sitting straight back to Today: a start button that started nothing.
+- **Claude**, over Settings, opens Settings › Claude (`/settings#claude`),
+  since a laptop had no way to it from the screens.
 - **Settings** at the very foot, set like the screens. On the strip its icon
   becomes the reader's own face once there is one to show — the photo or
   initials-on-peach circle from the card at the top of Settings › Account, a small gear badge
@@ -238,24 +240,24 @@ Two things follow from the rail. Settings is a **page**, on desktop and on a
 phone alike, because a modal reached from a permanent nav item is a screen
 pretending to be an interruption; the bar is on it, so a phone has a way back.
 Its section list is one flat list of seven, each named for what a reader
-comes looking for: **Goals** (the daily goal, when the day ends, the
-week's goal as a row that goes to Courses, since it is only their sum, and
-whether reaching one is celebrated),
+comes looking for: **Goals** (the daily goal, when the day ends, and the
+week's goal as a row that goes to Courses, since it is only their sum),
 **Timer** (break length, the pomodoro, the chime), **Courses**,
-**Term**, **Look & feel** (paper, accent, heading font, density, the sounds
-under a finger with their Listen row, and the Stats heatmap's weekends),
+**Semester** (its dates, which **Change the dates** edits: the last day has
+to be after the first, and sessions outside the new dates are counted on the
+form and kept; the section's id is still `term`), **Look & feel** (paper, accent, heading font, density, and the sounds
+under a finger with their Listen row),
 **Claude**, and **Account** (name and photo, the CSV export, sign out, and
 the two Careful rows). Every section opens the same way: its name in the
-serif at 22px, one italic serif standfirst on what is in it, then
-eyebrow-labelled sheets of ruled rows (`SettingsPrimitives`). No section has
+serif at 22px, with no sentence under it, then eyebrow-labelled sheets of ruled rows (`SettingsPrimitives`). No section has
 a "← Back" or a Cancel of its own; Courses shows its Save pair only while
 there is something unsaved, held to the foot of the page as it scrolls. The
-guide and the small print are a serif line at the foot of every section,
+guide and the small print are one line at the foot of every section,
 not a section. The chosen section is the hash (`/settings#timer`), so Today's
 "your day ends at" links to `#goals` and its weekly-goal nudge to `#courses`.
 On a phone the list is one wrapped row. It used to be eight sections under
 the labels Study, You and More that sorted nothing: the day's end and a
-lifetime tally under Goals, the tap sounds under Timer, the privacy policy
+lifetime total under Goals, the tap sounds under Timer, the privacy policy
 under Data, a Profile section that was one field with its own Cancel and
 Save, and a "← Back" left on half of them from the phone sheet.
 And the
@@ -277,22 +279,27 @@ Things a phone reader meets that a desktop one does not:
   the tablet section below). Study does the same with its own `.keys` rules.
 - **Fields are 16px on touch.** iOS zooms into any field under 16px on focus
   and stays zoomed. Pinch-zoom is allowed, so the viewport is not the fix:
-  `globals.css` lifts inputs and textareas set at `text-xs`, `text-sm` or
-  13 to 15px up to 16px under `(pointer: coarse)`. A field set larger keeps
-  its size.
+  `globals.css` lifts inputs, textareas and selects set at `text-xs`,
+  `text-sm`, `.eyebrow` or 11 to 15px up to 16px under `(pointer: coarse)`,
+  and `notes.css` does it for the search and the editor. A field set larger
+  keeps its size.
 - **New task names its course.** The sheet on Today opens on the first course
   and, with more than one, shows the term's courses as a row of chips to move
   it, the same chips as the Tasks filter.
+- **New task keeps what was typed.** Back, a refresh or a tap on the scrim
+  leaves the words in this tab (`lib/task-draft.ts`), and the next New task
+  opens with them. Adding it or Cancel is what clears them. Enter on a form
+  with a date or a share but no title leaves it open.
 - **New task says what it is.** Every way to write a task down (the sheet on
   Today, New task on Tasks, the "add for Friday" lines in its bands, and the
-  Edit sheet) carries the same **Task / Reading / Exam** control
+  Edit sheet) carries the same **Task / Reading / Exam or quiz** control
   (`components/tasks/KindFields.tsx`), so the forms cannot drift. Reading
   brings up a pages field (`pp`), Task or Exam a weight (`%` of the grade,
   optional). The kind follows the title until it is picked by hand: a title
   that reads as a reading (`looksLikeReading`) arrives as one, and a kind
   chosen by hand always wins. Without it a new reader never learns the app
-  knows what a reading is, which is what turns pages into hours, brings a
-  reading back in recall, and lets a weight count toward the grade.
+  knows what a reading is, which is what turns pages into hours, and lets a
+  weight count toward the grade.
 
 
 ### On a tablet, or a laptop folded into one
@@ -318,10 +325,18 @@ knows a finger is on it.
   does not keep a hover tint that reads as picked. A new `:hover` rule in
   plain CSS takes the same prefix. Hover done in script checks
   `pointerType === 'mouse'`; the rail's name tips do too.
-- **Targets grow to a finger.** Under touch, rail rows go from 40px to 44px,
-  and the handful of 28 to 36px buttons (date picker arrows, a session's
-  delete, the grade dash, Undo, recall and weak-point actions, the notes row
-  tools) come up to 40px with `touch:h-10` and its kin.
+- **Targets grow to a finger.** Under touch nothing pressed is under 44px, and
+  two rules in `globals.css` see to it, so a control does not carry a class for
+  it. A button given `h-7` to `h-10` grows to 44px where it stands. A button or
+  a `.hand-underline` link that is only its words keeps its looks and takes a
+  press 44px square around them; a plain link asks for the same with `.tap`.
+  Because that press reaches past the words, two of them need the room between
+  them: space them out with `touch:gap`, never closer than a finger. What is
+  packed tighter by design (a day in the year's grid, a week's bar, an hour in
+  the day's strip, a grip beside a tick) says `.tap-off` and keeps its own
+  edges, or a press would open its neighbour. A grid that lays a column out by
+  a button uses `var(--tap)`, 40px under a mouse and 44px under a finger. Notes
+  keeps its own sizes at the foot of `notes.css`.
 - **The strip swipes.** From 768 to 1024 a swipe right across the rail lays
   the full rail over the page, a swipe left puts it away; the rail and its
   course list are `touch-pan-y` so the browser leaves a sideways swipe to
@@ -332,6 +347,14 @@ knows a finger is on it.
   from the visual viewport into `--keyboard`, and every bottom sheet carries
   `.sheet-lift`, which takes that as padding and holds the panel to what is
   still visible, so the field and the button under it stay on screen.
+- **A sheet fits the screen, and the page behind it holds still.** With no
+  keyboard up, `.sheet-lift` still holds its panel to the screen's height less
+  12px and the notch, and the panel scrolls inside that: a small phone, a phone
+  on its side and large text all make a sheet that would run off the top. The
+  calendar and the course list hang out of their fields, which a scrolling
+  panel would cut off, so in a sheet they are fixed to the window
+  (`lib/use-placed.ts`). Under a finger the page cannot scroll while a sheet or
+  the start popover (`data-holds-page`) is open.
 - **Focus mode comes back on a tap.** A cursor brings the bar back by
   moving; a finger does it with a tap on the page that lands on nothing
   else.
@@ -370,21 +393,21 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   to do now, why it is the one, how long to give it tonight and what to
   start with. What it picks is its own section (What Up next picks, below).
   It is drawn top to bottom with no box round it:
-  - **The course line and the title.** The course rule and code with the
-    course name in the serif italic, then the title at 40px (30 on a phone)
+  - **The course line and the title.** The course rule and code with the course name in the sans, then the title at 40px (30 on a phone)
     with no swipe behind it. A task's title opens the task; a course offered
     before its exam, "Before Midterm I", links to the course page.
-  - **The reason**, one serif-italic line under the title: why this one, then
+  - **The reason**, one serif line under the title: why this one, then
     when it is due, joined by a middle dot, either half left out when it has
     nothing to say. "for Midterm I · due Thursday", "you were on this
     yesterday · 2 days overdue" with the overdue half in `warn`, "next on the
-    POL list", "no date" with the small `High` tag on `priority-tint` after
-    it. It sits under the title and never over it, so it is a standfirst and
+    POL 330 list", "no date". A task marked high says nothing here: when every task
+    was high the tag was on every line and told no one anything. It sits under
+    the title and never over it, so it is a standfirst and
     not a kicker, and it is the one place the date is said: there is no Due
     figure, because the line already carries the date.
   - **The figures**, a row of labelled figures (`UpNextFact`). **Session** is
     the length in mono with why in the serif after it ("40m your usual",
-    "45m finishes it", "20m before 11pm", the hour in mono only when it has
+    "20m before 11pm", the hour in mono only when it has
     digits, so "before midnight" stays a word), and nothing after it when the
     length is only the last one started or a first session back, or when the
     ten-minute floor runs past the stop. While a timer runs on the pick it is
@@ -395,13 +418,9 @@ The page is separated by its own ruling instead, the way a ruled pad is:
     says "you were on this"; untouched work used to read "Spent —".
     **Steps** is done over total when the task has any.
   - **The plan**, at most two lines under the eyebrows **Start with** and
-    **Then**, each a noun phrase and never an order. The course's cards in
-    today's recall come first ("the 2 MATH cards in recall, just below", the
-    last words a link down to the deck); then, when the work leads up to an
+    **Then**, a noun phrase and never an order. When the work leads up to an
     exam, one weak point (its summary, then "§ 1.3, p.22-24", never how many
-    times it was missed); then, for a paged reading, how far this session
-    goes ("about 15 of its 30 pages, at your pace", "the last 8 pages, at the
-    usual pace"). A course offered before its exam has **Add a task for it**
+    times it was missed). A course offered before its exam has **Add a task for it**
     under the plan, since nothing on its list leads up to it and that is the
     way to put something there.
   - **The steps**, as a line of stops joined by a `line-strong` rule: a filled
@@ -423,15 +442,14 @@ The page is separated by its own ruling instead, the way a ruled pad is:
     never filled, since the one fill is Start, and gone while any timer runs.
 
   The header's right-hand end is empty until something is set aside, and
-  then says so in the serif italic, "1 set aside today · bring back", the
+  then says so, "1 set aside today · bring back", the
   count in mono; a tap brings all of it back. Up next was once one italic
   sentence with the figures dropped into it, under a highlighter swipe that
   went muddy on the night paper; after that a row of Due, Spent and Steps
   with a sort rule top right and **After this** under the buttons, which
   named what came next without saying why and could only be followed to the
   task. The sort rule is gone, and the Or rows replace After this. The rest
-  of the day's work (the recall card, Overdue, Due today) follows in the same
-  column, under a cutoff: below the fold it left the band's left half empty
+  of the day's work (Coming, Overdue, Due today) follows in the same column, under a cutoff: below the fold it left the band's left half empty
   for as long as the hours ran beside it, whenever Up next had no steps.
   Beside it the day's hours, then under a cutoff **This week** (`WeekHours`)
   at the same size, 40px mono. Under the day's figure is the **day ledger**
@@ -440,12 +458,10 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   colour and a thin ink mark for now. Only a sitting the timer ran knows when
   it happened, from its segments; one logged by hand counts in the figure and
   is not placed, and whatever time that leaves off the strip is named under
-  it in a serif line ("2h 3m logged without a start time, so not on the
-  strip"), so the strip never silently under-draws the figure. With a day that ends after midnight (Settings › Goals, "day ends
+  it in a line ("2h 3m added by hand, so not shown on the timeline"), so the strip never silently under-draws the figure. With a day that ends after midnight (Settings › Goals, "day ends
   at"), the strip also carries **the small hours before today began**: the
   day before's blocks that ran past midnight, at 45% in their course
-  colours, left of a dashed `ink-soft` line where the day started, and a
-  serif line under it ("4h 24m before 8am, counted to Sunday · your day ends
+  colours, left of a dashed `ink-soft` line where the day started, and a line under it ("4h 24m before 8am, counted to Sunday · your day ends
   at 8am", the last part a link to Settings › Goals). They stay out of the day's
   figure, since they are not today's, but a reader who studied from four to
   seven used to open Today at nine and find no trace of it. The week is the week's hours against its goal, which is the
@@ -459,18 +475,18 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   time; the goal's label used to sit on the line itself, where a tall day ran
   straight through it. It replaced one
   stroke per goal hour, twenty-odd thin marks that read as a barcode: a week
-  is read by its days. A serif line under it says what is left and how many
+  is read by its days. A line under it says what is left and how many
   days the week has ("4h 20m to go · 3 days left"). With no course goals it
-  links to Settings instead. The Next Mark line comes under both: it is a
-  reward line read off them, not a to-do, so it never sits over Up next. On a
+  links to Settings instead. No line under the hours says how many more
+  minutes would earn something ("20 minutes puts ECON on this week"): it was a
+  nudge toward a number, and it is gone from Today and the timer. On a
   course page the band is the strip of four figures. Nothing frames it: it
   leads by position and size.
 - **Between terms, Today asks for nothing.** Once the active term's last day
   has passed and nothing open is dated ahead (`termStanding` in
-  `lib/terms.ts`), `BetweenTerms` takes Up next's place: "Fall 2026 is behind
-  you.", the term's hours and sittings as plain totals, when the next term
+  `lib/terms.ts`), `BetweenTerms` takes Up next's place: "Fall 2026 has ended.", the term's hours and sittings as plain totals, when the next term
   starts, **Start Spring 2027** (straight to the filled-in form in Settings)
-  and **Look back** (Stats). Overdue, recall, Coming, the next mark and every
+  and **See your stats**. Overdue, Coming, weak points and every
   goal rest, the week is drawn only if it has hours in it, and the rail
   offers no start. The date line says "Fall 2026 ended 18 Dec". It used to
   hold at "Week 16 of 16 · 0 days left" with 23 hours owed for as long as the
@@ -478,8 +494,7 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   2027 starts 11 Jan". Dated work past the last day keeps the term on, since
   the reader's list outranks a printed date. No congratulation, and no
   verdict on the totals.
-- **Loose ends**, last in the day's column (`LooseEnds`), is what waits on
-  the reader without being work, a serif line each: exams whose day has gone
+- **To sort out**, last in the day's column (`LooseEnds`), is what waits on the reader without being work, a line each: exams whose day has gone
   and were never ticked, with **Tick them off** (one tap, one undo), and
   courses with a grading scheme waiting to be accepted, and graded work with
   no date yet, heaviest first. Never `warn`, never a
@@ -489,15 +504,13 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   all" (`isOverdue` and `isPastExam` in `lib/derive.ts`), and its date is set
   in `muted`, not `warn`.
 - **Today is three things.** Up next, the hours (the day's and the week's),
-  and Coming. Everything else
-  it carries is conditional: the recall card when something is due, with the
-  pick's course first so the card directly under Up next is the one its plan
-  starts with; **Overdue** when something is, oldest first; **Due today**;
-  and **Before the exam** in the week before one. Overdue and Due today both
+  and Coming, which sits directly under Up next so that an exam is on the
+  first or second screen of a phone. Everything else
+  it carries is conditional: **Overdue** when something is, newest first and three rows, with "4 more overdue" linking to the rest; **Due today**;
+  and **Weak points** when a course has any open. Overdue and Due today both
   leave out whatever Up next and its Or rows already show (a section whose
   one row is the Up next task said it twice), and a section with nothing
-  left is not drawn. Overdue used to be the first five in whatever order they
-  loaded, and repeated the pick. **Reschedule all to today** still moves
+  left is not drawn.  **Reschedule all to today** still moves
   every overdue task, the ones up there included, and can be undone. The
   course cards that used to
   stand under the day, the week's bar chart and the "New here?" link to the
@@ -506,12 +519,13 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   (two on a phone): each course's rule and code, its name in the serif, its
   hours this week in mono over its goal, its `HourStrokes` in the course
   colour and how many tasks it has open, each a link to its page. It was a
-  single line of codes and hours that read as a footnote. **Coming** sets
+  single line of codes and hours that read as a footnote. **Coming** is
+  the next three dated pieces whether or not they carry a weight, with the last
+  place kept for the next exam, however far off it is, and plain readings left to the line of pages under it (`comingUp`). It sets
   each row's date like a diary's margin, the weekday as an eyebrow over the
   day of the month in mono (`warn` within two days) and, past a week out, the
-  month under that, with the course, "exam"
-  on `warn-tint` and the weight on the eyebrow line over the title. Under the
-  run and the day of the term, the term is a row of one mark per week: the
+  month under that, with the course, "Exam in 4 days" on `warn-tint` and the weight on the line over the title, which is in semibold for an exam. Under the
+  day of the term, the term is a row of one mark per week: the
   ones behind in `ink-soft`, this one on the highlighter, the rest in
   `bg-tint`. Up next's row is **Start {n} min · Done · Not now**. Start is
   filled, carries the length the session was sized to ("Start 40 min", with
@@ -535,6 +549,14 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   goes back to the timer, and any other asks "Start this one instead?"
   before the running one is discarded. There is no Untimed button beside
   Start: the popover already offers it.
+- **Filling an empty course** (`components/today/FillIn.tsx`), under Coming,
+  two lines at most and never a card. Courses with nothing in them are named
+  in one line, "Nothing in for SS 100 yet.", with **Add with Claude** and
+  **Type it in**. Until Claude is connected, however many tasks there are, a
+  second says "Claude can read a course outline and add its deadlines for
+  you." with **Connect Claude**. Each has **Hide**, kept on the device
+  (`akada.today.hidden.v1`); a course hidden this way stays hidden, a new
+  empty one is named again.
 - **The fold.** `.fold`, two `line-strong` rules 2px apart, the full content
   width. It closes the head band and is the one heavier line on the screen.
 - **The column rule.** From `xl` the page below the fold is two columns, the
@@ -549,14 +571,13 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   column on either side, the way a highlighter overshoots.
 - **The course rule.** `.course-rule`, a 20×3 stroke in the course colour set
   before the code: the stripe that ran down a card's edge, turned on its side.
-  The code beside it stays in `ink-soft`, since a pastel on the bare page
-  reads at 1.5 to 2:1 on cream.
+  The code beside it stays in `ink-soft`, since a pastel on the bare page reads at 1.5 to 2:1 on cream. This holds on every screen, sheets, popovers and the log included.
 
 What still floats keeps its edge and warm shadow: popovers, menus, the date
 picker, toasts, sheets and the timer dock. With the page unboxed they are the
 only edged things on screen, so they read as above it again. Tasks is ruled
-this way too (see Tasks: the planner). Stats and the Record are deckle
-cards by design (see Stats: the chase, and The Record); Settings is not yet
+this way too (see Tasks: the planner). Stats is deckle
+cards by design (see Stats: five panels); Settings is not yet
 ruled.
 
 ### What Up next picks
@@ -578,43 +599,46 @@ and not a drift:
    tomorrow's closed-book response paper is not pushed out by a midterm that
    is still days away.
 4. **The week.** Dated in the coming week, or three to seven days late.
-5. **Catch-up.** Undated work marked high priority.
+5. **Ahead.** Dated eight days to three weeks out. Work with a date comes
+   before work without one.
 6. **The list.** The top of each course's undated list, one per course, in
-   the order the student dragged it into: how the mastery trackers and the
+   its saved order, or by date and then weight: how the mastery trackers and the
    undated readings come up when nothing is dated. Graded work with no date
    (a presentation "in week 14") is passed over while its course has readings
-   or anything dated ahead: it is waiting on a date, not next. The rest of each list are
+   or anything dated ahead, or any course has a dated exam or graded piece
+   ahead: it is waiting on a date, not next. When that leaves nothing to pick,
+   the heading names what does have a date, "Quiz 1 is next, on 1 Feb.",
+   which is what a student sees three weeks before classes. The rest of each list are
    notes to self and stay on the course page.
-7. **Later.** Dated eight days to three weeks out, or more than a week late.
-   Work more than a week late is a loose end rather than the next thing, and
+7. **Later.** More than a week late: a loose end rather than the next thing, and
    it says "open since 11 Sep", calmly, rather than a count in `warn` that
    grows every morning. Anything dated past three weeks is not a candidate.
 
 Inside a tier the first difference wins: in due now, what is due today or
-already late before what is due tomorrow, and in later, what is still ahead
-before what is more than a week late; then what has not had a full session on
+already late before what is due tomorrow; then what has not had a full session on
 it today (as long as the reader's usual: the median of their sittings of ten
 minutes or more over four weeks, held between 20 and 90 minutes, or 45 until
 there are five of them) before what has; the heavy (worth a tenth of the
 course or more) before the light, except in the eve and the run-up, where
 everything is there for a major piece and the piece's date decides; what the
 reader was on today, then yesterday; the nearest date (the piece's, in the
-eve and the run-up); the heavier weight (the piece's there too); high
-priority; the course with least of its weekly goal served; the course left
+eve and the run-up); the heavier weight (the piece's there too); the course with least of its weekly goal served; the course left
 longest, one never studied first; the student's own course order; and only
-then, inside one course, the order the student dragged its list into, then
-the oldest. The courses are settled before the order inside one, so the pick
+then, inside one course, its list's saved order, then
+the oldest. High priority is stored and moves nothing: Claude marks most of an
+outline high, and a list where everything is high has no order. The courses
+are settled before the order inside one, so the pick
 is the same whatever order the tasks arrive in (Today and the briefing read
-them in different orders), and a dragged list always holds within its course.
+them in different orders), and a saved order always holds within its course.
 
 - **An exam is never the task**, not before its day, not on it, not after.
   Before it the work leading up to it is; on the day there is no prep, since
   the day of an exam is for the exam; after it, an unticked exam waits in
   Loose ends to be ticked.
-- **Which exams pull.** The pieces recall prepares for (`preparesFor`): worth
+- **Which exams pull.** Major pieces (`preparesFor` in `lib/derive.ts`): worth
   a fifth of the course, or an unweighted exam that calls itself a midterm, a
   final or an exam, one to fourteen days out. A quiz worth two per cent
-  marked as an exam pulls nothing, exactly as in recall.
+  marked as an exam pulls nothing.
 - **The run-up is spaced.** A session on the course is owed when there has
   been none yet, or when the last one is at least three tenths of the time
   left ago, rounded up and never under a day, `max(1, ⌈days × 3 / 10⌉)`:
@@ -632,7 +656,7 @@ them in different orders), and a dragged list always holds within its course.
   things, and then in the student's order. Work that already outranks the
   lift (due tomorrow, say) stays where it is, since it is already the
   course's session tonight. With nothing on the list that leads up to it,
-  the course itself is up: **Before Midterm I**, "nothing on the MATH list
+  the course itself is up: **Before Midterm I**, "nothing on the MATH 101 list
   leads up to it", and **Add a task for it**. Only while that is true: work
   that leads up to it and was set aside today still does, so the course is
   not offered in its place.
@@ -677,9 +701,8 @@ them in different orders), and a dragged list always holds within its course.
   re-renders on the minute (`useMinuteClock`); the page and the rail see the
   clock only when the date turns, and the rail sizes its start at the moment
   of the click.
-- **Recall and weak points shape the session, never the order.** They reach
-  the plan and the order of the recall deck and nothing else, and the pick is
-  settled before either has loaded, so it never jumps a second after paint,
+- **Weak points shape the session, never the order.** They reach the plan
+  and nothing else, and the pick is settled before they have loaded, so it never jumps a second after paint,
   and Today, the rail and the connector's briefing agree.
 - **Not now is a per-day convenience on one device** (`lib/up-next-day.ts`,
   in local storage). It sets the pick aside for tonight and writes nothing to
@@ -700,29 +723,24 @@ them in different orders), and a dragged list always holds within its course.
 
 **With nothing to pick** it is still Up next (`UpNextQuiet`): never "a clean
 page", and always with a Start. The eyebrow and the course line, then a
-heading in the serif at 22px saying why there is no task, and one serif
-italic line naming the course worth a session and the one true thing that
+heading in the serif at 22px saying why there is no task, and one line naming the course worth a session and the one true thing that
 makes it that course:
 
 | When | Heading | Buttons |
 |---|---|---|
-| Everything up for today is set aside | "Everything up for today is set aside." with "It comes back tomorrow." | **Start MATH 45 min**, **Bring it back** |
-| All the open work, exams aside, is dated past three weeks | "No work is due before 29 Oct." | **Start MATH 45 min**, **Add a task** |
-| No work is open | "No work is open on the list." | **Start MATH 45 min**, **Add a task** |
+| Everything up for today is set aside | "You set everything aside for today." with "It comes back tomorrow." | **Start MATH 101, 45 min**, **Bring it back** |
+| All the open work, exams aside, is dated past three weeks | "No work is due before 29 Oct.", or "Apart from exams, no work is due before 29 Oct." when one falls first | **Start MATH 101, 45 min**, **Add a task** |
+| No work is open | "No work is open on the list.", or "Only ECON 100 Midterm is open on the list." when one exam is, named with its course because the course offered is often another | **Start MATH 101, 45 min**, **Add a task** |
 
-Each heading claims only what Up next could have offered, which is work. An
-exam row is never the thing to do, so an unticked one can sit in Loose
-ends below, or a midterm in Coming, and "nothing open" or "nothing due"
-would be false beside it. Set aside is what was up today and not everything
+An exam row is never the thing to do, but it is on the list, and its course
+says "1 open" under the fold. So a heading that leaves exams out says so. Set aside is what was up today and not everything
 open, since work dated past three weeks was never up to be set aside.
 
 The course is the one with the nearest exam or major piece inside three
 weeks ("MATH 101 is next, for Midterm I"), else the one with least of its
-weekly goal served while a goal is still short ("…has had the least of its
-week so far"), else the one left longest ("…has gone longest without a
-session", said only where another course has had a session since, so two
+weekly goal served while a goal is still short ("You have studied ECON 100 the least this week"), else the one left longest ("You have not studied it for the longest time", said only where another course has had a session since, so two
 courses both studied today are tied and neither is said to have gone
-longest; or "…has no session yet this term"), ties going to the reader's own
+longest; or "You have not studied it yet this semester"), ties going to the reader's own
 course order. The connector's briefing carries it as `up_next_quiet`. Start
 takes the short code, so two numbers do not sit side by side, and begins at
 the length Up next would give the course, in one tap;
@@ -757,33 +775,37 @@ of an afternoon, and there is no percentage anywhere in it to read. Widths are
 proportional rather than absolute so the row fills what it is given, with a
 four-pixel floor so a short break does not vanish between its neighbours.
 
-It appears twice: under the controls while a break runs, and in the log sheet
-at the end, where the rest total sits beneath the focus total in a quieter
-mono and the block notes follow it in order. **Rest is reported and never added in.** The hours a course is credited
-with are the hours that were worked, and every goal, count and run in the app
-reads that one figure.
+It is drawn under the controls while a break runs. **Rest is reported and
+never added in.** The hours a course is credited with are the hours that were
+worked, and every goal and count in the app reads that one figure.
 
 ### The log sheet
-The sheet that ends a session used to ask seven things at once: mark done,
-what did you do, the hashtags, worth keeping, scored, discard and save. Now
-the sheet is **the time, the Mark the task done tick (when a task is
-attached), and Save**, with what the session did (the tally, the Next Mark
-lines, "your ECON sittings usually…") read back above them. Everything else,
-the note with its suggestions and tags, "Worth keeping?" and the practice
-score, folds under one serif line, **› Add a note**, which says "· written"
-beside it when something is in there while folded. Whether the fold opens is
-remembered (`logNotesOpen` in `lib/preferences.ts`): it is a layout choice,
-not an explanation, so it is a preference rather than a dismissed flag. Save
-says **Save** (it said "Save to journal").
-Discard and Save are pinned to the foot of the sheet. With the note open the
-sheet runs taller than a laptop screen, and it scrolls under them rather than
-pushing them below the fold, where it read as cut off.
+The sheet that ends a session is **the course, the time, one line to write
+on, and Save**. It used to ask seven things at once (mark done, what did you
+do, the hashtags, a line to keep, scored, discard and save), then folded most
+of them under a line that had to be read to be skipped. What it asks now:
 
-The sheet follows the reader to every screen until it is answered, so it
-says why it is there, in the serif italic under the heading: "You stopped a
-1h 10m session on ECON 100 and haven't saved it", or why the clock was
-stopped for them (left running while the page was closed, a break past 45
-minutes, a pause past two hours, the 18 hour limit).
+- **The task**, one row and optional. A session started on a task says "Mark
+  the task done" with the task under it. One started on a course with open
+  tasks has "Which task was it? (optional)" instead, a `SelectField` in the
+  order the course's tasks read in, and the tick appears once one is picked.
+- **"What did you do?"**, one line on the hand-drawn rule, empty by default.
+  Under it, what the record already knows happened (a quiz taken, a task
+  ticked), each a line to tap that goes into the note on Save. Never
+  pre-filled.
+
+Rest, when there was any, is said in small type beside the time. There are
+no tags, no score, no recap and no picture: old sessions keep the ones they
+have. **Discard** asks first once there is a minute to lose, naming how much.
+Save takes one press; a second quick one does nothing.
+
+The sheet follows the reader to every screen until it is answered, and a
+session waiting on it is kept on the device, offline or with the tab closed.
+When the clock was stopped for the reader (left running while the page was
+closed, a break past 45 minutes, a pause past two hours, the 18 hour limit) a
+line under the heading ("Save this session?") says so, and an untimed session
+nobody touched still asks which length is right. When the reader finished it
+themselves there is nothing to explain and no line.
 
 ### The blink on P
 
@@ -804,9 +826,7 @@ that only has to say "heard".)
 ### The forgotten timer
 The timer's heartbeat keeps a tab alive while it is open, so an open page
 says nothing about anybody being at it: a laptop left on the timer through
-dinner logged an eight-hour sitting, which then set the longest-sitting
-record, struck "One sitting 3h", made its reader a night owl and pushed
-Next Mark's reach to its cap. The timer now keeps **`lastInputAt`** apart
+dinner logged an eight-hour sitting that nobody studied. The timer now keeps **`lastInputAt`** apart
 from `lastSeenAt`: a pointer, a key, a scroll, a touch, the page coming back
 into view, and every timer action. The rules are in `lib/timer-idle.ts`:
 
@@ -816,112 +836,91 @@ into view, and every timer action. The rules are in `lib/timer-idle.ts`:
   and the moment the target was reached.
 - **An untimed session** with no input for **60 minutes** is held, cut at the
   last input.
-- Held is never discarded. The log sheet opens pre-trimmed: "You went quiet
-  at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m** beside
-  it, and the reverse link once the full time is chosen.
+- Held is never discarded. **A block's** log sheet opens pre-trimmed: "You went
+  quiet at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m**
+  beside it, and the reverse link once the full time is chosen.
+- **An untimed session's sheet asks.** With no target there is no telling a
+  laptop left open from an hour with a textbook and the phone face down, so
+  it shows both lengths as two rows, each with what choosing it says ("1h 30m,
+  I studied the whole time, on paper or in a book" and "20m, I stopped at
+  9:42"), and ticks neither. There is no headline figure and Save (and Enter)
+  waits until one is chosen. The same when the page was closed or the 18 hour
+  limit stopped it. The rule is `lengthToLog`.
+- The choice is kept with the waiting session on the device, so another tab, a
+  reload or another screen does not undo it.
+- **Under a minute is not asked about later.** A sitting that short is
+  dropped when the timer closes it by itself, and its log sheet is let go an
+  hour after it ended if nobody answered (`isForgottenLog`). Pressing Finish
+  still asks, and a minute or more is kept however long the sheet waits.
 - **Any session over four hours**, however it ended, is asked "Is it right?"
   on the sheet, with "Log up to 9:42 instead" when there was a quiet stretch
   to cut.
 
 A session saved after a hold, a trim or a recovery carries **`recovery`**
 (`idle`, `away`, `break` or `max`; `sessions.recovery`). Its hours still count
-everywhere hours count, on Stats, the ledger and the run, since the reader
-chose to keep them. Records to beat, the One sitting stamp and every habit
-median leave it out, because a length the reader did not end is not a fact
+everywhere hours count, since the reader
+chose to keep them. Every habit median leaves it out, because a length the reader did not end is not a fact
 about how they study.
 
-### The study fan
-The fan is no longer the timer's drawing on its own (the deep is). It draws a fan rather than a ring. One stem from the bottom edge
-splitting two or three ways at each step, in the course colour, round tips.
-Every segment is born at a depth and the session's progress unlocks depths,
-so it extends and branches the longer the reader sits. A ring says what
+### The drawing on the timer
+A drawing that grows rather than a ring that empties. A ring says what
 fraction is gone, which is the one thing a reader in the middle of a chapter
-has no use for; the fan only ever grows.
+has no use for; the drawing only ever grows. It is the jellyfish, in the
+course's colour, drawn by `StudyFan` (the file keeps the name of the tree it
+once drew) with the sea around it. It shows the shape, never a number.
 
-It is drawn, not ruled. Every branch is a shallow curve, bowed to one side by
-its own seed (`bow`, from a second generator so adding it moved no branch and
-old sessions still grow the shape they always grew), and the thick ones taper
-from the width they leave their parent at to the width their own branches
-leave them at, so the joins are seamless. The colour runs smoothly from the
-dark stem to the pale tips rather than in three bands.
-
-- **Leaves** sit on the growing edge, one per tip, turned off the branch to
-  alternate sides, coming in small and opening as the branch lengthens. They
-  are the course colour mixed toward the paper, edged in a darker shade.
-- **Flowers.** When a block is done, one in three of the outermost tips
-  flowers instead. That is the moment the fan touches the top, and it is the
-  only thing on the screen that says so.
 - **The pencil sketch.** In the block frame the part of the shape still to
   come is dotted in `line-strong` pencil, and the ink fills it as the reader
-  sits. It is an underdrawing, not a gauge: faint, no number, and it shows
-  the shape rather than a fraction. Open mode has no top, so nothing to
-  sketch; it is off there.
-- **The ground.** The block frame's stem stands on a drawn pencil line with a
-  few strokes of grass, and the stem's foot is flat on it.
+  sits. Open mode has no end, so nothing to sketch; it is off there.
+- **The ground.** The block frame has a drawn pencil line for its floor.
 
-All four are options on `StudyFan` (`leaves`, on by default; `sketch` and
-`ground`, off), drawn by `drawFan` in `lib/fan.ts`.
+Both are options on `StudyFan` (`sketch` and `ground`, off).
 
 The block frame is a page from the notebook: `line-soft` rules every 32px, a
 `line` margin 64px in, a folded corner, and one warm shadow under the sheet.
 The course code at its head is a short course-colour rule with the code in
-`ink-soft` beside it; a pastel is never the text itself.
+`ink-soft` beside it; a pastel is never the text itself. The words over the
+drawing wear `.ink-halo`, a soft edge of paper round each letter. On the open
+screen, where the ink is light and the first metres of sea are bright, the
+header and the clock wear `.ink-halo-night`, the same edge in night paper.
 
-The geometry is in `lib/fan.ts` and is deterministic per seed, so a session
-that is paused, reloaded or restored comes back as the same shape.
-`StudyFan` eases toward its target rather than snapping, and parks the
-animation frame once it arrives. Block mode sizes the fan to fill its frame
-exactly at the target, which is what makes touching the top edge the
-completion; open mode sizes it to the screen and keeps going. `trunkWidth`
-and `padTop` are CSS pixels and are scaled by the device ratio internally.
+**The clock and its buttons are on the screen without scrolling.** The frame
+is `min(50vh, 450px)`, and on an upright phone it gives way (`.timer-frame`)
+until Pause, Break and Finish fit under it. On a phone turned on its side
+(`turned:` in Tailwind, landscape and under 500px high) the frame takes the
+left half and the clock with its buttons the right.
 
-The fan can be taken hold of and pulled. A drag bends it and letting go
-springs it back, overshooting once and settling inside a couple of seconds,
-and the bend reaches the outer branches a few frames after the stem so the
-pull travels out through the tree rather than turning all of it at once.
-Sideways is the lean, up and down is the give in the branches. It is a hand
-on a branch and nothing else: **the pull never touches progress**, so the fan
-comes to rest in exactly the shape it was in before it was touched, and the
-clock, the block and the record are untouched by it. The weights live in
-`StudyFan` (`SWAY_MAX`, `STIFFNESS`, `DAMPING`), the bending itself in
-`drawFan`'s `bends` and `slack`, and a reader who has asked for reduced
-motion gets a fan that does not answer a hand at all.
+The geometry is deterministic per seed, so a session that is paused, reloaded
+or restored comes back as the same shape. `StudyFan` eases toward its target
+rather than snapping. Block mode sizes the drawing to fill its frame exactly
+at the target; open mode sizes it to the screen and keeps going. `padTop` is
+CSS pixels and is scaled by the device ratio internally.
 
-A held clock closes the fan (`resting` on `StudyFan`). Every split draws in
-toward the branch it grows from by about a third and the whole of it comes a
-few percent shorter, the stem first and the tips a few frames after it, on a
-spring slower and more damped than the hand's (`FOLD_REST`, `FOLD_SLACK`,
-`FOLD_STIFFNESS`, `FOLD_DAMPING`): closing is a settling, not a swing. Letting
-go opens it back out with a small overshoot, the tree waking up rather than
-being switched on. Like the pull, it never touches progress, and reduced
-motion gets a fan that only loses its colour.
-
-Early in a block there is barely any tree to pull, so the lean is shared out
-over the depths that have actually grown. A stem and one split give more than
-a full crown does, which is also true of saplings.
+It can be taken hold of and pulled, and **the pull never touches progress**:
+it comes to rest in exactly the shape it was in before it was touched, and
+the clock and the block are untouched by it. A held clock closes the bell
+(`resting`), on a spring slower and more damped than the hand's (`FOLD_REST`,
+`FOLD_STIFFNESS`, `FOLD_DAMPING`): closing is a settling, not a swing. A
+reader who has asked for reduced motion gets a drawing that does not answer a
+hand at all.
 
 Open mode is the **one screen in the app that inverts**, and it does so with
 literal values rather than the paper tokens, because on the night ground
-`text-ink` is still the daylight ink. Its chrome floats over the fan and only
-the chrome takes the pointer: the empty middle of that screen is left to the
-tree, so a hand that reaches into it lands on a branch rather than on a sheet
-of glass laid over one. In the deep the whole screen is the
+`text-ink` is still the daylight ink. Its chrome floats over the drawing and
+only the chrome takes the pointer: the empty middle of that screen is left to
+the jelly. In the deep the whole screen is the
 ocean, and still only the jelly and the chrome take a hand: the water and
 the animals in it are drawn under and over the jelly on canvases that let the
 pointer through.
 
 ### The jellyfish
-Not offered on the timer since December 2026: the timer draws only the deep.
-
-The fan's alternative. Same progress, same
-pull, same pause, same seed; only the drawing changes, so every rule above
-about the fan holds for it too. It is a moon jelly drawn the way an old
-natural-history plate draws one, in the course colour, never a cartoon.
+The deep's hero, and every rule above holds for it. It is a moon jelly drawn
+the way an old natural-history plate draws one, in the course colour, never a
+cartoon.
 
 - **Growth.** The bell comes first and is full size by 40% of the block, then
   the trails hang out of it and lengthen. The longest tentacle touches the
-  frame's floor exactly at the target, the same promise the fan makes about
-  the top edge.
+  frame's floor exactly at the target.
 - **The bell.** Washed from pale at the crown to deeper at the rim, shaded
   down its right side with engraved hatching that follows the dome, a lick of
   white on the crown's left where the light catches it. Inside: the inner
@@ -962,16 +961,14 @@ natural-history plate draws one, in the course colour, never a cartoon.
   paper the sense organs flicker unevenly and the glow swells with the beat. It is the one drawing in
   the app that moves on its own, so its loop never parks while it is open;
   reduced motion gets a still jelly with no wave, no beat and no bubbles.
-- **Done.** Every other tentacle tip lights with a bead, the jelly's version
-  of the fan's flowers, and the pencil goes.
+- **Done.** Every other tentacle tip lights with a bead, and the pencil goes.
 - **The pencil sketch** is the whole jelly at full length, dotted, and it
   beats with the bell so the ink never slides off its own underdrawing. Taken
   hold of, it goes with the bell and fades to a third as the jelly leaves its
   place, so a dragged jelly never leaves a full-size ghost standing where it
   hung, and it comes back as the jelly settles. **The
   floor** is a pencil line with a few grains of sand in place of grass.
-- **The hand.** The jelly is not the tree, and it is not pulled the tree's
-  way. It is a thing in the water: a finger only takes hold where the jelly
+- **The hand.** The jelly is a thing in the water: a finger only takes hold where the jelly
   is (the bell and the column of trails, with a little slop for a fingertip),
   and empty water lets it through. Taken, the bell goes where the finger
   goes, close to one for one and any direction, easing off only at the edge
@@ -983,8 +980,7 @@ natural-history plate draws one, in the course colour, never a cartoon.
   stretches: a lifted bell brings its tips up with it rather than drawing
   them out, and a pushed-down one bunches them with the tips held, while a
   full jelly at rest still touches the floor. Let go and it bobs back past
-  where it started once, on a softer spring than
-  the fan's, and keeps the speed of the hand, so a flick is thrown.
+  where it started once, on a soft spring, and keeps the speed of the hand, so a flick is thrown.
   Touching it makes it clench, the same squeeze as the beat, laid over it. A
   poke (down and up inside 350ms and 6px) is the clench and then a jet, up
   and away from the side that was touched. A cursor going by with no button
@@ -1002,104 +998,12 @@ natural-history plate draws one, in the course colour, never a cartoon.
   little marine snow drifting slowly up the whole screen.
 
 Geometry and drawing are in `lib/jelly.ts` (`buildJelly`, `drawJelly`,
-`jellyBeat`); `StudyFan` draws it when `species="jelly"`. The Settings row
-shows every choice as the real drawing, grown most of the way.
-
-### The wood
-Not offered on the timer since December 2026: the timer draws only the deep.
-
-The fourth drawing made for the timer.
-Where the deep sinks, the wood stays put and grows up round the reader. It is the
-tree, exactly the tree, standing in a land that ages as the reader sits:
-grass comes up round its foot in the first minutes, the meadow flowers over
-the first quarter hour, bushes come with the scrub, young trees rise behind
-it, and a long sitting ends in old growth with a fallen log, fungi and a
-trunk too wide for the page. Every rule above about the fan holds for the
-tree in the middle of it; the wood is what stands around it. Code in
-`lib/wood/` (pure, node-tested in `lib/wood/wood.test.ts`) and
-`components/WoodScene.tsx`.
-
-- **Succession runs on focus.** The land ages on the sitting's focus time,
-  pauses and breaks left out, and never goes back: meadow from 0, scrub from
-  15 minutes, young wood from 50, high wood from 110, old growth from 180
-  (`lib/wood/succession.ts`). A line under the clock says where it has got
-  to, "young wood · 46 years", the digits in mono and the words in the
-  serif, the same division the "in this session" line makes. When it turns
-  a stage the wind gusts through and a note in the hand appears in the
-  margin for a few seconds ("scrub, year 5"), and then the margin is clear.
-- **The page stays a page.** In the block frame the wood is pencil and pale
-  wash over the reader's own paper tone, with the rules showing through: a
-  pencil horizon, a far treeline washed in, grass as a few strokes, the
-  wood's trees drawn as fans (the same drawing as the tree, grown on the same
-  rule, faded by how far back they stand). Nothing is painted edge to edge.
-  On the open screen it is the night paper and the wood is drawn in light on
-  dark, with stars and a moon off to one side of the crown, never behind it.
-  On the page the tall trees stop short of the top edge, which is the
-  reader's own tree's to reach; on the open screen the land fades softly
-  behind the clock and the buttons, so the chrome is never read against a
-  log or a thicket. Anything standing on the ground casts a faint shadow.
-- **Everything is rolled from a key.** Each sitting's wood is named by its
-  course and its start (`woodKey`), and everything in it (the weather, the
-  wind, the season's leaf, the layout of the land, who lives there) is
-  rolled from that name, so a reload, the still frame behind the log sheet
-  and the line on it all rebuild the same wood rather than remembering one.
-  Half of each stage's species are rolled from the course alone, so a course
-  grows the same regulars sitting after sitting.
-- **Who lives there.** Animals are rolled from a grammar the way the
-  Creature Lab rolls sea life: songbirds, a hawk, owls, bats, butterflies,
-  moths, dragonflies, bees, fireflies, deer, foxes, hares, hedgehogs, each a
-  body plan whose parts the dice move, drawn as one outline with its
-  markings clipped inside it, like a natural-history plate, never a cartoon.
-  Each has a Latin name that the same animal always keeps. They keep hours:
-  the block frame is a day wood, the open screen a night wood (owls, bats,
-  moths, and fireflies low in the grass flashing on their own species'
-  rhythm); deer and foxes come at dusk, which is either. Within a stage a
-  few species turn up all the time and most rarely, on a long tail. Nothing
-  says which is rare.
-- **Arrivals, not a simulation.** Focus time is cut into seconds and a hash
-  of the key decides whether anything arrives in each, more often as the land
-  matures; each visit is a pure function of time since it came. Nothing new
-  comes during a break, and whoever was there drifts on slowly and leaves.
-  A small screen shows fewer of the same animals, never different ones, and
-  big walkers are capped so a herd never walls off the page.
-- **Birds land on the tree.** A bird can fly in and sit on one of the tree's
-  real branches, riding it as the wind moves it, drawn on the tree's own
-  canvas in the same frame. Take hold of the tree and every bird on it goes.
-  When a new block's tree is younger than the branch a bird chose, it leaves
-  from where it sat.
-- **A family.** Each sitting's first tree rolls a habit of its own (how it
-  splits, how hard it reaches up, its leaf and its flower), and every later
-  block grows the child of the block before (`treeForBlock`). The fan with
-  no habit is drawn to the digit as it always was, which a checksum test
-  holds. A finished block's tree steps back into the wood behind the one on
-  the clock and stays there for the sitting, so a long afternoon leaves a
-  small grove of relatives. They stay in leaf; only the reader's own tree
-  flowers, because only it says a block is done.
-- **Rare, and unannounced.** Some old growth grows a fairy ring. About once
-  in two hours of focus a stag comes out on the far side, stops, and stands.
-  Nothing marks either.
-- **Pause, break, stillness.** A held clock lets the wood come to rest over
-  a moment (the scene clock is eased, not cut) and the whole scene takes the
-  same `quiet` loss of colour the tree always has. A break is a rest: the
-  land waits, nobody new comes, and the wind and whoever is there move at
-  under a third of the pace. Reduced motion gets a still wood, redrawn every
-  thirty seconds as it grows, with no wind and no birds moving.
-- **The log sheet.** Under the sitting's figures, one line in the serif, lower
-  case: "grew into young wood · 50 years · met *Sylviapis pratensis*", with
-  a small ink sketch of that animal. It names the rarest thing that came
-  and was visible on any size of screen. No counts, no score, nothing to
-  beat; a sitting the app closed for the reader gets no line, and nor does
-  any drawing but the wood.
-- **Cost.** The standing land is drawn once per step of growth into its own
-  canvas, trees are cached sprites, the scene runs at thirty frames a second
-  on at most one and a half device pixels, and the tree only puts its ink
-  down two dozen times a second while nothing but the wind is moving it. A
-  governor thins the flowers and fireflies if frames run long.
+`jellyBeat`); `StudyFan` draws it.
 
 ### The deep
 The one drawing the timer has. There is no picker. The jellyfish is still the drawing that grows and
 answers a hand; around it is an ocean the reader sinks through as they sit,
-generated for the sitting. Every rule of the fan and the jellyfish holds: it
+generated for the sitting. Every rule of the jellyfish holds: it
 only ever grows, it never runs backwards, and none of it touches progress.
 
 - **Depth is focus time.** Breaks and pauses do not sink you and nothing
@@ -1490,7 +1394,7 @@ only ever grows, it never runs backwards, and none of it touches progress.
   goes grey, the way the rest of the screen does; the jelly closes as it
   always has. A break is a rest on a ledge: nobody new arrives and you do not
   sink, but the water keeps breathing at a third of its pace, and whoever was
-  in it swims on at that pace and leaves, the wood's scene clock
+  in it swims on at that pace and leaves, the scene clock
   (`lib/wood/clock.ts`). Arrivals are focus seconds; where an animal or a
   sighting has got to is read on the scene clock, so nothing hangs mid-stroke
   for five minutes.
@@ -1683,8 +1587,7 @@ only ever grows, it never runs backwards, and none of it touches progress.
   ribs, some broken, a rorqual's skull (a broad flat rostrum, the nostrils
   in their recess, the wings over the orbits) and its two bowed jaws, every
   bone lying on or in front of the floor's line, and crabs working along it, which stays for the rest of the
-  sitting once it has come. The recap names whichever was rarest, as it does
-  the others.
+  sitting once it has come.
 - **And a third roll** (`drawManOWar` in `sightings-shallow.ts`), landing
   only in minutes both rolls before it left well alone, for the same
   reason. In the sunlit water only, since it lives at the surface, about one
@@ -1805,8 +1708,10 @@ only ever grows, it never runs backwards, and none of it touches progress.
   the timer's header, drawn only in the deep, in the soft ink and not the faint one so it can be found
   on either paper, with a dot in the course colour while anything plays. One
   click plays or stops the tank (that first click is the gesture the browser
-  wants, so there is never a second one in the way). Press and hold, or right
-  click, or ArrowDown, opens a small paper card under the button: a switch for the tank, and
+  wants, so there is never a second one in the way). Under a finger a tap
+  plays it and opens the card at once, since nothing tells a finger to hold;
+  another tap closes the card. With a mouse, press and hold, right click, or
+  ArrowDown opens it, a small paper card under the button: a switch for the tank, and
   under it a volume line, a pencil rule that fills with ink as it
   rises, a round paper knob, and the level as mono digits. The line is
   `.pl-volume` in `globals.css`; it takes the card's ink, track and knob as
@@ -1844,37 +1749,22 @@ only ever grows, it never runs backwards, and none of it touches progress.
     the sheet needs a fresh one after a long wait), so it can go straight to
     Photos; everywhere else, a touchscreen laptop included, it is a plain
     download.
-  - The finish sheet has a quiet line under the recap to keep the sitting's
-    picture, and in Stats every logged sitting that kept its stretches has a
-    small picture mark that opens the same sheet for it, since the sea is
-    rebuilt from the log.
+  - The picture button is the one way in. The finish sheet and Stats do not
+    offer it.
 - **Full screen** is the browser's where there is one (`requestFullscreen`),
   and the header put away where there isn't, which is every iPhone. Either way
   a small exit mark sits in the corner, since the header is where the button
   lives, and the browser leaving full screen puts the header back.
-
-**The recap.** On the finish sheet, under the chain, one line of fact in the
-serif at 13px, lowercase, with a small ink drawing of the animal beside it:
-`down to 3,102 m · met Hamiophis vitrea · the water lit up`. The metres are
-mono digits, the name is the binomial in italic. The animal is the rarest one
-that really swam by in the deepest water the session reached, read off the
-same rolls the timer drew from on a reference full screen, so it is the same
-on any device; the phrase is the rarest event, if there was one. Under it,
-a step smaller, the way it went, if it went anywhere: `from the reef down
-past the cold seep to the hadal floor`, where it began, one place passed on
-the way (leaning toward the rarer, on the route's own dice) and where it
-ended. No counts, no "new!", no praise. A recovered session (the clock ran on without the
-reader) gets no recap: the ocean would be describing a dive nobody took.
 
 **In the block frame** the deep is laid on the page itself, a watercolour
 over the notebook: the rules show faintly through the shallows and are
 covered by the deep. On a daylight paper the wash goes dark by the midnight
 zone and the jelly's ink turns light with it; on the night paper it is night
 water from the start. The wash thins back to bare paper in oval bleeds under
-the frame's three corners (the course code, the time range, the tally), and
+the frame's corners (the course code, the time range), and
 animals keep out of them, so what is written there reads at any depth. The
 pencil sketch and the ground are the jellyfish's, unchanged. Geometry is in `lib/ocean/` (`depth`, `genome`,
-`anatomy`, `biome`, `places`, `pool`, `schedule`, `lineage`, `palette`, `events`, `recap`, `kelp`, `outcrop`), the drawing in
+`anatomy`, `biome`, `places`, `pool`, `schedule`, `lineage`, `palette`, `events`, `kelp`, `outcrop`), the drawing in
 `lib/ocean/draw.ts`, `sprites.ts`, `outcrop-sprite.ts`, `walls.ts`, the two `sightings` files, `wash`, `caustics`, `glow`, `sparkle` and `garden-eels` (with `jelly-at`, through which `StudyFan` tells the scene where the bell is), the scene in `components/OceanScene.tsx`,
 which draws the far water behind the hero `StudyFan` and the near animals in
 front of it. The kelp is drawn by `kelp-draw.ts`, the still-only light (the
@@ -2073,31 +1963,20 @@ The break does not bring a screen of its own. It borrows the timer's: the same
 frame, the same deckle, the same two-line clock. Three things change and
 nothing else does.
 
-- **The fan holds.** It does not grow during a break and it never runs
-  backwards. Rest is not progress, and a fan that shrank back would be telling
+- **The drawing holds.** It does not grow during a break and it never runs
+  backwards. Rest is not progress, and a drawing that shrank back would be telling
   a reader they had lost the block they just finished. Each *new* block grows
-  its own fan from a seed of `sessionId-blockIndex`, so the second block is not
+  its own jelly from a seed of `sessionId-blockIndex`, so the second block is not
   a replay of the first and a completed block is still a completed block.
 - **The eyebrow says so.** `CODE · Break`, in the same 10px uppercase the
   open-mode screen uses for `CODE · Open`. That line is the whole announcement.
 - **The two swap slots take the break's version.** The header, empty while a
-  block runs, carries the break's `5m / 10m / 15m`, and `NextMarkLine` under
-  the controls becomes the sitting's chain. The header used to carry a
+  block runs, carries the break's `5m / 10m / 15m` (on an upright phone they
+  sit over the break's buttons, since the header has no room), and under
+  the controls the sitting's chain is drawn. The header used to carry a
   `Block / Open` switch as well; that choice is made once, in the start
   popover (25 / 45 / 60 / Untimed), and the controls under the clock are
   Pause, +5 min, Break and **Finish** (it said "Finish and log").
-
-The break also asks the one question worth asking there. A sitting's own note
-is written at the end, by which point the first block is two hours and two
-breaks ago and gets remembered as "algorithms, I think"; a break is five
-minutes with nothing in them, and the block that just ended is still there. So
-`what did that cover?` sits under the controls as **a line to write on rather
-than a field to fill in**: no box, no label, no save, the question itself set
-faintly in the serif on the `.hand-underline` rule. Every keystroke is already
-on the block it belongs to. It is drawn only once there is a block to attach
-it to, because a line that silently swallowed what was typed into it would be
-worse than no line. The log sheet reads them back at the end, each block's
-length in mono beside what it covered in the serif.
 
 A break that runs past its length turns the digits `warn`, the muted
 terracotta, and never `priority` or anything redder. See "No Alarmist
@@ -2199,14 +2078,14 @@ tell it by.
   yesterday. Two hours leaves room for a lecture between two halves of a
   chapter. Unlike the other ways a sitting is closed for the reader, this one
   casts no doubt on the hours, so it is not written to the session as a
-  recovery and the recap still draws.
+  recovery.
 - **A session runs on one device at a time, and moves.** The running
   session's snapshot on the server (`lib/live-sitting.ts`, written by
   `LiveSittingSync`) names the device holding it. Every other device reads
   it back every 20 seconds while in view and on every return to the page,
   and with nothing on its own clock shows `ElsewhereDock` in the dock's lane:
   the dock drawn in outline (a dashed border, the dot a ring, the time in
-  `ink-soft` with "on your laptop" beside it in serif italic), and one
+  `ink-soft` with "on your laptop" beside it in small sans), and one
   button, **Take over**. Nothing on it pauses or finishes the session; it is
   not this device's to stop. Take over carries the session on from where it
   is, blocks, breaks and notes intact, and opens the timer. The device that
@@ -2216,96 +2095,38 @@ tell it by.
   a running clock is taken over held at its last word, since the hours it
   sat shut are not known to be study. Only the holding device logs, and the
   database keeps one session per timer sitting (`sessions.sitting_id`) for
-  the rare case where both end up stopping it.
+  the rare case where both end up stopping it. The second one saved is told
+  what is there ("Already logged: 1h 50m") and asked: **Keep it**, the main
+  button, or **Replace it** with the length and note on this sheet. The
+  longer one is never taken for them, since a laptop that slept through the
+  session often holds the wrong length.
 
 ### One word for each thing
-Outside the Record, the app says **session** (never "sitting" or
-"journal"), **task**, **course**, **reading** and **exam**, one word per
-thing, the same everywhere: the log sheet, Stats, the start popover, the
-marginalia on Today and a course page, the quiz shelf (a quiz is taken in
-**attempts**). The Record keeps its own vocabulary (tallies, pages bound,
-impressions struck, margin days), because it is the one screen that is
-meant to be a game, and Next Mark's lines carry a word of it ("tally") to
-the screens that lead there. Headings in this document that still say
-"sitting" describe the code's names, not what a reader sees.
+The app says **session** (never "sitting" or "journal"), **task**,
+**course**, **reading**, **exam** and **semester** (never "term"), one word
+per thing, the same everywhere. Headings in this document that still say
+"sitting" describe the code's names, never what a reader sees.
 
-### Next Mark, and the sitting on the clock
-**Words first.** The unit this layer inks is called a **tally** on every
-screen: forty credited minutes on a course, fifteen for the first. It was
-called a mark, which is also what a LUMS student calls a grade, and "the
-next mark on ECON 100" read as their next grade. "Marks" on any screen now
-means grades only. The code keeps its old names (`MARK_SECONDS`,
-`NextMarkLine`, `course-mark`) because they are stored in impression logs;
-only the words a reader sees changed. Stats' milestone counts in
-**strokes**, not tallies, because its unit is not forty minutes. There is
-one run in the app and it is counted in weeks: Stats says "weeks running"
-like Today and the Record, and nothing counts days in a row.
+### The session on the clock
+Tallies, the Next Mark line, course pages of marks and weeks in a row are
+gone. "Marks" on any screen means grades only, and nothing in the app counts
+days or weeks in a row.
 
-The progression layer (`lib/progression`) is derived from logged sessions and
-tasks on every read and stores nothing. For a long time it read *only* logged
-sessions, so the one line it puts on Today and under the timer, "20 minutes to
-the next tally on MATH", sat there saying twenty for the whole forty minutes
-the timer ran underneath it. A prompt that does not move while you act on it
-is a caption.
-
-The sitting on the clock is now folded in as one more session
+The session on the clock is folded in as one more session
 (`lib/live-session.ts`, `useLiveSession`), marked with a `live:` id so nothing
-can mistake it for a record, and the layer is read twice: once from the log,
-once with the sitting on top. Every distance moves while the reader sits. The
-difference between the two readings is **what the sitting has done**
-(`lib/progression/effect.ts`), and it is said in three places and nowhere
-else:
-
-- **Under the timer**, on the same line as Next Mark. What has landed is set
-  in the ink, what is next a step softer, joined by a middle dot: "a tally
-  inked on MATH · today counts · 38 minutes to the next tally on MATH". The
-  landed part stays for the rest of the sitting, because it is the sitting's
-  own record. The open-mode night screen carries only the landed part and
-  never a prompt, since that screen exists to hold one thing. (In the deep
-  that one thing is a place the reader sits inside: nothing in it is labelled
-  or asks for anything.)
-- **In the margin of the timer**, the course's open page as a tally, `4 / 15`
-  in mono beside it. A mark that lands twelve minutes into a block draws
-  itself in twelve minutes into the block: `TallyMarks` takes `fresh`, and
-  those strokes animate on with `.tally-fresh`, staggered, the way a pen would
-  put them down. Both modes carry it — the block frame in its own corner, open
-  mode beside the clock — because the page filling is the record of the
-  sitting and an untimed sitting fills it exactly as a timed one does. Open
-  mode passes `trackColor` for the marks still to come, since that screen
-  inverts with literal values and the paper's own rule there is the daylight
-  one.
-- **On the log sheet**, above the note. The same tally, the same lines, and
-  what is nearest after this sitting, so the loop the line opened is closed
-  here and opened again in the same breath. This is the one moment a reader
-  is guaranteed to look at the sitting, and it used to show a duration and a
-  question and not a word about why the duration mattered.
-
-The Today sections (the hours, the course line under the day) read the same
-augmented list, so the hour strokes fill and "2h
+can mistake it for a record. The Today sections (the hours, the course line
+under the day) read that list, so the hour strokes fill and "2h
 to go" counts down while the clock runs. Anything that *decides* something,
 which task is up next, which course has gone quiet, still reads the record
-and the date; the time of day only sizes Up next's session, and the sitting
+and the date; the time of day only sizes Up next's session, and the session
 on the clock only changes Up next's buttons and its On the clock figure.
 
-Two candidates were added to the ranking. The **first mark** on a course is
-now named ("15 minutes to the first tally on MATH"); it is the short one
-precisely so it can be, and a course with no marks used to get no line at
-all. And the **week**: on the day that would make this week count, by either
-route, the line says so ("20 minutes makes this week count", "20 minutes
-makes it 4 weeks running") in place of "until today counts", because the week
-is the only thing on the board that moves the run. It sits at the top of the
-ranking beside the course just worked, and the shorter distance decides.
-
-The voice is unchanged: lowercase, factual, no praise. A sitting that inked a
-tally is told a tally was inked. It is not told well done.
+The voice is plain and factual, with no praise.
 
 ### What the term teaches
-Everything above reads how *much* was studied. `lib/progression/habits.ts`
-reads how: how long a sitting and a block actually run, per course and in
-all, whether blocks run past what they were set to, when in the day the work
-lands, which weekday carries the most, what a break really costs against what
-it was meant to, how fast the reading goes on each course, which course opens
-the day. Every figure is a median over the reader's own rows and is withheld
+`lib/progression/habits.ts` reads how this reader studies: how long a sitting
+and a block actually run, per course and in all, and when in the day the
+work lands. Every figure is a median over the reader's own rows and is withheld
 until there is enough behind it to be a habit rather than a coincidence
 (`HABIT_MIN_*` in `constants.ts`). Nothing here is a target and nothing is
 compared to anybody else.
@@ -2315,61 +2136,26 @@ Two kinds of session never teach it anything: one closed for the reader
 ended. Up next's "you were on this" likewise ignores a session under ten
 minutes, which is a timer started and dropped, and only ever breaks a tie.
 
-The app uses it in five places, and says it back in three.
+The app uses it in two places.
 
-- **Next Mark reaches as far as your sitting.** The line names only what is
-  within roughly one sitting. That was a fixed fifty minutes; once five
-  sittings are in it is the upper quartile of your own, bounded between
-  thirty minutes and two hours.
-- **The ranking learns.** Every line shown is logged on the device with
-  whether a session followed within the hour (`log.ts`, which used to write
-  this only to a table nobody read). **Followed means on that course**: a
-  line naming ECON is answered by an ECON session and nothing else, and only
-  the lines about the whole week or the day ("20 minutes makes this week
-  count", "until today counts") are answered by any course (`followsLine`).
-  It used to count any session at all, so a CS session after an ECON line
-  taught the ranking that ECON lines work. Once a kind of line has been shown six
-  times, its follow rate against the others moves it up or down the ranking
-  by at most half a tier: enough to prefer the lines you act on, never enough
-  to jump a course with an exam over one without.
 - **The start popover opens on your length.** Given enough timed blocks on a
   course, it opens on the fixed length nearest to how long your blocks on that
   course run, and says "your MATH blocks run about 35 min" under the choices.
   Opened from Up next's Another length or the rail's start, it opens on the
   length Up next sized instead, since that is the figure the reader was just
-  shown, and Enter "starts with Up next's length". Only a fixed length or
+  shown, and Enter starts it. Only a fixed length or
   Untimed picked there is remembered as the last one used: a session
   shortened to the evening says nothing about how long the reader likes to
   work.
 - **Up next's session is your length.** The same block medians size it (the
-  course's, then all of them), the course's reading pace says how many pages
-  it covers, and the hour by which nine tenths of your timed focus is usually
+  course's, then all of them), and the hour by which nine tenths of your timed focus is usually
   done is where tonight ends when it is short. See What Up next picks.
-- **The log sheet sets this sitting beside your usual one**, two facts and no
-  verb, the same shape as the week beside a typical week.
-
-Said back: **marginalia**. `observations.ts` turns the habits into single
-sentences in the Next Mark voice ("your sittings mostly land in the evening",
-"MATH runs past the block more often than not · 5 of 7", "a 5 minute break of
-yours usually runs to 10") and `Marginalia` sets one of them under the Today
-title and under a course's title, in Caveat, rotated. A note about the
-present moment ("this is usually your hour", on a day nothing has been
-logged yet) wins outright; otherwise
-the choice rotates by date among the best few, so the margin reads
-differently tomorrow. None of it says "you should" and none of it counts what
-was missed. A note that stops being true simply goes.
-
-And the **How you study** panel on the Record lays the habits out so they
-can be seen filling in: a figure in mono beside a sentence once a habit has
-taken shape, a dashed line saying "after 3 more sittings" until it has. That
-dashed line is the one place the app says, in so many words, that it gets to
-know you as you use it.
 
 #### It reads the whole term, not just the part recorded since
 
 A habits layer that only understood data recorded after it shipped would
 greet a student with a term behind them as a stranger, which is the one thing
-it must not do. Two sources of history were being left on the floor.
+it must not do.
 
 **Sittings with no chain.** A sitting only carries blocks and breaks if it
 was timed in continuous mode; one from before that, or reported through the
@@ -2377,252 +2163,29 @@ connector, carries a duration and nothing else. The chains are read back from
 `session_segments` on every load. For a while they were written and never read
 again, so after a reload every continuous sitting looked like one of these,
 and the habits layer quietly fell back to its coarse reading for everyone. Those used to contribute
-nothing to any block reading, so a six week account opened the panel to a
-column of dashes. A chainless sitting is now read as what the record says it
+nothing to any block reading. A chainless sitting is now read as what the record says it
 was — one unbroken stretch — but only when no rest was reported against it,
 because rest with no chain means the stretch was broken somewhere nobody
 wrote down. They stand in only where there are too few measured blocks to
-speak, `blocksFrom` records which happened, and every surface that shows the
-figure says "stretches" or "sittings" rather than "blocks" when it is the
-coarse reading. Once four real blocks exist the chainless ones stop standing
+speak, `blocksFrom` records which happened, and every surface that names the figure says "sessions" or "time without a break" rather than "blocks" when it is the coarse reading. Once four real blocks exist the chainless ones stop standing
 in, so nobody's reading gets worse as they use the app.
 
-**The impressions the server already held.** `mark_candidates` has collected
-every Next Mark impression since the table was created, and the ranking's
-device ledger starts the day the learning shipped. The ledger is now seeded
-from that table once (`seedLedgerFromServer`), keyed so an impression held by
-both sides is one fact, with the device's copy winning because only it knows
-about a follow the server has not been told about. Bounded to three attempts
-ever, so an account with no Supabase behind it does not run a doomed query on
-every load. That table was written before anyone asked for it precisely so
-this would be possible.
+### Practice papers
+A sitting spent on a practice paper can carry what the paper scored. The app
+no longer asks for it on the log sheet; a score from an earlier session, or
+one a connected assistant wrote down, is kept, shown beside the session and exported as it was.
 
-### Recall: what came out of the hours
-Everything above measures the hours going in. Marks, pages, the run, Next
-Mark and the habits are all readings of logged time, and a student who has
-logged forty hours can still sit an exam having kept very little of them.
-Recall (`lib/recall`) is the one part of the app that asks what came out: a
-few things a day, brought back to be given with the book shut, at gaps that
-widen each time they come back clear. Asking is the studying. Pulling a thing
-out of memory does more for keeping it than reading it again, and it tells the
-reader the one thing an hour count cannot, which is what they no longer have.
-
-**What gets asked about.** Finished readings that were read: a task whose
-kind is `reading`, or whose title reads as one (it starts with "Read", cites
-an author and a year, or names a chapter, and does not name itself as work:
-a problem set, pset, "PS 2", homework, HW, an assignment, quiz, lab,
-tutorial or exercise), comes into recall on its own the day after it was
-finished, **when it was worked** (time logged on it, see "Worked, not ticked,
-and Skip") or finished from the log sheet. One only ticked is not asked about
-on its own, since a tick does not say it was read and eight readings
-bulk-ticked from last month would flood the week: it waits on the course
-page's Recall under "not asked yet · ticked off with no time logged on it",
-each with **Ask me about this**, which keeps it (and the task sheet's "Keep
-this for recall" does the same). Nothing is stored for it until it is first answered, so a term that
-started before recall existed arrives with its readings already in it. The
-same reading written down twice, once off the syllabus and once when it was
-done, is one thing to remember. A reading skipped rather than done (see
-"Worked, not ticked, and Skip") is never asked about. Anything else is kept by hand: a finished task
-from its sheet ("Keep this for recall"), the ticked steps of a concept list
-("keep 5 ticked for recall", in the Subtasks header), a line on a course page,
-a line on the log sheet, or through the connector.
-
-**The card.** One thing at a time, written on the page under the fold with no
-box around it, the course rule before its code, and once it has been asked,
-how it went last time ("last time: roughly, 3 days ago"). **The card is the
-explanation**: it asks a question in the serif, with the thing itself in ink,
-that says when it was finished and what to give back without looking. "You
-finished **Mankiw Ch 2** two days ago. Without opening it, what was the
-argument?" (`recallQuestion` in `lib/recall/words.ts`; a task or step asks
-whether it could be done fresh, a kept line whether it can be said back). The
-paragraph that used to sit over the first card explaining recall is gone.
-Three answers: **Got it**, **Roughly**, **Blank**, each with a hand mark
-rather than a colour: a tick, a wave, an open ring that does not quite meet
-itself. They are only the buttons' words (`VERDICT_WORDS`): the data, and the
-course's standing line ("2 clear · 1 hazy"), keep `clear`, `hazy` and `gone`.
-Stopping, which used to be "let go" beside the answers, is **Stop asking about
-this** behind a `···` overflow on the card, and "stop asking" at the end of a
-row on the course page. There is no cross and no red, see "No
-Alarmist Indicators": a thing that slipped is why recall exists. The card
-never shows an answer, since a recall with the answer in view is a re-read,
-and never scores one; the reader knows whether they had it.
-
-After an answer the next card is already there, and one line under it says
-what the answer did in the Next Mark voice: "Angell (1912)… · roughly · back
-tomorrow". That line carries **undo**, because an answer is one tap on a phone
-and a mistaken one moves a thing weeks out of sight, and after a slip it
-carries the way back to the material ("reread it", "work on it"), which opens
-the start popover on the task the thing came from. A step answered **gone** is
-unticked on its task, and the line says so: the tick on a concept list claimed
-"I can do this fresh", and the recall just found out it is not true.
-
-**The schedule** is worked out from the answers on every read, never stored.
-The first asking is the day after a thing was learned; after that the gap
-grows with each clear, 3, 7, 16 and 35 days, steps one gap back in on hazy, and
-goes back to tomorrow on gone. An exam within three weeks in the same course,
-or a piece worth a fifth of it, pulls in anything whose ordinary gap would
-carry it past the exam unasked, to the day before, so it is all asked once
-more with the exam in view. Only that: a thing already asked in the few days
-before the eve keeps its gap, and weekly work pulls nothing, a problem set
-worth a tenth or a quiz worth two per cent, marked as an exam or not, since a
-course with something due every week would otherwise have every reading asked
-every week and no gap would ever widen. A piece is judged by its weight
-whenever it has one; an exam with none counts only when it calls itself a
-midterm, a final or an exam. Like Next Mark's
-deadlines, the exam steers the order and the timing and never appears in the
-copy. Up next alone names the exam, by its title, as what a session is for;
-never with its day, a count of days, its weight or a readiness figure beside
-it, which Coming carries. (That rule is there to keep "three days to the
-midterm" off progress and reward lines. Up next is the plan the reader asks
-for, and a pick lifted over tomorrow's reading with no stated purpose is the
-thing that made it read as arbitrary.) A second answer the same day replaces the first, and answers are kept
-in date order whichever way they arrive.
-
-**The day's few.** Today asks for five at most, no more than three from one
-course unless nothing else is due, slipped things first, then things never
-asked, then the clear ones coming round again. A reader with a term of
-readings behind them would otherwise open the app to thirty cards at once,
-which is a backlog, and the app does not draw backlogs. When the five are
-answered the card becomes one line, "That's today's recall.", for the
-rest of the visit, and on the next visit the section is simply not there. A
-course page asks for the rest of its own on request ("Recall 4 now"), with no
-limit, because the reader asked.
-
-**Settled.** One clear recall the morning after is a good sign and not yet a
-thing kept; what holds up on an exam is recalling it clear across several
-spaced sittings. A thing whose last three answers were clear, each on a later
-day, is **settled**, and the course's standing counts it apart from the ones
-clear once: "1 settled · 1 clear · 1 hazy · 1 gone · 1 not asked yet". It is
-read off the answers, not off how far out the schedule has got, because hazy
-steps the schedule back one gap rather than to the start, and clear, clear,
-clear, hazy, clear is as far out as three clears without being three clears.
-
-**Keeping never forgets.** Keeping a thing that is already kept does nothing,
-and keeping one that was let go brings it back with the answers it had, in the
-app and through the connector alike. A reading written down twice is asked
-about once, and the second copy's sheet says where it stands rather than
-offering to keep it again. Copies count as one when everything after the
-citation matches word for word (less "the", and the class session they were
-set for), or when one stops where the other goes on, the way a copy ticked off
-a syllabus carries the journal and the pages the finished one left out, and
-it is the start of only that one; a copy that says nothing after its citation
-is the start of every titled one, so it joins only when there is just one.
-What goes on after it cannot be a bare number, since "Ch 1" is not the start
-of "Ch 1-3". So two chapters of one book, or two papers an author published
-the same year, are two readings. The card asks about a reading by its own
-words: no "Read:", no "— done with Claude", no "— Session 4". A title that
-opens with work, "Practice", "Watch", "Write", is that work and not a reading,
-whatever chapter it names. Nothing that
-shows or answers what is stored is drawn until the rows have loaded, since
-every row is written whole and an answer given against a list that never
-arrived would write over a real history. A new line can be kept from the log
-sheet at any time, because keeping never writes over anything, and a keep
-made before the list is read leaves the list unread and reads it fresh.
-
-**Where it is drawn.**
-- **Today**, under Up next and over the day's task lists: the card, the
-  day's few. Under Up next rather than over it, because it is a few minutes
-  and the day's work is still the day's work. The pick's course comes first
-  in the deck (`recallFirst`, a stable partition, so recall's own order
-  holds inside each half), so the card directly under Up next is the one
-  its plan's "Start with" points at. It changes the deck's order and never
-  the pick.
-- **The course page**, under the tasks: the course's standing as uprights
-  and a sentence, then every kept thing in the order it comes up, its last
-  three answers as marks in the margin ("new" before it has been asked), and
-  when it next comes up in the serif. Each row has a "stop asking" at its end,
-  shown on hover on a wide screen and always on a phone, where there is no
-  hover to find it with; letting go leaves a line with undo, since a line
-  written by hand has nowhere else it could be brought back from. A line to
-  write the next thing on sits at the foot, drawn the way the subtask sheet's
-  "one more step…" is.
-- **The Coming section**, under an exam's row, once per course: the same
-  uprights, and "2 of 5 clear" in mono. Only under a piece recall prepares
-  for (`preparesFor`: worth a fifth of the course, or an unweighted midterm,
-  final or exam), and only once something in the course has been asked; it
-  used to say "0 of 1 clear" under a problem set. A countdown on its own says how close
-  an exam is; this says how close the reader is to it.
-- **The task sheet**: for a finished task, where it stands ("in recall ·
-  hazy 3 days ago · next thursday") or the words that keep it ("Bring this
-  back into recall" when it was let go); for a concept
-  list, the recall loop in the margin of each kept step, where a grip or a
-  tick would be, and the last answer's mark once it has one. A reading not
-  read yet offers "Questions before you read", which copies a prompt for
-  three questions the reading answers, a one-line guess at each first, and
-  the questions kept for recall: being asked before reading makes those
-  points stick even when the guesses were wrong.
-- **The log sheet, under "What did you do?"**: lines read off what the
-  record says happened while the clock ran (a quiz handed in, with its mark;
-  a quiz half done on this device; a note read through or written; a task
-  ticked off; the task the sitting was against), each a serif italic line
-  with a `+` that drops it into the note on its own line and takes the
-  course's highlighter swipe once taken. Offered, never pre-filled: the note
-  stays the reader's to write.
-- **The log sheet**: "Worth keeping?", under Add a note, a line to write on under the tags,
-  like the break's own question. One thing from the sitting to be asked about
-  later. Most sittings leave it empty and that is the expected case.
-
-**The uprights.** A course's standing is one upright per thing kept, in the
-same stroke as the tally in its margin. Pressed hard for settled, inked for
-clear, broken for hazy, and the paper's own rule for gone and for not asked
-yet, which is the part still between the reader and ready. "Nine of fourteen"
-is a count of things; a percentage of them would be a number nobody can act
-on, see "Hours, not percentages".
-
-**Ask Claude.** A card can only ask; it cannot check, and for a concept
-"could you do one fresh?" is best answered by doing one. "ask Claude", on
-every card and in a course's Recall header, opens the Claude sheet (see
-The guide) with a prompt for a chat that has the connector on. The prompt is built on three rules: nothing is shown
-before the attempt (no answer, no worked example, a hint only when asked for,
-and the smallest one); everything is shown after it, so the reader grades
-against the right answer rather than against their own sense of it; and the
-verdict goes back through `record_recall`, so a quiz in a chat lands in the
-same schedule as a card on Today. A course's prompt asks for its due things
-mixed rather than in order, since practice that makes the reader decide which
-method a problem needs is what holds up on an exam, most of all in
-mathematics.
-
-**Before the table exists.** Recall reads finished readings off the task list
-with no table at all, so on a database that has not run the latest
-`supabase/schema.sql` the cards still draw. An answer has nowhere to go there,
-and the card says so once, in a quiet line under it, rather than failing on
-every tap.
-
-### Practice papers, plotted by hand
-A sitting spent on a practice paper can say what the paper scored. It is the
-one number in the record that is an outcome rather than time put in, so it is
-only ever what the reader wrote down, never inferred from anything, and most
-sittings have none.
-
-**On the log sheet** it is a line under "Worth keeping?", inside the **Add a
-note** fold (see The log sheet), written the same way: "Scored" as an eyebrow, two short hand-underlined blanks for the score
-and what it was out of in mono, and "on a practice paper, if this was one" in
-the serif. Nothing is required. Something written there that is not a score
-out of something (half of one, more than it was out of) gets one quiet line
-saying it will not be kept, once both halves are in or the line has been left
-rather than on the first keystroke, and the sitting saves anyway, because the
-sitting is the record and the score is commentary on it. A database that has
-nowhere to put a score yet saves the sitting without it and says so once. The
-sheet scrolls when it is taller than the screen, which with a task and the
-marks above it it can be on a small phone.
-
-**On the course page** a **Practice** panel heads the right column, over the
-sessions, once there is a paper to show. Each paper is one short pen mark, a little uphill the way
-a hand plots one, at the height of what it scored against what it was out of,
-oldest on the left, between a dashed line for full marks and a ruled baseline.
-It is deliberately not a bar that fills, which is the percentage bar this app
-does not draw, and nothing joins the marks or points an arrow over them: four
-papers on four readings are four facts, not a trend. Under the plot, the last
-four written out, what the sitting's note said it was, the day in the serif,
-and "6.5/8" in mono.
-
-**On a session row**, on the course page and in the Stats log, the score
-sits in quiet mono before the hours, since the hours are what those lists are.
+**On a session row**, on the course page and in the list on Stats, the score
+sits in quiet mono before the hours, since the hours are what those lists
+are. That is the only place it is drawn: the course page's plot of every
+paper is gone.
 
 ### The reader's day, not the calendar's
-Settings lets a day end as late as 9am. `isoDate()` with no argument is that
+Settings lets a day end as late as 11am. `isoDate()` with no argument is that
 day, and anything that means "today" reads it; `new Date()` is only the wall
-clock. Arithmetic from today goes through `logicalToday()` and `addDays()` in
+clock. The hour belongs to the account (`lib/day-end.ts`): a pick in Settings
+goes up to it and out to every other device on its next look, and a browser
+where nothing was picked takes the account's and never writes over it. Arithmetic from today goes through `logicalToday()` and `addDays()` in
 `lib/utils.ts`: "tomorrow" worked out from the wall clock at 3am, for a day
 that ends at 8, was the day after tomorrow, so Snooze skipped a day, the date
 picker's Tomorrow was wrong, Today's date line said Monday over Sunday's
@@ -2649,15 +2212,13 @@ reaches a phone in a pocket.
 
 Both the chime and the break length are the reader's to set, in Settings.
 `DayEndPicker` ("My day ends at 4am", anywhere from midnight to 11am) keeps
-what the hour means under the sentence at all times, as a serif italic line
+what the hour means under the sentence at all times, as a small line
 about a real sitting ("Monday at 3:30am still counts to Sunday"). Touched, it
 opens onto the small hours as a strip from midnight to noon drawn the way
 Today's day ledger draws them: the hours that still belong to the day before
 in pencil (`ink-soft` at 45%), a dashed `ink-soft` line where the new day
 starts, mono hour marks under the edges. Tapping an hour moves the line there,
-and the arrow keys walk it. It answers each hour in the margin, in
-`HandNote`, with a line of its own ("ambitious" at 4am, "nearly noon" at 11);
-the hour is the only thing that changes it. It used to be a row of bare digits
+and the arrow keys walk it. It used to be a row of bare digits
 with nothing saying which side of the pick was which.
 `BreakLengthPicker` and `TimerDrawingPicker` are written in the same idiom: a
 sentence about the reader's own habit, with the marks appearing only once the
@@ -2667,8 +2228,8 @@ or "Done", because a sentence with no mark on it gave no sign it could be
 touched at all.
 
 ### Sounds under a finger
-A press makes a small sound, the way a pencil makes one on a desk. All of it is
-synthesised on the Web Audio clock in `lib/sounds.ts`, no files, so nothing is
+A few presses make a small sound, the way a pencil makes one on a desk. Plain
+buttons, links and tabs are silent. All of it is synthesised on the Web Audio clock in `lib/sounds.ts`, no files, so nothing is
 ever late or a download.
 
 **Nothing is a tone.** There is no oscillator in the file. Every sound is a
@@ -2680,14 +2241,12 @@ read as a synth, because a pure tone at a steady pitch is a beep however it is
 shaped. That is the rule now: if it should sound like a thing, it goes on
 `body()` or `hiss()`, never on an oscillator.
 
-- **Wood** for something done to the page. `tap` is the default for anything
-  pressed, a pencil tip set down, the smallest and quietest sound in the set.
-  `knock` is a knuckle on the lid of a small box: a toggle turned on, "hazy"
-  in recall. `tick` is a task done or a card remembered clearly, a pencil
+- **Wood** for something done to the page. `knock` is a knuckle on the lid of a small box: a toggle turned on.
+  `tick` is a task done, a pencil
   stroke across the paper landing on the desk. `untick` is a softer, duller
   knock, for undoing and for a toggle turned off, because undoing is not a
   failure.
-- **Paper** for something put away: a swipe to delete, a recall card let go,
+- **Paper** for something put away: a swipe to delete,
   Up next's Not now.
 - **The timer** is a book. `start` opens it, the cover set back on the desk
   and the pages falling open after it (a sitting begun, resumed, or a break
@@ -2701,13 +2260,13 @@ because noise that short swung one knock to four times the last on luck. All
 of it is over inside a sixth of a second, where the chime rings for a second
 and a half.
 
-One capture-phase click listener (`components/TapSounds.tsx`) gives every
-button, link and switch the plain `tap`, so a new control is never silent. A
-control that wants something else says so with `data-sound` on itself or an
-ancestor (`data-sound="none"` for quiet); a handler that plays its own sound
-wins over both, because the listener's tap is deferred a turn and cleared by
-any `playSound` in between. Settings › Look & feel has its own toggle (apart from the
-chime's, which is under Timer) and a "Listen" row to audition the palette.
+One capture-phase click listener (`components/TapSounds.tsx`) plays a sound
+only for a control that asks for one with `data-sound` on itself or an
+ancestor. It used to click for every button and link, dozens of times an
+evening in a library. A handler that plays its own sound wins, because the
+listener's is deferred a turn and cleared by any `playSound` in between.
+Settings › Look & feel has "Small sounds" (apart from the chime's switch, which
+is under Timer) and a "Listen" row to audition the palette.
 
 ### Marks, not chips
 The app does not use pills. A capsule with a tinted fill is how software says
@@ -2715,14 +2274,14 @@ The app does not use pills. A capsule with a tinted fill is how software says
 `.hl-swipe` with `--hl` set to a course's tint), a **hand-drawn underline**
 (`.hand-underline`), a **scribble box** and tick (`.scribble-box` +
 `HandCheck`), or a note in the margin (`HandNote`, Caveat). Filters, chosen
-courses, reflection tags, timer goals, priority marks and the page you are on
+courses, timer goals and the page you are on
 in the rail all read this way.
 
 The exceptions are deliberate: a **dashed outline** for "there is more you
 could add here", and the timer's single filled action.
 
 ### The task row, and the way into a task
-A task row is 48px and carries the ticked box, the title, the marks and the
+A task row is 48px (at least 56px on a phone, where the title may take two lines and the course sits under it) and carries the ticked box, the title, the marks and the
 due date. The **title is the way in** — a full-bleed button behind the row
 would swallow the timer and the menu beside it — so it is the one thing on
 the row that opens the task's reading view, where the description and the
@@ -2732,10 +2291,14 @@ class's padding, so pointing at a row never shifts it 6px.
 
 Two marks ride in the margin between the title and the course, both mono
 because both are digits: what the piece is **worth** or what it is
-(`EXAM 20%`, `14pp`, `5%`), and how far through its **steps** it is (`1/4`).
+(`Exam 20%`, `14 pages`, `5%`), and how far through its **steps** it is (`1/4`).
 The steps count draws only when a task has steps, and it is the only thing on
 the row that says so — without it a task with four steps reads exactly like
 one with none, and nobody opens it to find out.
+
+**On a phone** those columns have no room, so the course and the weight are a
+second line under the title: a short course rule, the code in the sans, then
+"Exam 40%", "44 pages" or "5%". An overdue date there is the date alone.
 
 At the right edge the row carries the timer: a play mark that starts one, or,
 on the row a session is already running, the elapsed time and a control that
@@ -2755,7 +2318,7 @@ exist; nothing else re-derives it.
 
 A task can also be **skipped**: taken off the list without being done, from
 the row menu ("Skip") or the task sheet ("Skip it"). It leaves the list the
-way a finished one does, but it is never worked, never enters recall, and
+way a finished one does, but it is never worked, and
 never counts as pages, a study day or Finished early. It is drawn apart from
 done: the box left unfilled with the hand check struck through in `muted`
 (`HandCheck struck`), "skipped" where the date column says "done", and a
@@ -2765,23 +2328,18 @@ as `tasks.completed_via = 'skip'`; the log sheet's "Mark the task done" writes
 A database without the column still takes ticks, and refuses a skip in words
 rather than saving it as a tick.
 
-**Pages an hour** is the first thing read through that rule. It stands only
-on pairs: a finished reading that was worked, its own pages over its own
-logged time (`readingPairs` in `lib/derive.ts`). Each pair is held between 2
-and 120 pages an hour, and the pace is the **median** of them, never one
-pooled ratio, so a 200-page tick with five minutes on it cannot speak for the
-term. It is the reader's own only from three pairs; before that Today says
-"at the usual 20 pages an hour", and after it "at your 34 pages an hour". A
-reading with no page count is named ("and 1 without a page count") rather
-than quietly left out of the sum. A course's pace on the Record and in the
-start popover is the same median over that course's pairs (from two), and
-**Finished early** counts only worked tasks finished three days out.
+**A reading is its pages, and never a guess at hours.** Today says how many
+pages are left in how many readings, and a reading with no page count is
+named ("and 1 without a page count") rather than quietly left out of the sum.
+The app used to turn pages into hours at a pace of its own, twenty an hour
+until it had measured one; nothing on a screen does now. **Finished early**
+counts only worked tasks finished three days out.
 
 ### Keys on the task list
 The list is walkable without a pointer: `↑ ↓` move a cursor, which the row
 draws as an ink ring rather than a fill; `X` selects the row under it and
 opens the bulk bar; `Enter` opens it; `N` starts a task, `S` changes the
-order, `Z` (or `⌘Z`) undoes the last change, `Esc` closes whatever is in
+order (due date, newest, and my order where one was saved), `Z` (or `⌘Z`) undoes the last change, `Esc` closes whatever is in
 front. The hint under the list names exactly these and nothing else. It used
 to offer `X select` and `⌘Z undo` with neither bound to anything, which is a
 worse lie than saying nothing, and the help sheet behind `?` listed a third,
@@ -2791,14 +2349,16 @@ so neither is drawn on a touch screen, where there are no keys to name.
 ### Undo
 One slip, app wide (`components/Undo.tsx`, mounted in the root layout). A
 tick on any task row, on Today, Tasks or a course page, leaves "Done: <title>"
-with an Undo on it for eight seconds, and so does every bulk move and the
-open-ended date on Tasks. `Z` or `⌘Z` takes it from the keyboard, from any
+with an Undo on it for eight seconds, and so does every bulk move, the
+open-ended date on Tasks, and every delete of a task: "Deleted: <title>". A
+swipe can delete the wrong row, and the swipe is never the only way: the
+task's sheet carries **Delete** beside Mark done and Skip it. `Z` or `⌘Z` takes it from the keyboard, from any
 screen, but only while the slip is up, so the key is never bound to nothing.
 A tick's slip also carries **Log time**, and `Enter` reaches it from the
 keyboard while the slip is up: it opens `LogTimeSheet` on that task's course
 with the task already chosen, since a tick is when the time is still
 remembered. It is bound ahead of the Tasks list's own Enter so one press does
-one thing. A new change replaces the slip rather than stacking, and undo only ever takes
+one thing. On the slip's own buttons Enter presses the button. A new change replaces the slip rather than stacking, and undo only ever takes
 back the change the slip names. A tick is one tap on a phone and a list that
 hides finished work takes the row away as it lands, so without this a stray
 tick was a task gone with nothing to say where.
@@ -2826,33 +2386,29 @@ the one screen that looked like a spreadsheet. It is now a planner spread.
   always was, on a wide screen only, and a filter with nothing in it is not
   drawn ("Overdue 0" went), All aside. Each course is its `.course-rule` and
   code, the chosen one swiped in its own tint. How the list is cut and
-  ordered is **one** control, "Sort · by day, what's urgent", which opens a
+  ordered is **one** control, "Sort · by day, due date", which opens a
   small sheet of plain words, the chosen one hand-underlined: **Group by** day
-  / course, **Sort by** what's urgent / due date / newest / my order, and on a
+  / course, **Sort by** due date / newest, and on a
   phone **Show** All / Overdue / Done, since the band filters leave a phone
   (the fortnight already filters it by day). It used to be two controls in
   the app's own dialect, "BY day course" and "ORDER what matters". `S` still
-  steps through the orders. "My order" is the order each
-  course's tasks were dragged into on its course page, course by course in the
-  reader's own course order; tasks nobody has placed follow in "what's
-  urgent". There is no dragging on Tasks itself: a hand-made order across
-  date bands would fight the dates, so it is made where it means something,
-  inside one course.
+  steps through the orders. Due date
+  means the date, then the heavier weight within a day. "My order" is a third
+  choice only while some open task still has a saved position (dragged into
+  place before the handles went, or set through a connector). There is no
+  dragging, no High and no `!!`: a date and a weight already say what comes
+  first. A priority stored earlier stays on the task and is not drawn.
 - **The bands.** By day, the list reads Overdue, Today, then each of the next
   seven days by name (Tomorrow, then Friday, Saturday...), then Later,
-  Open ended, and Been and gone (past exams still to tick, in `muted`). By course, one band per course. Each band holds its name in a
-  168px left margin, serif 20px with the date or course name under it in
-  italic, and from 1024px that margin is **sticky** while the band's rows go
+  Open ended, and Exams that are over (past exams still to tick, in `muted`). By course, one band per course. Each band holds its name in a
+  168px left margin, serif 20px with the date or course name under it, and from 1024px that margin is **sticky** while the band's rows go
   past, the way a diary keeps the date at the head of the page. Below 1024,
   a tablet upright included, the name sits over its rows as on a phone: the
   margin and the row's fixed columns together left a title about 86px wide
   on an iPad held upright. Bands are
-  ended by the page's `line` cutoff; nothing is boxed. Overdue sets its name
-  in `warn` and carries "n to catch up" in Caveat. Today stays on the page
-  when nothing is due, reading "Nothing due. A clear day.", but only when the
+  ended by the page's `line` cutoff; nothing is boxed. Overdue sets its name in `warn`. Today stays on the page when nothing is due, reading "Nothing due.", but only when the
   term has tasks. A term with none shows the same two ways in as Today's Up
-  next ("Get them in with Claude", "Add a deadline") in place of the bands,
-  since "a clear day" on an empty term reads as caught up. Rows are
+  next ("Add with Claude", "Add a deadline") in place of the bands, since "nothing due" on an empty term reads as caught up. Rows are
   `TaskRow` on `ground="page"`.
 - **No date repeated.** Under a heading that already names the day, a row
   passes `hideDue`: on a phone the date column goes and the title gets its
@@ -2882,7 +2438,9 @@ save sheet (the log sheet, Log time) answers to **Enter**, through
 `lib/use-enter-key.ts`: plain Enter from anywhere on the sheet except a button
 or link (which it presses) or a note (where Enter is a new line, so a note
 takes ⌘/Ctrl+Enter). The main button carries a faint ↵ after its label to say
-so, in `.key-hint`, so it is hidden on a touch screen. A sheet that asks for a
+so, in `.key-hint`, so it is hidden on a touch screen. Opening one moves the
+keyboard into it (`useSheetFocus`) and closing it gives it back, or a sheet
+opened with the mouse would hear Enter as the button behind it. A sheet that asks for a
 typed phrase keeps its own Enter on the field.
 
 ### Keys for the running clock
@@ -2903,7 +2461,9 @@ Discard has no such choice: it ends the sitting outright. The timer screen's key
 where a reader looks for the keys. `B` takes a break; on a held block it
 counts the pause as the break (see "The pause"), and on a break it does
 nothing, since ending one is `P`'s. It used to be the timer screen's own
-key. The rest of this section describes `P` and `K`.
+key. `R` and `K` each ask a question, so neither opens one over a sheet
+that is already up, and while one is up the timer's own keys wait too. The
+rest of this section describes `P` and `K`.
 
 A sitting is started from a row on Today or Tasks and the reader then goes
 back to their book. The timer's own keys (Space, F) only exist on the
@@ -2926,15 +2486,12 @@ while a sitting is running, for the same reason it lists nothing else that
 is not bound.
 
 ### Rearranging by hand
-Five lists let the reader set their own order, and all five are the same
+Four lists let the reader set their own order, and all four are the same
 component, `ReorderList`: the **course spines in the rail**
 (a `row` carried on press too, since each is a whole link), the
-**course panels in Settings**, the **subtasks inside a task**, the
-**pieces of a marking scheme** on a course page, and the **open tasks on a
-course page** (a `row` carried from its grip, since every other part of a task
-row already does something). A course's tasks read in "what matters" until
-the first drag, and a task added after that, or moved in from another
-course, lands at the bottom. It is written against
+**course panels in Settings**, the **subtasks inside a task** and the
+**pieces of a marking scheme** on a course page. Tasks are not one of them:
+they read by date and then weight. It is written against
 pointer events rather than a drag-and-drop library, because a carried thing
 here has to keep looking like a sheet of paper.
 
@@ -2983,13 +2540,16 @@ It has three states on one route, driven by the query string: the shelf
 (`/notes`), a note (`?n=id`) and the editor (`?n=id&edit=1`, `?new=1`), so the
 back button walks out the way you came in.
 
-- **The shelf** is ruled like Today. The standfirst carries the count, the
-  reading time and how many checks are waiting to be revisited. Under the
-  title, the note last read leads the page the way Up next leads Today:
+- **The shelf** is ruled like Today, and **quizzes nobody has taken yet lead
+  it**, over the notes, under "Quizzes to take". A search, a course filter or
+  A–Z asks for one list, so they go back into it. The one button is **New
+  note**; opening a file and the prompt for another AI app are inside it. The
+  line over the title carries the count, the
+  reading time and how many checks are waiting to be revisited. Then the note last read, large, the way Up next leads Today:
   "Where you left off", its title large in the serif, the section it was left
   in, the opening lines of that section, and **Keep reading** / **Focus**.
   Beside it, the note's sections as strokes, the ones behind the reader inked
-  in the course colour, and "~ 6 min left" in Caveat. Then the fold, then the
+  in the course colour, and "About 6 min left". Then the fold, then the
   tools on one line: Everything / Notes / Quizzes (once any quiz exists), a
   hairline, the course filters, and Recent / A–Z, all as highlighter marks
   (never tabs), and a search that looks through every note and quiz and shows
@@ -3004,7 +2564,7 @@ back button walks out the way you came in.
   gets a pastel from the course palette, picked from its id, drawn as the
   same 3px stripe a course carries in the rail. On the right of a row, what
   is left to read in mono ("4m left"), a hand tick once it has been read
-  through, and on hover the way into focus and delete. The list walks with
+  through, and on hover the way into focus and delete. On a phone a note's row has neither: both are inside the note. The list walks with
   `↑ ↓`, `Enter` reads, `F` focuses, `/` searches, and the hint at the foot
   names exactly those. How far a note has been read and which note was last
   read stay in the browser, with the scroll position.
@@ -3012,10 +2572,12 @@ back button walks out the way you came in.
   screen title and the fold under it. Callouts (`> [!DEF]`, `[!EXAM]`,
   `[!TRAP]`, `[!CHECK]` and the rest) are a `.course-rule` tab and an
   eyebrow on a faint wash of their pastel, not a bordered box. Tables are
-  ruled top and bottom with `line-strong` and hairlines between rows.
+  ruled top and bottom with `line-strong` and hairlines between rows. A picture
+  is a link reading "Picture: its name", never loaded: opening a note must not
+  tell another site it was opened, or anything the note's text put in the
+  address.
 - **The contents column** (from 1280px, a sheet below it) follows the section
-  being read with a highlighter swipe and dims the ones behind it. How long
-  is left is a line of Caveat marginalia, never a bar.
+  being read with a highlighter swipe and dims the ones behind it. How long is left is a line of small sans, never a bar.
 - **Checks** hide their answer until asked, then take "Got it" or "Not yet".
   They are drawn as strokes, one per question, the way hours are.
 - **The AI prompt** is a sheet holding the exact format rules. A reader copies
@@ -3056,17 +2618,19 @@ out differently.
   desk: long and inked for the one being read, muted behind, the paper's rule
   ahead. Their names come up under a pointer and a click goes there. `← →`
   walk the sections; up, down and space are the scroller's own.
-- **The foot.** "3/7" in mono on the left, "~ 6 min left" in Caveat on the
+- **The foot.** "3/7" in mono on the left, "About 6 min left" in small sans on the
   right. At the end, the hand tick, "that's the lot", how long the reader sat
   with it, and the next note on the pile, which `]` also opens in focus.
 
 #### The pen
 
 Two tools for reading with a stylus, in the reader's head beside Study this
-and in the focus bar beside the lamp, one or the other or neither. The
+and in the focus bar beside the lamp, one or the other or neither. Switched on
+from a touch screen, each says in the slip that it takes a stylus, since a
+finger only scrolls. The
 choice is kept with the `Aa` choices and follows the reader into focus.
 
-- **Trace** (`T`). A pen run along the lines leaves a stroke of the yellow
+- **Pen trace** (`T`). A pen run along the lines leaves a stroke of the yellow
   highlighter behind the nib, the way a finger under the line keeps a place.
   It snaps to the line of type the nib is on, so a wobbling hand lays a
   straight stroke, and the ends are cut on a slant like a chisel nib held at
@@ -3081,7 +2645,7 @@ choice is kept with the `Aa` choices and follows the reader into focus.
   report themselves as one), a finger never does. In focus the section under
   the nib comes up out of the spotlight while it moves (`data-pen`), since a
   pen gives no hover to lift it.
-- **Highlighter** (`H`). A pen pressed on the glass, or a mouse held down,
+- **Pen mark** (`H`). A pen pressed on the glass, or a mouse held down,
   marks the words it runs across, snapped out to whole words, and the mark
   stays. A tap on a mark takes it off. Marks are the same yellow as the
   swipes, painted through the browser's own highlight registry
@@ -3092,7 +2656,17 @@ choice is kept with the `Aa` choices and follows the reader into focus.
   its marks again by their words and drops the ones whose words are gone.
   They show whichever tool is in hand, and in the reader and focus alike.
 
-#### Studying a note, and the reader's pace
+#### The tools over a note
+
+Edit, Focus and Study this carry their words. The other eight are icons with
+a tooltip under a cursor, and wherever nothing hovers (a touch screen, or any
+screen under 768px) each has its word under it at 11px (`.tool-word`): Pen trace, Pen mark,
+Contents, Close all / Open all, Copy, Download, Text size, Delete. On a phone they stand four
+to a line, so nothing is wider than a 360px page. The focus bar on a phone
+has room for two such words, Spotlight and Day / Night; a pen shows there
+only while it is on.
+
+#### Studying a note
 
 A note can be **studied under a task**. "Study this" (in the reader's head,
 and as "Study" in the focus bar) opens a popover that either names the task
@@ -3100,7 +2674,7 @@ the note is under, with Start and Unlink, or offers the ways to give it one:
 a course picked with highlighter marks, "New reading: *title*" (a `reading`
 task made from the note on the spot), the open tasks already on that course
 (readings first, then any whose title shares a word with the note's), and
-"or just time it, without a task". Every path ends in the usual start
+"Just time it, without a task". Every path ends in the usual start
 popover, so the block length is chosen the same way it is from a task row.
 The link is `notes.task_id`, `on delete set null`, so deleting the task
 leaves the note alone. A task with a note shows it on its sheet: the title,
@@ -3125,27 +2699,20 @@ or a jump to the end after a minute would count. A run started partway down
 never begins, one whose session ends before the note does is dropped, a note
 whose task is already finished is never timed (that is a look-up, not a
 read), and one faster than 600 words a minute, slower than 40, or shorter
-than a minute is thrown away. While a run is going the standfirst and
-the focus foot say "timing this read" and nothing else.
+than a minute is thrown away. Nothing on the page says a run is going. What
+it is for is the log sheet, which can then offer "Read through" the note.
 
-**The pace is the reader's own.** `readingPace` in `lib/notes/reads.ts` takes
-the median words a minute over every timed read once there are two, per
-course once a course has two, and every "min left", "min read" and
-"of reading" in Study goes through `minutesForNote`: the median of a note's
-own reads, each scaled to its current length, then the course pace, then the
-reader's, then 200. The reader's standfirst says which it is ("read in 14 min
-last time", "usually 14 min, from 3 reads", "~12 min at your pace", "12 min
-read"). A word count leaves out fenced code and a table's rules. Under the shelf, **Your reading** says
-it back in one line of serif with the figures in mono: words a minute, how
-long a read-through takes, how many are behind it. Before any read is timed
-that line says, once, how the minutes become theirs.
+**Minutes are the note's length.** "12 min read" and "4 min left" are its
+words at 200 a minute (`minutesFor` in `lib/notes/store.ts`) for everyone; the
+app does not work out how fast anybody reads. A word count leaves out fenced
+code and a table's rules.
 
 Notes live in the `notes` table in Supabase, owned by the student and not
 scoped to a semester; a note linked to a course takes the course's colour for
 its stripe and its code in the standfirst, and one sent by an assistant over
 the connector says "From your assistant" there instead of "Edited". The self-check
 results are stored on the note, so the strokes follow the student between
-devices and fill in when Claude quizzes them through `record_note_checks`.
+devices.
 Only the reading position, the draft in progress, the `Aa` choices, the pen and
 the highlighter's marks stay in the browser. Notes written before this, when they lived in localStorage, are
 carried up into the account the first time the shelf loads. Everything the
@@ -3155,63 +2722,42 @@ reader draws lives in `app/notes/notes.css`, scoped under `.notes`.
 
 A quiz is sent by an assistant over MCP and lands on the Study shelf in the
 same list as the notes, dated by its last sitting or marking (or its arrival),
-so a new one sits at the top of "This week". The standfirst counts them and
-says how many are to take or waiting on the assistant. Each is a shelf row
+and until it is taken it stands over the notes (see The shelf). The line over the title counts them and says how many are to take or not marked yet. Each is a shelf row
 like a note's: the course stripe, the title, a sans sub-line opening with
 "quiz" (then course, task, question count, when), the last sitting's strokes in sage and peach, and the
-last mark in mono where a note has its minutes, or an italic *new* before it
-has been taken, or *to mark* while written answers wait on the assistant.
-Before any quiz arrives, an `.eyebrow` **Quizzes** under the list stands
-with one italic serif line saying how one gets there, since nothing in the
+last mark in mono where a note has its minutes, or *take it*, or *to mark* while written answers wait. Before any quiz arrives, **Quizzes** under the list stands with one line, "No quizzes yet. Ask Claude to make one.", since nothing in the
 app makes one (on an empty shelf it sits under the ways to start a note).
 
 Taken (`/notes/quiz?q=…`), a quiz is a paper at a 720px measure: numbered
 questions (the number in mono, it is a digit), the prompt in the serif, and
 options as quiet rows with a small lettered circle. Picking one fills the
-circle in ink and sweeps a yellow highlighter under the words; nothing is
-marked until **Hand it in**. Then the mark is written in the margin in the
+circle in ink and sweeps a yellow highlighter under the words; nothing is marked until **Finish quiz**. Then the mark is written in the margin in the
 handwriting face (`7 / 10`) beside one stroke per question, the right option
 takes a sage circle and a sage wash, a wrong pick a peach circle and a peach
-wash (never a strikethrough), the rest fade, and the *why* sits under each
-question in muted italic serif.
+wash (never a strikethrough), the rest fade, and the *why* sits under each question in small muted sans.
 
-Under each multiple-choice question sits a quiet italic serif *unclear?* in
-the faintest muted tone. Tapping it flags the question as badly worded: it
-reads *unclear · won't count* with a wavy pencil underline, and the prompt
+Under each multiple-choice question sits a quiet *Unclear?* in the muted tone. Tapping it flags the question as badly worded: it reads *Unclear, will not count* with a wavy pencil underline, and the prompt
 eases to a softer ink. A flagged question is still answered and still shows
 the key when handed in, but it is left out of the mark both ways (`6 / 9`
-rather than `7 / 10`), its stroke is a faint grey one, its *why* opens with
-*marked unclear, not counted*, and the margin line says how many were set
+rather than `7 / 10`), its stroke is a faint grey one, its *why* opens with *Marked unclear, so not counted*, and the margin line says how many were set
 aside. The flag lives on the sitting (`unclear` on the attempt), and
 `get_quiz` hands it to the assistant so it can explain or reword them.
 
 A paper being sat is kept on the device as it is filled in (every pick,
 every keystroke, every *unclear* flag), so a refresh or a closed tab opens it
-back where it was; the count beside **Hand it in** adds *kept on this
-device* once anything is answered. It is cleared when the sitting is filed
+back where it was; the count beside **Finish quiz** adds *saved on this device* once anything is answered. It is cleared when the sitting is filed
 or started again.
 
-When the assistant judged the paper should run against a clock, it says so
-sending it, and Akada shows the time it set as a running countdown, mono
-digits at 21px, directly under the title, from the moment the paper opens.
-Turning it off is a quiet italic serif link beside the face, in the same
-hand as *unclear?* below — never a switch, since this is a one-off choice
-for the sitting rather than a setting. Off, the face freezes where it was
-rather than disappearing, so the time already spent is still there to see;
-tapping the link again picks the clock back up from that point. Time running
-low is a warm shift on the digits themselves (the paper tone's peach), never
-a flashing or shaking indicator: the app has no alarmist ones. Running out
-hands the paper in exactly as **Hand it in** would, whatever is filled in.
-A quiz the assistant sent with no time on it shows no timer at all, and nothing changes.
+A quiz has no clock. One that was sent with a time on it opens like any
+other, and an answer sheet kept from when there was a countdown still opens
+with its answers.
 
-A written question has no options. It carries its marks in italic after the
-prompt and takes its answer on ruled lines (a borderless textarea over the
+A written question has no options. It carries its marks after the prompt and takes its answer on ruled lines (a borderless textarea over the
 page's own rule), not in a box. The lines grow with the answer, a line at a
 time, so a long answer never scrolls inside itself. Handed in, the answer stays on its lines and
-waits: its stroke is an empty dashed one and the margin says *written: to
-mark* and to tell the assistant. When the assistant has marked it the mark
+waits: its stroke is an empty dashed one and the margin says *not marked yet* and to tell Claude. When the assistant has marked it the mark
 is written by hand under the answer, its feedback follows in the serif, and
-*What a full answer says* folds open the model answer. A part mark is a
+*See a full answer* folds open the model answer. A part mark is a
 half-inked stroke. A quiz with written questions opens on its last sitting,
 so the whole of it is marked in one place when the student comes back. Past sittings are listed above the paper as
 a mono mark, a row of strokes and when. A quiz filed under a task shows on
@@ -3222,77 +2768,94 @@ the last mark. Everything is in
 ### Weak points
 
 What a course keeps going wrong, written by the assistant after it marks a
-quiz. On the course page it is the last panel in the left column, under
-the tally page: the `.eyebrow` **Weak points** with the open count in mono, then the
-open ones grouped under their section, each section an `.eyebrow` (`§ 1.3`,
-*No section* last). A row is the times missed in mono (`×3`, a digit), the
-summary in the serif, and under it one muted italic line: the confusion, the
-pages, and the quiz it came from as a hand-underlined link (or the note on
-its task). *fixed* sits at the right in the faintest italic, on hover at
-desktop widths and always on a phone, like *stop asking* on Recall, with
-*delete* beside it the same way. Delete takes two taps: the first turns it
-into *delete it?* in `prioritySoft`, held in view, and it stands down after
-four seconds; the second removes the row for good. Ticked, a row
-moves to a folded **Fixed** list, opened the way done tasks are (`Fixed 3`
-beside the eyebrow), where the rows fade and read *reopen*. Never a
-strikethrough. Before anything has been recorded for the course the panel
-is not drawn at all: an empty section explaining a feature was one more
-thing on a page already too deep.
+quiz. On the course page it sits under the tasks and the grade: the
+`.eyebrow` **Weak points** with the open count in mono, then **the worst
+five** (`WORST` in `lib/weak-points.ts`), most often missed first and then
+most recently, so one seen once long ago sinks to the bottom. The rest are
+behind **Show all 12**. They used to be grouped by section with the first
+three drawn, which put the order of the book over what goes wrong most.
 
-When a course has an exam within seven days and anything open, Today's right
-column carries **Before the exam** under Coming: per course, the course rule,
-code and exam title on the eyebrow with the days in mono, then the top five,
-most missed first, each `×n` in mono and the summary in the serif with the
-section and pages trailing in muted italic, and a quiet link to the rest on
-the course page. Nothing at all otherwise. `components/course/WeakPointsPanel.tsx`
-and `components/today/BeforeExamPanel.tsx`.
+A row is the times missed in mono (`×3`, a digit), the summary in the serif,
+and under it one muted line: the section and pages, the confusion, and the
+quiz it came from as a hand-underlined link (or the note on its task).
+**Fixed** and **Delete** sit at the right on hover with a mouse, and under
+the text at 44px on a phone. Fixed offers an undo. Delete takes two taps: the
+first turns it into **Tap again** in `prioritySoft`, and it stands down after
+four seconds. Fixed rows go to a folded list, **Show fixed 3**, where they
+read **Reopen**. Never a strikethrough. Before anything has been recorded for
+the course the panel is not drawn at all.
+
+**Quiz me on these** is the panel's one button. It opens the Claude sheet
+with a message that names the course and the points drawn, in the student's
+words with no ids (`weakPointsPrompt` in `lib/claude-asks.ts`), and asks for
+a quiz with every question tied to its point. When that quiz is handed in, a
+point whose multiple-choice questions were all answered right is marked fixed
+by itself, and the result says "1 weak point fixed" with an undo
+(`clearedWeakPoints` in `lib/quiz/format.ts`). A wrong or blank answer leaves
+it open, a question flagged unclear says nothing, and a written answer waits
+for Claude.
+
+A marked quiz with something wrong on it offers **Go over what I missed**, which
+opens the Claude sheet with that message (`missedPrompt`), and a link to the
+course's open weak points when it has any.
+
+Today carries **Weak points** too, with no exam date needed: two courses, one
+with an exam inside a week first and named with its days, then the course with
+the most open; the two worst in each, and a link to the rest. It used to wait
+for an exam within seven days, so in finals, with no dates put in, it was
+blank. `components/course/WeakPointsPanel.tsx` and
+`components/today/WeakPointsToday.tsx`.
+
+**The final's date is asked for once.** In the last month of the semester a
+course with work on its list and no final on it gets one quiet line in the
+fill-in lines on Today: "When is the final for ECON 100?", **Add the date** and **Hide**
+(`finalsToAsk` in `lib/derive.ts`). Hide is for good on that device.
 
 ### The course page
-Work first, the ledger last. Under the strip of four figures and the fold
-the page reads, in one column on a phone and down the left column from `xl`:
-**Tasks**, **This week** with the weekly goal, **Where the grade stands**,
-**Recall**, the course's **page** (the tally ledger, the Record's
-vocabulary, which used to open the page), then **Weak points** once Claude
-has recorded any. The right column carries **Practice** (once there is a
-paper) and **Sessions** with Log time; below `xl` they follow in that order.
+The header carries **Start timer**, **Add task** and **Log time**. Under it is
+a strip of four figures: **This week** (hours over the goal, and the strokes,
+the one place the week is drawn), **Grade** (the mark so far and what share of
+the course is marked, a link to the breakdown; "Add how it is graded" before
+that), **Open tasks**, and **Next due**, which is the next dated piece still
+ahead and never an overdue one. Then the fold, and in one column on a phone
+and down the left column from `xl`: **Tasks**, **Your grade**,
+**Weak points** once Claude has recorded any, and last the **Weekly goal**
+slider (`CourseGoal`), since it is set once. The right column carries
+**Sessions**; below `xl` it follows.
 
-**Tasks** is numbered once it holds two open tasks, and the numbers carry
-them (see Rearranging by hand). Beside the `.eyebrow` and its count, a few
-words in Caveat say which order the numbers are: "most pressing first" until
-anything has been placed, "in your order" after, read off whether any open
-task has a position (a drag here, or Claude's `reorder_tasks`). Until then a
-`FirstNote` under the header says what the order is and that dragging a
-number changes it, and it goes for good with the first placement.
+**Tasks** reads by date, then by weight within a day, undated last. A course
+whose list was arranged before keeps that order, with "in your order" in
+small words beside the count.
 
-**Where the grade stands**, on a course with no scheme, says "Akada does not
-know how ECON 100 is marked yet." over two equal buttons. **Type it in**
+**Your grade**, on a course with no scheme, says "Add how this course is graded: quizzes, midterm, final." over two equal buttons. **Type it in**
 opens the scheme editor already holding the usual pieces (Quizzes,
 Assignments, Midterm, Final, Participation) with the weights blank, so it is
 thirty seconds with the outline open. **Ask Claude to read the outline**
-hands the outline to Claude. The primary button used to copy a prompt to the
-clipboard without a word of what it had done, with typing it in as an
-italic afterthought under it.
+opens the Claude sheet with the outline message every other button uses, so
+the deadlines come in with the grading; only the grading waits to be accepted.
 
-The editor ends with a serif italic **+ ignore the lowest scores…** for
+The editor ends with **+ ignore the lowest scores…** for
 syllabi that drop the worst quizzes (`lib/grading-drop.ts`). It adds an
 "Ignore the lowest" block: a stepper (digits in mono) for how many go, and the
 pieces as outlined chips, tapped to put in or out. Pieces that share a stem
 ("Quiz 1" to "Quiz 7") are picked already. Under it a serif line says it back,
 "Of the 7, the best 5 count.". The score decides which ones go, worst first
 among the pieces already back, so the lowest marks in hand are the ones struck
-through and "dropped"; one mark always stays counting. A drop with no mark to
-land on yet comes off a paper still to come, marked "held out". Stored as the
+through and "dropped"; one mark always stays counting. A piece with no mark is
+never struck through: which one will go is not known yet, and crossing out
+Quiz 1 before it is sat reads as cancelled. The sum still leaves the right
+number out, and the same "Of the 7, the best 5 count." stands under the list
+from the start. Stored as the
 same `{ group, keep }` rules Claude's proposals use, so the two are one thing.
 
 ### Log time
 Time spent away from the timer, a chapter on paper or a problem set at the
-library, gets in through **Log time**, a serif link in the header of a course
-page's Sessions section. It opens a sheet (`LogTimeSheet`): the course rule
-and code, "Log time" in the serif, one italic line on what it is for, the
+library, gets in through **Log time**, a button in the header of a course page. It opens a sheet (`LogTimeSheet`): the course rule
+and code, "Log time" in the serif, one line on what it is for, the
 length as mono marks (15m to 2h) or typed minutes, the day (today by default,
 never a future one), and optionally the task it went on. It writes an
 ordinary session with no chain, which everything that reads sessions already
-takes as one unbroken stretch, so it counts for study days, tallies and hours
+takes as one unbroken stretch, so it counts for study days and hours
 the way a timed one does.
 
 ### Courses: the shelf
@@ -3315,301 +2878,96 @@ that still looked like an admin panel.
   `line-strong` rules with a `bg-tint` wash between them, the full content
   width, one under each row.
 - **Start** sits at the top right of a book as a word beside a small play
-  mark, on hover at desktop widths and always on a phone. It was a bare
-  circle, which on a book cover could have meant anything. The rail's rows
-  keep the round mark, since their label is right beside it.
+  mark, on hover at desktop widths. On a phone the cover is too narrow for the
+  word: it lay over the course's name, so there it is the round play mark a
+  task row has, always shown, at the foot of the cover on the right, clear of
+  the name, the hours and the strokes. A long name breaks with a hyphen.
 - Between terms the books show the week's hours with no goal or strokes.
 - **The label on the plank** is what a library would write there: what is
-  open (serif italic, overdue in `warn`), then the term's hours in mono and
-  when it was last sat.
+  open (overdue in `warn`), then the semester's hours in mono and when it was last studied.
 - **The last slot** is a dashed book, "Add a course", which opens the
   catalog sheet on Today. It is the dashed-outline exception from Marks, not
   Chips, and it replaces the header button this screen used to carry.
+- **Credits** are one row of choices, 0.5 to 6 (`components/CreditsPicker.tsx`),
+  44px tall, shown when a course is typed in rather than picked from the
+  catalog, and on every course in Settings. A typed-in course starts at 3
+  (`DEFAULT_CREDITS`); it used to get 4 with nowhere to change it. A weekly
+  goal still at two hours a credit moves with them; one set by hand stays.
 - Two books a shelf on phone, three from 560px and on the narrow desktop
   beside the rail, four from 1024px and five from 1280px.
 
-### Stats: the chase
+### Stats: five panels
 
-Stats used to be a page of totals: what happened, printed, and an Export CSV
-button in the masthead. Totals say what the term was; nothing on the page said
-what the next sitting would change, so there was nothing to come back for. The
-export is in Settings › Account, where a spreadsheet is looked for, and the masthead
-carries the hours alone. Everything below is read off the logged sessions on
-every render (`lib/stats-reading.ts`) and nothing is stored.
+Stats answers five questions and then stops: how is this week going, which
+courses are the hours going to, when do I study, how are my grades, and what
+have I logged. It was thirteen panels (a race against a best week, a next
+milestone, records to beat, a clock, a compare block, a calendar of every
+day, tasks in and out) and it is meant to stay at five. Everything is read
+off the logged sessions on every render (`lib/stats-lens.ts`) and nothing is
+stored. Nothing on it counts up, grows or pulses.
 
-- **The masthead figure rolls up** to the term's hours when the page opens
-  (`useCountUp`), and under it a line of Caveat sets the hours beside
-  something anybody can picture: "that's 5 runs of the extended lord of the
-  rings". Only comparisons that land between one and a few dozen are
-  offered, and the pick turns over with the date.
-- **The chase row**, three cards dealt onto the page one after the other
-  (`.deal-in`), under the ledger line:
-  - **You vs another week** (`PaceRace`). Both weeks as running totals on
-    one ruled plot, the other week pencilled in whole, this week inked over
-    it up to today. Where the two stand today is joined by a short dashed
-    stroke, so ahead or behind is a distance before it is a figure. The
-    headline is the gap ("29m behind", "1h 10m ahead", "neck and neck") and
-    the line under it is what closes it. The other week is **last week**
-    unless the serif line over the headline ("against last week · usual ·
-    best", the picked one on the highlighter) says otherwise: **usual** is
-    the median of every whole week before this one, empty ones included, a
-    day at a time and held so it never dips (offered once three whole weeks
-    are in, `USUAL_MIN_WEEKS`); **best** is the best whole week so far. Last
-    week alone was the harshest bar after a good week and no bar at all
-    after a quiet one. The card's title follows the pick.
-  - **Next milestone** (`NextMilestone`). The next round number in the
-    term's hours, its figure first and its name as the aside ("10 hours ·
-    double digits"; titled "The next line" and led by the name alone, it read
-    as a riddle),
-    counted out as `TallyMarks` from the last line crossed. Never more than
-    twenty five strokes, so a long stretch has each stroke stand for more than
-    an hour and the margin says how much. Not a bar.
-  - **Your day, as a clock** (`StudyClock`). Midnight at the top, one stroke
-    per hour as long as the time that has landed in it, the usual three hours
-    inked and the rest pencil, a `warn` hand pointing at now. Under it the
-    kind of studier those strokes make ("an evening regular", in the serif
-    italic) with one more thing in Caveat ("and a weekend warrior", only once
-    three weeks are in). Under the clock, "from 12 timed sessions": **only a
-    session the timer watched is put on the clock**, since it is the only kind
-    that knows when it happened. One logged after the fact used to be placed
-    half its length before it was saved, and people log at night, so every
-    one of them leaned the clock toward evening. It is read off `habits.peak`,
-    which now needs five timed sessions across three days as well as 40% of
-    the time in three hours, and says how many timed sessions are left until
-    it does.
-- **Records to beat** (`PersonalBests`), at the head of the aside: longest
-  session, biggest day, best week, longest run, each with a dotted leader to
-  the figure and, under it, the one in progress that could take it ("this
-  week so far 3h 42m · 7h 13m to beat it"). A record set inside the last week
-  gets a `warn` stamp that comes down on the page (`.stamp-down`), the one
-  moment on Stats allowed to be loud. **Nothing is a record before two weeks
-  and ten sessions** (`RECORDS_MIN_*`): in the first week every card was a
-  new best every day. Until then the figures stand as they are under one
-  line, "your first weeks set the marks", with no chase line and no stamp. A
-  session closed for the reader (`recovery`) never sets one.
-- **The lens.** Under the ledger line, a serif line "Reading · Every course
-  · CS 101 · …", the picked one on the course's highlighter. It is read
-  through everything under it: the race, the milestone (titled with the
-  course), the clock, the records, Side by side, the weeks, the heatmap, the
-  list, the grade and the log. It used to sit on the heatmap alone, so the
-  rest of the page could only be read for the whole term. The masthead stays
-  the term's hours.
-- **Side by side** (`lib/stats-lens.ts`), under the chase row: a stretch of
-  the term from every side the log can be read from, each figure set beside
-  the same one for the stretch before. The stretch is picked top right,
-  **This week · 4 weeks · Term**, and the standfirst under the heading says
-  what it is set against. A week is this week so far against last week *by
-  the same day* ("last week by now"), since a Wednesday against a whole week
-  is a race nobody could win; four weeks is the last 28 days against the 28
-  before; the term stands alone.
-  - **The figures** (`SpanFigures`), one deckle card of labelled figures, an
-    eyebrow over a 24px mono figure: hours, a day, days studied "of 7",
-    sittings, usual sitting (the median, recovered sittings left out),
-    longest, tasks finished "12 added", courses touched "3 of 4" (or time
-    on a task when one course is being read), and practice papers with
-    their average once one is marked. Under each, the change is **written,
-    never drawn**: a small arrow, sage for more and clay (`warn`) for less,
-    the difference in mono, then "on last week by now" in the serif. Less is
-    a fact about the stretch, never an alarm; the same figure says "same as".
-  - **Course against course** (`CourseBalance`), full width: each course's
-    hours for the stretch as a rule in its colour, with a 1px `ink-soft`
-    tick where its weekly goal, scaled to the stretch, falls ("asks 5h
-    51m"). Every rule is on one scale, so the longest is the course that got
-    the most. Beside it the last eight weeks as small bars with the goal as
-    a dash, whole weeks on goal ("5/7", the week being lived never counted
-    as a miss), sittings and the usual one, and when it was last sat ("last
-    sat 9d ago" in `warn` past a week). The figure, right, carries its own
-    change. Hours against hours: nothing on it is a percentage. Each row is
-    a link to the course.
-  - **When in the week** (`WeekRhythm`): a row per weekday, a column per
-    hour, each cell inked as deep as the time that landed in it, with the
-    fullest cell named over it ("fullest on tuesdays 9pm to 10pm · 55m")
-    and a hovered or tapped one read out in its place. Only a sitting the
-    timer ran is placed, each block spread across the hours it ran through;
-    every sitting still counts toward its weekday's total at the row's end.
-    Rows are the reader's days: with a day that ends at 8am, 3am after
-    Sunday sits on Sunday's row, and the hours run from 8am across, so a
-    night reads left to right instead of breaking at midnight. The clock in
-    the chase row says when in the day; this says which evenings.
-  - **How long you sit** (`SittingLengths`): sittings sorted into lengths,
-    under 15m to 2h+. The bar is how many sittings; the mono figure under
-    each is the hours that length carried, since twenty short sittings and
-    two long ones can hold the same afternoon. The length carrying the most
-    hours is inked, the rest pencil (`line-strong`).
-- **Week by week** (`TermWeeks`), at the head of the main column: one bar a
-  week for the whole term, stacked in the course colours, against the
-  week's goal as a dashed line, with weeks still to come as dashed empty
-  slots so the chart says where in the term today is. This week's number
-  is on the highlighter. Over it, "a usual week 6h 38m · on goal 3 of 5".
-  **A tap opens the week** underneath: its seven days as small stacked bars,
-  each course's hours on a rule against a tick at its goal ("2h 52m / 4h"),
-  and days, sittings, tasks finished and how far over or under a usual week
-  it ran. It opens on this week, and replaced a chart of the last seven days
-  that said less than Today's own week does. **Hours by course** in the
-  aside went with it; Course against course says all of that and more.
-- **Every day so far** (`Heatmap`): the months named in the serif italic
-  over the week they start in, M / W / F down the side, the strip opened
-  scrolled to today, as many weeks as the term has had (13 to 26). A blank
-  day is drawn in the paper's tint at full strength: at 8% it vanished on
-  the night paper and the grid looked half printed. A "less … more" key and
-  a line that reads a tapped day ("Tuesday, Sep 22 · 1h 40m") sit under it.
-- **The list, in and out** (`TaskFlow`), in the aside under the records:
-  added and finished a pair of marks a week for eight weeks, added as a
-  pencil outline and finished in ink, so a week that added more than it
-  finished reads as an outline taller than its ink. Under it, what is open
-  past its date (the figure in `warn`), what is due in the next seven days,
-  and what a finished task with time on it has usually taken.
-- **The log** at the foot is one dated list: sessions under the day they
-  were studied, tasks under the day they were added or finished ("added",
-  "finished", "skipped"). More than three tasks added on one day fold into
-  one line, "14 tasks added", since an outline read in by Claude adds forty
-  at once and buried the day's study under them.
-- **The charts arrive.** The heatmap inks in a week at a time from the
-  oldest (`.heat-in`) and rings today; the bars fill up from the rule
-  (`.bar-grow`); the rules draw (`.rule-draw`); the figures in Side by side
-  are dealt in (`.deal-in`).
+- **Masthead.** "Stats" at the screen-title size, the semester and week under
+  it, and the semester's hours alone on the right. Under one hour it says
+  minutes ("18m"), never "0.3".
+- **A panel with nothing to say is not drawn.** Before the first session the
+  page is its title and "Your study hours will show here after your first
+  session." After one two-minute session it is that session, its course, and
+  "2m studied": no chart with one dot on it, no week table with one week in
+  it, no comparison with a week that had nothing in it.
+- **Show · All courses · CS 101 · …**, the picked one on the course's
+  highlighter, reads every panel through one course. Offered once two
+  courses have time on them, and only for those.
+- **This week and last week** (`ThisWeek`). This week's hours in the serif
+  line, then in words how that sits beside last week **by the same day** ("1h
+  10m more than last week by Wednesday"), since a Wednesday against a whole
+  week always looks behind. Days studied, sessions and tasks finished are
+  mono figures with last week's under them. Beside it both weeks as running
+  totals on one ruled plot, last week pencilled in whole and this week inked
+  over it up to today. No arrows, no sage or clay: a lighter week is a fact
+  about the week. With nothing last week the panel is called "This week" and
+  only the first line is there.
+- **Hours by course** (`CourseHours`), full width, for **This week** or the
+  **Semester** (offered from the second week). Each course with time on it is
+  a link: its hours as a rule in its colour with a 1px `ink-soft` tick at its
+  weekly goal, all on one scale. For the semester the goal is the weekly one
+  times the weeks so far. The courses with nothing in the stretch are one
+  muted sentence ("Not studied this week: ECON 100, SS 101"), never a stack of
+  empty rules. Nothing on it is a percentage.
+  - **Week by week** (`WeekTable`), under a rule in the same panel, from the
+    second week: a line a week, newest first, starting at the first week with
+    a session. The week and its Monday, seven small squares for the days
+    with those studied inked, the hours in mono, and a stroke in the colour
+    of each course studied. A tap opens it to each course's hours beside its
+    weekly goal, and the tasks finished. Eight lines, then "Show all 14
+    weeks". It says nothing about which weeks were good ones. A semester
+    that is over stops at its last week, or the last one with a session,
+    which is called "Break".
+- **When you study** (`WeekRhythm`), over the whole semester, once five timed
+  sessions are in (`RHYTHM_MIN_SESSIONS`): a row per weekday, a column per
+  hour, each cell inked as deep as the time that landed in it, with the
+  fullest named over it ("Most on Tuesdays 9pm to 10pm · 55m") and a hovered or
+  tapped one read out in its place. **Only a session the timer watched is
+  placed**, since it is the only kind that knows when it happened; every
+  session still counts toward its weekday's total at the row's end. Rows are
+  the reader's days: with a day that ends at 8am, 3am after Sunday sits on
+  Sunday's row, and the hours run from 8am across.
+- **Grades** (`GradeWeighting`), once a course has its grading entered: what
+  is marked, the next weighted piece, and what is still to come, one band a
+  course. A grade really is a percentage, so this is the one place a band is
+  drawn.
+- **Sessions**, one dated list, newest first, each named by the task it was
+  spent on (or by the course when it was on none), under the day it was
+  studied: the course's spine and code, the note, a practice paper's score, the length, the
+  picture and delete (with Undo). Twelve or so, whole days only, then **Show
+  earlier sessions**. Tasks added and finished are on Tasks, not here.
 
-All of it fills backwards only and holds no transform once landed, and
-reduced motion drops the delays with the durations.
-
-### The Record: the term as a ledger
-
-`/stamps` (the Record tab) is laid out the way Stats is, since the two are
-read side by side. It used to be three plain rounded boxes with eyebrow-only
-headers, the one screen that still looked like a settings panel.
-
-- **Masthead.** Standfirst (pages bound, impressions struck) in the serif
-  italic with the term-week `Stamp` beside it, the title at the screen-title
-  tier ("The *record*"), and the Next Mark line under it with its tally glyph.
-  This copy does not log an impression: Record is where the line is looked
-  up, not where it is offered. On the right, the one figure the page is
-  about: weeks running, in mono, with a Caveat note that says "best is N" or
-  "your longest yet", so a broken run never hides the best.
-- **The ledger line**, the same newspaper rule as Stats: tallies inked, pages
-  bound, best run, margin days banked.
-- **Explained once.** Until the first page binds anywhere, a `FirstNote`
-  under the ledger line says what a tally is in minutes, that fifteen bind a
-  page, that the run counts weeks and a day counts on time logged rather than
-  on a tick, and that stamps come with the hours.
-- **Course pages** (deckle card, serif heading). Each row is a link to the
-  course: course rule and code, the name in the serif, the page's
-  `TallyMarks` drawing themselves in on open, the distance to the next mark
-  and to binding, and the bound pages drawn as the edge of a stack of ruled
-  sheets. Ink fading is unchanged. The header says what a page is in hours
-  ("15 tallies, about 10 hours, binds a page"), and a "how pages work"
-  disclosure at the foot of the card (`PagesExplainer`, the same fold as
-  "what makes a week count") says in plain words what a tally is in minutes,
-  what binding does, and that bound pages feed the Pages bound impression and
-  nothing else. It shows before any course exists too, since that is when
-  the question gets asked. The course screen's panel carries the same fold,
-  with the time to the next mark and to binding in mono figures.
-- **The run** (aside). Weekday initials over the grid, the week in progress
-  outlined, a `HandCheck` in the margin for a week that counted, and a legend
-  for studied / margin / blank. The rules for what counts sit behind a
-  "what makes a week count" disclosure, since they are looked up once and the
-  grid is read daily. **A day counts on time, never on a tick**: twenty
-  minutes logged, or pages that logged time stands behind (`creditedPages` on
-  the day's `DayCredit`, each finished reading's pages held to the time on
-  that very task, `min(claimed, covered)`). Ticking "buy the textbook" used to
-  make a study day, and four of those banked a margin day. A skipped task
-  contributes nothing. Paper still counts, through **Log time** on a course
-  page (see Courses below).
-- **Within reach** (aside). The first four Next Mark candidates. Today and the
-  timer say one line and go quiet; this is where the rest of the board is.
-- **The term, week by week** (`WeekLedger`, from `lib/progression/weeks.ts`),
-  full width under the pages and the run: the term as a ledger, a line a
-  week, newest first. Each line is "Wk 5" over the Monday's date, the week's
-  days as the run draws them, its hours in mono over a thin rule against the
-  best week (which carries "best week" in Caveat), the tallies it inked
-  ("+14", and "1 bound" under it when a page bound), a stroke in each
-  course's colour for every course it touched, and the week's `HandCheck`.
-  Column heads are eyebrows from `md`. A tap opens the line: how the week
-  counted in words ("5 study days, counted on its study days"), its biggest
-  day, the tasks it finished, and each course's hours, tallies and bound
-  pages for the week. Tallies are read off the credited running total per
-  course, so a week's tallies always add up to the marks on the pages
-  above. The run in the aside says which weeks counted; this says what each
-  one held. Eight lines, then "every week, all 14".
-- **How you study**, full width, figures on the left, by-course and what the
-  ranking has learned on the right from `lg`.
-- **Since you last looked.** Record remembers, on the device, what it
-  showed on the last visit (`lib/progression/visits.ts`, a convenience like
-  the Next Mark ledger, never part of the record). On arrival it diffs the
-  logged record against that and, when something landed, tapes a note to the
-  top of the page: marks inked by course, pages bound, rungs struck, weeks
-  added to the run, with the figure in mono and the header in Caveat. Facts
-  only, and nothing about what was missed; a visit with nothing new shows
-  nothing. Only the marks inked since draw themselves in, and an impression
-  struck since gets the `warn` "New" stamp brought down (`.stamp-down`), the
-  same one loud moment Stats allows a new record. The baseline is rewritten
-  on every visit, so the news belongs to that visit.
-- **The dot.** While there is news, the Record item in the rail, and the
-  Stats tab in the bottom bar (the way to the Record on a phone), carry a 6px
-  `ink` dot, never a count and never red. It reads
-  the logged record, not the sitting on the clock, and clears the moment the
-  page opens. This is the reason to come back to the Record.
-- **Impressions** are rubber stamps on one deckle sheet, drawn in SVG as
-  the mark each leaves: the ladder's name set round the rim like a postmark
-  (uppercase sans on a `textPath`), its own emblem and pastel (hours peach,
-  run rose, pages lavender, breadth sky, sitting clay, early mint, days
-  sage), the count it keeps in mono in the middle, an inner ring filling
-  toward the next rung, and one pip a rung along the foot, struck ones inked.
-  A stamp under way is inked in its colour over the colour's tint, roughened
-  by a faint displacement filter so it reads as pressed rubber; a finished
-  one is double ringed and struck off the square; one not started is a
-  dashed pencil outline. Each sits at a steady tilt picked from its id. The
-  one furthest toward its next rung is drawn large at the head of the sheet
-  as **Closest to striking**, with a ruled line between where the count
-  stands and the next rung. Under every stamp, one line in words says what
-  the next rung takes ("17 more hours for the 50h stamp"). Only the next rung
-  is ever named. A stamp struck since the last visit comes down with
-  `.stamp-down` and wears the `warn` "New" stamp.
-
-### Celebrations
-The app is quiet about progress everywhere a reader works, and it stays that
-way: Next Mark, the log sheet's lines and the Record all speak in facts, with
-no praise. But a goal met is a moment, and the reader asked for it to feel
-like one. So crossing one gets **one card, once** (`components/Celebrations.tsx`,
-read by `lib/celebrations.ts`):
-
-- **What counts.** The day's goal, the week's goal (the course goals added
-  up, the same sum Today draws its line at), a course's own weekly goal when
-  there is more than one course with a goal, the term's hours at the round
-  numbers Stats counts toward (1, 5, 10, 25, 50…), and a rung struck on any
-  of the Record's stamps (the hours ladder aside, since that is the same
-  hours under another name). All of it is read off the logged record, so a
-  card can never claim a goal the hours on Today do not show.
-- **When.** Never while a sitting runs or its log sheet is open: the card
-  lands just after Save, which is when the hours join the record. A session
-  logged by Log time, or by Claude while the app was closed, is met the next
-  time a working screen opens. Only on working screens, never sign-in,
-  onboarding or the documents.
-- **Once.** The device keeps which crossings it has celebrated
-  (`akada.celebrated.v1`, cleared on sign-out with the rest). A first visit
-  takes everything already true as seen, and an empty record is no baseline,
-  so nobody is handed a term's worth of stamps at once. A goal that comes
-  true without the record changing (the daily goal lowered under today's
-  hours) is noted, not celebrated: lowering the bar is not clearing it. When
-  one sitting crosses several, the largest leads (week, hours, stamp, course,
-  day) and the rest are listed under it, and of the hours only the highest
-  line crossed is said.
-- **What it looks like.** Made of the notebook, never a trophy, a badge or
-  glitter. A rubber stamp comes down (`.stamp-down`) with what was reached
-  ("Week done", "25 hours", "ECON 100 done"), double ruled in the course's
-  colour when the thing was one course's and in `warn` otherwise. Under it the
-  serif says it plainly ("The week's goal is in."), the figures follow in the
-  serif italic ("4h 30m of 3h"), and the hand writes one line in the margin
-  in Caveat ("take the evening off"), a few to each kind, picked by the
-  crossing so the same day always gets the same line. Scraps of paper torn
-  small in the pastels, the course's own colour doubled, fall past it
-  (`.scrap-fall`) and fade on the way down; under reduced motion there are
-  none. One button, **Back to it**; Esc, Enter or a click outside closes it.
-- **Sound.** The chime's glass struck up the chord and once at the octave
-  (`cheer` in `lib/chime.ts`), under the same switch as the timer's chime,
-  the other sound with something to announce.
-- **Off.** Settings › Goals, "Celebrate goals and milestones". Off, crossings
-  are still noted, so turning it back on does not bring up everything that
-  happened in between.
+### Meeting a goal
+The app is quiet about progress. When a session is the one that meets the
+day's goal or the week's (the course goals added up), the notice that says it
+was logged adds one sentence: "2h 40m logged. That meets today's goal of 4h."
+(`lib/goal-line.ts`). The week's leads if one session meets both, and it is
+said once. No card, no stamp, no sound and no paper: there used to be all
+four, and they covered the page a reader had come back to.
 
 ### Explained once
 The rule under the quiet. Every screen is written for someone on their
@@ -3617,31 +2975,31 @@ thirtieth visit, and a screen written only for them is a wall to someone on
 their first. So a thing explains itself the first time it is met, where it is
 met, and never again:
 
-- **When it goes is read off the data**, never a dismissed flag. The
-  "Next Mark" line is not drawn at all on Today until the first session is
-  logged. Better still is a thing that needs no note at all: the recall card
-  explains itself by asking its question in full, so it has none. Nothing to close, nothing to reset, and a returning reader who has
+- **When it goes is read off the data**, never a dismissed flag. Better
+  still is a thing that needs no note at all. Nothing to close, nothing to reset, and a returning reader who has
   already done the thing never sees it.
-- **`FirstNote`** (`components/FirstNote.tsx`) is how it is set: the serif in
-  italic, 13.5px, `ink-soft`, a 2px `line-strong` rule down its left edge.
-  It is the one place the app writes a paragraph on a working screen, so it
-  is kept to three or four plain sentences that say what the thing is and
-  what to do with it. No "tip", no icon, no close button.
+- **An empty screen is only drawn once the empty answer has arrived.** A read
+  that has not come back, or has failed, is never shown as "nothing here"
+  (`isLoading` in `lib/data-hooks.ts`). While it loads the screen has one line, "Loading"; when it fails it says "Your planner did not load." and
+  why, with **Try again** (`components/PageLoading.tsx`).
+- **A note on a working screen** is set in the sans, 13.5px, `ink-soft`, on
+  the page with no box: three or four plain sentences that say what the thing
+  is and what to do with it. No "tip", no icon, no close button.
 - **An empty screen says what fills it.** A term with no tasks does not say
   "nothing due", which reads as caught up; Up next says what the space is
   for and offers the two ways to fill it (Claude, or adding a deadline), and
   a course timer while no session exists. It goes when the first task lands.
   After that Up next is never empty and never "a clean page", which it used
   to say with no button under it. With nothing to pick it says which of three
-  things is true (everything up for today is set aside, no work is due
+  things is true (you set everything aside for today, no work is due
   before a date more than three weeks off, no work is open; exams aside,
   since an exam is never the thing to do), names the one
   course worth a session with the one true thing that makes it that course,
   and always has a **Start** for that course at the length it would give it,
   beside **Bring it back** or **Add a task** (see What Up next picks).
 
-**Setup** (`/onboarding`) follows the same idea. It is four steps: what
-Akada is, the courses (searched in the catalog, section picked, weekly goal
+**Setup** (`/onboarding`) follows the same idea. It is four steps: a welcome
+that says the order and how long it takes, the courses (searched in the catalog, section picked, weekly goal
 set at two hours a credit, a typed name for anything not listed), the term
 (the one under way, or the next to start, is already chosen; terms and their
 dates come from `lib/terms.ts`, never one that is over), and **what's due**: the two ways to
@@ -3656,8 +3014,16 @@ default and lives in Settings. Adding a new term's courses
 - **The step is in the URL** (`?step=`), so the browser's Back goes back one
   step, and what has been picked is kept on the device
   (`lib/setup-draft.ts`) until it is written, so a refresh loses nothing.
-- **Claude is introduced where it is first named**: an AI app, a free account
-  is enough, and nothing is missing without it.
+- **The last step, "Now, what's due", shows before it asks.**
+  `components/claude/OutlinePicture.tsx` draws one message going in and the
+  list filling up, with the reader's own first course code, its colour, and
+  dates in their own semester, captioned as an example. Under it is one filled
+  button, **Let Claude fill it in**, with one line of Roman Urdu (`ur-Latn`)
+  saying the same thing, then what Claude costs: an AI app like ChatGPT, a free
+  account, a phone number for new people, and the set-up time. **Type them in
+  myself** is outlined below it and says what goes missing: quizzes made for
+  you need Claude. The set-up time is always `SETUP_TIME` in
+  `lib/claude-page.ts`, never a second number.
 
 **Waiting for the confirmation mail** (`/auth/check-email`) names the address,
 says who the mail may say it is from, sends it again, and lets someone who
@@ -3674,8 +3040,7 @@ one shell, `LegalPage`, drawn the way the app is on a laptop:
   documents in `DOC_PAGES`, the open one on a `bg-tint` wash), the open
   page's sections under it (read off the sheet, any `section[id]` with an
   h2, so a page never restates its headings; the one being read follows the
-  scroll), and at the foot "new here?" in the hand face over Create account
-  and Open Akada. Laptop only (`lg`).
+  scroll), and at the foot Create account and Open Akada. Laptop only (`lg`).
 - **The sheet**: the page itself, `ruled-paper` with the margin rule, lying
   over the desk with the curved left edge and `--sheet-shadow`, exactly like
   `.page-sheet` in the app. On a phone there is no desk: a bar with the mark
@@ -3684,15 +3049,15 @@ one shell, `LegalPage`, drawn the way the app is on a laptop:
   pages), a 21px standfirst, section headings at 32px on a `line-strong`
   rule, prose at 17px/1.7 (`.legal-prose`). Steps a reader follows in order
   are `<ol class="doc-steps">`, numbered in mono in the margin.
-- **Margin notes**: `Section` takes an `aside`, a few words in the hand face,
-  out in the right margin at `xl` and under the heading below that. One or
-  two a page, never a sentence of their own content that the page needs.
+- **No margin notes.** `Section` used to take a few words in the hand face;
+  they repeated the heading beside them and were hard to read, so they went.
 - **The pager** at the foot: previous and next in the reading order.
 - A document's own "On this page" list (the guide and `/docs` have one)
   hides at `lg`, where the rail already lists the sections.
 
-The shell changes how `/docs` and `/privacy` look without touching what they
-say; their words belong to the connector's own work.
+The words are short and plain, for a reader whose second language is English:
+"session" and "semester", never "sitting" and "term", and the labels exactly
+as the screens print them (Got it, Roughly, Blank).
 
 ### The guide
 `/guide` is the one place the app is allowed to explain itself at length,
@@ -3700,121 +3065,136 @@ which is why a screen explains a thing only once (see Explained once): the scree
 stay quiet and the guide does the talking. It is public, set in the same
 document shell as the privacy page and the terms (`LegalPage`, above, with a
 standfirst instead of an "Updated" date), and written for someone who has
-never used a planner. It opens on **Your first week**, the three habits everything
-else is worked out from (deadlines in, the timer running, recall answered),
+never used a planner. It opens on **Your first week**, the two things to do
+first (add deadlines, start the timer),
 because that is the question a new reader actually arrives with; the
 screens come after. Every sentence in it has to stay true of the app, so a
 screen that changes changes its sentence here too. Bold words in it are the labels on the screen, so a
 reader can go and find them.
 
-It is reached from the landing page (the hero line, the feature rows, which
-each link to their section, and the footer), from the onboarding welcome
+It is reached from the landing page (the header from `sm`, "Read how it all
+works" and the footer), from the onboarding welcome
 and from Settings. Today used to carry a "New here? How Akada works" line
 too; nobody leaves the app to read a guide on day one, and the empty states
 do that job in place, so it went.
 
 **Akada in Claude** (`/claude`) is the guide's sibling for the connector,
 in the same shell and public for the same reason: it is the page to send a
-friend. It shows the exchange (an outline handed over, the deadlines landing
-on Today) as a drawn example labelled as one, the setup steps, things
+friend. It shows the exchange (`ChatSketch`: one message, Claude's answer, then a
+photograph of Coming with the deadlines in it) labelled as an example, the setup steps, things
 to say with a copy beside each, and what happens to data, in claims the code
 backs. It never says "MCP", says "connector" only where Claude's own screens
 do, and names the free plan only to say it is enough.
 
-**The connecting steps are drawn once**, by `components/claude/ConnectSteps.tsx`,
-and `/claude`, `/docs` and the Ask Claude sheet all use it. The first step is a
-button, **Open Akada in Claude**, which lands on Claude's own form with Akada
-filled in, so nobody searches or pastes. The name and address sit under
-"Nothing filled in?", each a `CopyField`: a line of its own with a Copy button,
-never an address in the middle of a sentence. When Akada is listed in Claude's
-directory, `DIRECTORY_SLUG` in `lib/claude-page.ts` is the one thing to set:
-the button goes to the listing and the steps drop to two.
+**Letting Claude in is written for someone who has never heard "connector"**
+and is about to meet a warning. Its words are drawn once, by `ConnectBrief` in
+`components/claude/ConnectSteps.tsx`, used by the sheet, `/claude` and `/docs`.
+In this order, all of it before the button: the key sentence ("Claude can open
+your Akada. Akada can't open your Claude."), the warning Claude will show and
+the name and address to check, signing in to Claude or making a free account,
+then the buttons to press there. Three facts (what Claude can do, what stays
+private, how to undo it) are folded under those; the permission page says them again. The button says
+**Open Claude** and lands on Claude's own form with Akada filled in. What to do
+when it goes wrong, with the name and address as `CopyField`s, is `ConnectHelp`,
+closed until asked for. Only button names that can be supported are written:
+they are `CONNECT_PRESSES` in `lib/claude-page.ts`, one to a line, and the first
+two carry what the page around the button says ("Add custom connector",
+"Unverified"), because that is where a student alone stopped. One line in Roman
+Urdu over the warning says it is normal. When Akada is listed in
+Claude's directory, `DIRECTORY_SLUG` there is the one thing to set: the button
+goes to the listing, the warning goes, and the presses change.
 
- `/docs` stays the reference for every tool, and
+`/docs` stays the reference for every tool, and
 `/privacy#assistants` the policy; both belong to the connector's own work and
 are linked, never restated. Everything in the app that hands work to Claude
 goes through **one sheet** (`components/claude/ClaudeSheet.tsx`, opened with
 `useClaudeSheet().ask`, mounted once in the root layout): "Get them in with
-Claude" on Today and in setup, "Ask Claude to read the outline" on a course,
-"ask Claude" on a recall card and a course's Recall, "Questions before you
-read" on a task, and "have Claude write one" and "ask Claude for one" on the
-Study shelf. It used to be six behaviours: links to this page, toasts saying
-something was copied, a button that copied without a word. The sheet says
-what this one will do in one serif line ("Claude reads the ECON 100 outline
-and proposes how it is marked. Nothing counts until you accept it here."),
-shows the exact prompt it is about to copy in a scrollable serif block, has
-Copy beside Close. An account that has never let Claude in gets the
-connecting steps first and the prompt under them, with "already done" to skip
-them; one that has gets the prompt and a **How to connect** line. Which it is
-comes off the account (`lib/use-claude-connected.ts`, written by the consent
-page), and it means "has connected", since Claude never says when Akada is
-removed. The shared steps explain the separate Claude account before the outgoing
-link and distinguish linking from importing.
-When the configured connector still uses `akada.vercel.app`, the steps name it
-as Akada's original address before the outgoing link, so the service identity
-does not change without explanation. That note disappears when the configured
-endpoint moves; the UI does not change the endpoint or existing connections.
-After copying, the primary action
-becomes **Open Claude to paste**, with a **Copy again** line and an explicit
-"Message copied, not sent" status. Outline requests carry `reviewOutline`: they
-start with one outline and include return links to check Tasks and review course
-grading. These links are instructions, never an assertion that an import succeeded.
-A quiet **Claude cannot reach Akada?** disclosure keeps reconnect help available
-even for an account that connected before. The public guide explains that later LMS
-and class-chat announcements must be supplied separately. The prompts live
-beside what they are for (`lib/grading-prompt.ts`, `lib/recall/prompt.ts`,
-`lib/notes/prompt.ts`, and `lib/claude-asks.ts` for the outline, note and
-quiz asks). Settings has a Claude section for the same links.
+Claude" on Today, "Let Claude fill it in" in setup, "Ask Claude to read the
+outline" on a course, "Let Claude in" in Settings, "Quiz me on these" over a
+course's weak points, and "have
+Claude write one" and "ask Claude for one" on the Study shelf. The sheet has two
+faces and shows one at a time, each with one filled button:
 
-**The landing page** is written for a LUMS student arriving from a group
-chat link on a phone. The hero says the outcome (every deadline this term on
-one page, filled in from the course outlines) and names the LUMS catalog,
-since that is the hook nobody else has.
+- **Step 1 of 2, only once** ("Let Claude into your Akada"): the brief above,
+  with **Open Claude** pinned under it. There is no message and nothing to copy
+  here. On a phone the brief
+  scrolls and the button stays. Under the button, "It didn't work" opens the
+  help and "I've already done this" goes on. Once Claude has been opened the
+  filled button is **I allowed it, go to step 2**, because two students came
+  back and pressed Open Claude a second time.
+- **Step 2 of 2**: the message in a serif block, **Copy it and open Claude**, a
+  note to press Allow once, and what to do if Claude does not know Akada, with
+  the way back to step 1. An outline adds where to check the dates and accept
+  the grading. The status line says copied, never sent. When the tasks arrive
+  while the reader is away, the sheet says so instead ("15 things added to
+  ECON 100") with **See them**, which goes to the course. A quiz message does
+  the same: "Your quiz is here", its title, and **Take it**.
 
-It is drawn in the app's own hand, because the page it replaced looked
-nothing like the app it was selling: boxed cards on a flat ground, and cream
-screenshots on a dark page. Now the page is **ruled paper** (`.ruled-paper`,
-one faint line every 36px) with the notebook's **margin rule** down the left
-(`.margin-rule`, a thin double line in faded rose), and everything sits on
-rules rather than in panels:
+An account that has let Claude in opens on step 2. One that does it while the
+sheet is open is moved there when the reader comes back. Which it is comes off
+the account (`lib/use-claude-connected.ts`, written by the permission page) and
+means "was let in on that date", since Claude never says when Akada is removed.
+Settings says so in those words, beside an **Open Claude** button.
 
-- **Today, drawn** (`components/public/TodaySketch.tsx`) as a loose sheet
-  (`.lift`, `bg-paper`) taped down (`.tape-strip`) over a second sheet turned
-  the other way. Markup, not a screenshot, so it sits on the reader's paper.
-  The screenshots it replaced went stale twice, once in tone and once in
-  words; the drawing goes stale the same way if nobody minds it, so **when
-  Today's parts or their names change, change the sketch in the same PR**.
-  It shows only what Today really shows: the date line, Up next with its
-  course rule, its title and the serif-italic reason under it, its row of
-  figures (Session with "your usual", Spent, Steps), one "Start with" line of
-  its plan (a weak point, since the recall line points at a deck "just
-  below" that the sheet does not draw), **Start 40 min** / Done / Not now,
-  one Or row with its outlined play mark, today's hours with the day ledger,
-  and Coming with its dates. It is also an evening the ranking would put up,
-  down to the ledger: a MATH sitting there would have settled the run-up and
-  put the Or row up in its place.
-- **Margin notes** in the hand face (`font-hand`, muted ink), a few words
-  each, with a drawn arrow where one points at something. Only where there is
-  a margin: the ones beside the sketch appear at `xl`.
-- **How it goes**: three steps divided by rules, numbered in mono (`01` `02`
-  `03`), since those are digits.
-- **Works inside Claude**: the same drawn exchange as `/claude` (ChatSketch,
-  now two taped sheets), and beside the copy a two-column **Akada gets / Never
-  gets** under a rule, each headed by a course rule in sage or rose rather
-  than coloured text, which would fail contrast on cream.
-- **What a to-do list doesn't do**: six rows on rules, two columns wide, each
-  with a small drawing of the thing itself (48 pages over 2h 24m, a mono 80,
-  clear/hazy/gone, week squares, a tally gate, a fan). Each row links to its
-  guide section. If a row's claim stops being true, change the row.
-- **The timer**: the real StudyFan standing on a rule, not boxed.
+**What Claude deleted can be restored for 30 days** (Settings › Claude,
+"Deleted by Claude", `components/settings/DeletedByClaude.tsx`). It is a second
+panel under "Akada in Claude" and it is only there when something is in it. Each
+row has the name, then what it was, the course and the day it went, and
+**Restore**. Five rows show; "Show all" opens the rest. What you delete yourself
+is not in it: that has its own Undo or its own question first.
 
-Highlighter (`.hl`) goes under "on one page" twice, top and bottom, and
-nowhere else. The page makes no claim it cannot back: it said "works
-offline" for a while, with no service worker behind it.
+**A copied message is read by the student first**, so an outline message has no
+id and no tool name in it; Claude finds the course by its code. There is one
+(`outlinePrompt` in `lib/claude-asks.ts`), asking for the deadlines and the
+grading together, wherever an outline is involved. The quiz and weak-point
+messages are in the same file; the note format is `lib/notes/prompt.ts`.
+
+**The permission page** (`app/api/mcp/authorize`) is Akada's own, reached from
+Claude: what Claude will be able to do, what Akada will not see, how to take it
+back, and what to do after allowing it, then the password. It fits a 390x844
+phone with its button showing. The password is not focused on arrival, so the
+page is read from the top. It is served as plain HTML, so it has the cream
+paper only.
+
+**The landing page** (`app/page.tsx`) is written for a first-year at any
+university, arriving from a group chat link on a phone. One phone screen has
+to say what Akada does, that Claude adds the deadlines, that it is free, and
+that their university works too. Then it goes in one order:
+
+- **The hero**: the outcome as the heading, one paragraph, **Create account**,
+  the line about universities, "Free. No card needed.", and the timer. On a
+  laptop the timer stands beside the words.
+- **Claude reads your outline and adds the deadlines**: what to send, the
+  connector in one key sentence (the same one the connect sheet says), and the
+  exchange (`ChatSketch`, shared with `/claude`).
+- **Akada tells you what to study next**: Today with Up next on it.
+- **What else it does**: three ruled rows of words. A new feature does not
+  earn a row by existing; the guide lists the rest.
+- **Create account** again. It is the page's one filled button, said twice.
+  Sign in is outlined at the top right on every width.
+
+**The pictures are the app, photographed.** `scripts/landing-shots.mjs` opens
+the real screens for a made-up student at a fixed time, on the night paper,
+and writes `public/landing/*.webp`: the timer in the deep, Today and Coming.
+They are shown by `components/public/AppShot.tsx` with a width, a height and an
+alt, and only the first loads before it is scrolled to. The page never imports
+`lib/ocean`: the sea is a still. **When Today, Coming or the timer changes how
+it looks, run the script again and commit the pictures.** The drawings and
+older screenshots these replaced went stale because nothing redrew them.
+
+It sits on the reader's own paper with the notebook's margin rule
+(`.margin-rule`) down the left. No ruled lines, taped or tilted sheets, hand
+notes or numbered steps: together they were most of the page and said nothing
+the words did not. Highlighter (`.hl`) goes under "on one page" once. Small
+type is the sans, sections are `py-14` on a phone and `py-20` above, and a
+focused link has a 2px ink outline.
+
+It makes no claim it cannot back: no student counts, no reviews, and no
+"works offline", which it once said with no service worker behind it.
 
 ### The connector docs
-`/docs` is the guide's sibling for the Claude connector, in the same
-`LegalPage` shell with a standfirst: how to connect, what connecting allows,
+`/docs`, "What Claude can do in Akada", is the guide's sibling for the Claude
+connector, in the same `LegalPage` shell with a standfirst: how to connect, what connecting allows,
 and every tool. It is public, since the directory listing links to it. Each
 tool is a row of its name, set like the guide's server URL (sans `code` on
 `bg-tint`, never mono, since a tool name is a word and not a figure), and an
@@ -3858,12 +3238,10 @@ value. `Comfy` is the shipped middle at a 22px gutter.
 
 ## 📜 Scrolling
 Scrolling is the page moving under a hand, so it is kept quiet and physical:
-- **The page has weight under a wheel.** `SmoothScroll` (mounted in the root layout) takes the wheel and trackpad over for the page: each notch moves a target and the page glides after it, closing a fixed share of the distance every frame, so it eases to rest instead of jumping 100px and stopping dead. Touch is left to the platform's own momentum.
-- **Nothing repaints under a scroll.** The paper glow is a fixed `body::before` layer, not `background-attachment: fixed` on body, which forced a full-viewport repaint every frame. The doodle canvas is `display: none` until there is ink on it, so its blend mode is not composited over the page while it scrolls. `SmoothScroll` decides who owns the wheel once per gesture instead of walking computed styles on every event.
-- **The ends give.** Pushing past the top or the bottom pulls the page's content (`[data-scroll-content]` in `PageShell`, so the rail, the dock and the bar stay put) up to about 96px against rising resistance, and it springs home once the wheel stops. A flick that reaches the end mid-glide spends what is left of itself as that pull. On touch the same thing is the platform's own rubber band: `html` sets `overscroll-behavior-y: contain`, not `none`, which still stops pull-to-refresh but keeps the bounce.
-- **Only the page.** Sheets, the rail, dropdowns, sideways strips, anything inside a fixed layer, the whole page while something is modal or the body is locked, pinch zoom and sideways swipes all keep the browser's scrolling. Reduced motion gets the browser as it is. A scroll the component did not make (keys, the scrollbar, a link, a route change) is followed, never fought.
-- **Sections settle in from below.** `.settle-in` on a column (Today's two, the course page's two, Stats' two) lets each child rise 14px and fade in as it comes up past the fold, on the app's `0.2, 0.7, 0.2, 1` curve. It is a scroll-driven animation (`animation-timeline: view()`), so it follows the scroll exactly rather than playing on a clock, and runs backwards if the section is scrolled back off. What is already in view on arrival does not move. It fills backwards only, so a section that has fully arrived carries no transform and no stacking context, and the popovers inside it still sit over the section below. Browsers without view timelines, and anyone who asked for reduced motion, get the page still.
-- **body clips, it does not scroll.** `overflow-x: clip` where supported, not `hidden`, so body is not a scroll container and a view timeline binds to the viewport that actually scrolls.
+- **The browser scrolls.** Wheel, trackpad and touch are the platform's own, with no glide or bounce added on top. On touch, `html` sets `overscroll-behavior-y: contain`, not `none`, which stops pull-to-refresh but keeps the platform's rubber band.
+- **Nothing repaints under a scroll.** The paper glow is a fixed `body::before` layer, not `background-attachment: fixed` on body, which forced a full-viewport repaint every frame.
+- **Sections are already there.** Nothing below the fold waits for the scroll to appear.
+- **body clips, it does not scroll.** `overflow-x: clip` where supported, not `hidden`, so body is not a scroll container.
 - **Jumps glide.** `scroll-behavior: smooth` on `html`, with `data-scroll-behavior="smooth"` on the root so Next drops it during route changes and a new page still opens at its top. Code that scrolls per frame (the drag autoscroll in `ReorderList`) asks for `instant`.
 - **Nothing lands under the chrome.** `scroll-padding` keeps a jump or a Tab stop clear of the notch and, on phone, of the bottom bar.
 - **Every inner scroller stops at its own end.** Sheets, dropdown lists, the contents column and every `.app-scroll` strip use `overscroll-behavior: contain`, so a flick inside one never drags the page behind it and a sideways strip never turns into a trackpad swipe back.
@@ -3874,14 +3252,13 @@ Movement in the app is soft and deliberate:
 - **`fade-in`**: Subtle opacity transitions for dynamic content.
 - **`tick`**: A slow, `2.4s` pulsing animation used during active study timers to indicate progression without frantic or stressful ticking.
 - **`settle`**: `0.34s` on the same curve, a 4px rise and fade. Whatever swaps in place on the timer screen (focus controls for break controls, the clock face going from block to rest, the "· paused" note) settles in with it rather than cutting.
-- **Pause** is the timer screen going quiet, not a switch: the clock lets its ink down to half over `480ms` and then breathes, slowly dimming and coming back on a `4.2s` cycle (`.held-breath`, dim to dimmer, never bright), the fan loses colour over `700ms` and closes its branches in like a flower at dusk, and the pause button crosses its glyph and word over (both are always rendered, stacked, so the button never changes width). Resume runs the same way back, the fan opening out with a small overshoot.
+- **Pause** is the timer screen going quiet, not a switch: the clock lets its ink down to half over `480ms` and then breathes, slowly dimming and coming back on a `4.2s` cycle (`.held-breath`, dim to dimmer, never bright), the drawing loses colour over `700ms` and its bell closes, and the pause button crosses its glyph and word over (both are always rendered, stacked, so the button never changes width). Resume runs the same way back, the bell opening out with a small overshoot.
 - **Presses** on the timer's buttons give a `0.97` scale on `:active`. Small enough to feel, never enough to read as a bounce.
-- **Up next arriving.** The body is keyed on the candidate, so whenever it changes (Done, Not now, an Or row put up next, or the record moving) the new one settles in and its course rule draws left to right (`.rule-draw`, `0.5s`). Done, Not now and a tapped Or row first let the old one go with `.lift-away`, a `0.22s` fade and 6px lift, so the next comes up into a space instead of replacing it in the same frame. Each Or row settles in as it arrives, and so do the "set aside today" note, the timer line and the Session figure when its minutes change. The minute moves nothing else, and none of it has keyframes of its own.
+- **Up next changing.** What is up when Today opens is just there. The body is keyed on the candidate, so whenever it changes (Done, Not now, an Or row put up next, or the record moving) the new one settles in and its course rule draws left to right (`.rule-draw`, `0.5s`). Done, Not now and a tapped Or row first let the old one go with `.lift-away`, a `0.22s` fade and 6px lift, so the next comes up into a space instead of replacing it in the same frame. Each Or row settles in as it arrives, and so do the "set aside today" note, the timer line and the Session figure when its minutes change. The minute moves nothing else, and none of it has keyframes of its own.
 - **Up next is live.** While a timer runs on the pick, **Session** becomes **On the clock**: a dot in the course colour pulsing on `tick` beside the figure, which counts up with the sitting, and Not now steps aside. While any timer runs, Start is **Back to the timer**.
-- **Stats arriving.** Cards dealt in (`.deal-in`, `0.55s`, a 12px rise off a `-1.2deg` tilt), the heatmap inking in (`.heat-in`), bars filling from the rule (`.bar-grow`), lines drawn with a pen (`.ink-draw`, any path with `pathLength=1`), dots popping on (`.pop-in`), and a record stamped down (`.stamp-down`). See "Stats: the chase".
-- **Every screen arrives.** `PageShell` sets `.page-in` on the content column: a `0.34s` 6px rise and fade on the app's curve, so moving between tabs no longer cuts in whole while Stats and the timer each had an entrance of their own. The rail, the bar and the dock hold still around it. Backwards fill only, so `main` carries no transform once it has landed and a sheet inside it is still placed against the viewport.
+- **Every screen arrives.** `PageShell` sets `.page-in` on the content column: a `0.16s` fade with no movement. The rail, the bar and the dock hold still around it.
 - **Sheets leave the way they came.** Every bottom sheet used to slide up and then vanish in a frame. `useLeaving` (and `<Leaving>` for a sheet written inline as `{value && ...}`) holds the last value on screen for `220ms` while `.sheet-leaving` fades the scrim and drops the panel 32px. The panel must be the wrapper's last child. A value that comes back mid-exit cancels it.
 - **A tick is written in.** Ticking a task on a row fills the box with a small press (`.check-press`) and writes the `HandCheck` in a beat later (`drawn`, `.check-draw`), and the row fades to its done opacity over `300ms`. The toggle itself lands `420ms` after the tap, because Today's lists drop finished work and took the row away in the same frame it was ticked, so the check was never seen. Leaving the screen in that moment still saves it. A task that loads already done is drawn done, with no animation.
-- **Hour strokes fill up.** `HourStrokes` fills each stroke from the bottom when it is first drawn, one hour after another (`.stroke-fill`, `45ms` apart), and a part hour rises in place while the clock runs.
-- **The tab mark draws.** The rule under the current tab in `BottomNav` is drawn out from the middle as the screen changes (`.nav-mark`), a tab gives a `0.94` press, and the Record news dot pops on (`.pop-in`) in the bar and the rail.
+- **Hour strokes.** `HourStrokes` is drawn full at once, and a part hour rises in place while the clock runs (`.stroke-fill`).
+- **The tab mark draws.** The rule under the current tab in `BottomNav` is drawn out from the middle as the screen changes (`.nav-mark`), and a tab gives a `0.94` press.
 - **Finish** holds the last frame of the sitting still behind the log sheet as it rises. Stopping empties the timer, and a block screen with no target left used to flip to open mode's night paper at 00:00 under the sheet.

@@ -1,27 +1,10 @@
 'use client';
 
 import { useRef, useState, type KeyboardEvent } from 'react';
-import HandNote from '@/components/notebook/HandNote';
 import { DAY_ENDING_HOUR_MAX } from '@/lib/student-day';
 
 /** The hours a day is allowed to run over into. Midnight is a plain day. */
 const HOURS = Array.from({ length: DAY_ENDING_HOUR_MAX + 1 }, (_, hour) => hour);
-
-/** A line in the margin for each hour, said back when it is picked. */
-const QUIPS: Record<number, string> = {
-  0: 'a regular day',
-  1: 'a session at 1am still counts as tonight',
-  2: 'night owl',
-  3: 'late one',
-  4: 'ambitious',
-  5: 'up all night',
-  6: 'up all night',
-  7: 'basically morning',
-  8: 'basically morning',
-  9: 'basically morning',
-  10: 'sleeping in',
-  11: 'nearly noon',
-};
 
 /** How the chosen hour reads in a sentence. */
 export function dayEndLabel(hour: number): string {
@@ -31,9 +14,9 @@ export function dayEndLabel(hour: number): string {
 
 /** What the hour does, as a sitting the reader might actually have. */
 function consequence(hour: number): string {
-  if (hour <= 0) return 'A sitting past midnight goes on the new day.';
+  if (hour <= 0) return 'Study after midnight counts for the new day.';
   const before = hour - 1;
-  return `Monday at ${before === 0 ? 12 : before}:30am still counts to Sunday. Today shows those hours in pencil.`;
+  return `Monday at ${before === 0 ? 12 : before}:30am counts as Sunday.`;
 }
 
 /** How it reads under the strip: a clock face, monospaced. */
@@ -90,7 +73,7 @@ export default function DayEndPicker({
         </span>
         <span className="eyebrow">{open ? 'Done' : 'Change'}</span>
       </button>
-      <p className="m-0 mt-1 font-serif text-[12.5px] italic leading-snug text-muted">
+      <p className="m-0 mt-1 text-[12.5px] leading-snug text-muted">
         {consequence(value)}
       </p>
 
@@ -117,7 +100,7 @@ export default function DayEndPicker({
                   tabIndex={selected ? 0 : -1}
                   aria-label={hour === 0 ? 'Midnight' : `${hour}am`}
                   onClick={() => pick(hour)}
-                  className="group relative flex-1 bg-transparent pb-1 pt-2"
+                  className="tap-off group relative flex-1 bg-transparent pb-1 pt-2"
                 >
                   <span
                     aria-hidden
@@ -145,13 +128,8 @@ export default function DayEndPicker({
               );
             })}
           </div>
-          <p className="mt-2.5 mb-0 flex items-baseline justify-between gap-3">
-            <span className="font-serif text-[12.5px] italic text-muted">
-              {value > 0 ? 'pencil is the day before' : 'tap where your day starts'}
-            </span>
-            <HandNote size={16} rotate={-1.5} color="var(--muted)">
-              {QUIPS[value] ?? QUIPS[1]}
-            </HandNote>
+          <p className="mt-2.5 mb-0 text-[12.5px] text-muted">
+            Choose the hour a new day starts.
           </p>
         </div>
       )}

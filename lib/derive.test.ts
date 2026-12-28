@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Assessment, Session, Task } from './data';
-import { gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
+import { comingUp, finalsToAsk, gradeProjection, gradeStanding, isSkipped, looksLikeReading, medianPace, preparesFor, readingPairs, readingRateDetail, workedTaskIds } from './derive';
 import { isoDate } from './utils';
 
 /** A calendar date `n` days from today, the way a due date is written. */
@@ -93,6 +93,19 @@ test('a group always loses exactly size minus keep, whichever pieces are back', 
   assert.equal(four.percent, 100);
 });
 
+test('nothing is crossed out until a mark is there to drop', () => {
+  const quizzes = (scores: (number | null)[]) => ({
+    assessments: scores.map((score, i) => piece(`q${i + 1}`, 5, score, 10, 'quiz')),
+    grading: { dropRules: [{ group: 'quiz', keep: 5 }] },
+  });
+  const none = gradeStanding(quizzes([null, null, null, null, null, null]));
+  assert.deepEqual(none.struck, []);
+  // The sum still leaves one out, so best 5 of 6 at 5 each is 25.
+  assert.equal(none.total, 25);
+  assert.deepEqual(gradeStanding(quizzes([4, null, null, null, null, null])).struck, []);
+  assert.deepEqual(gradeStanding(quizzes([4, 9, null, null, null, null])).struck, ['q1']);
+});
+
 test('the reading rate says when it is only the default', () => {
   assert.deepEqual(readingRateDetail([], []), { pagesPerHour: 20, measured: false, pagesRead: 0, hoursRead: 0, readings: 0 });
 });
@@ -172,4 +185,94 @@ test('finished through the log sheet and timed is worked like any other', () => 
   const done = task('done', { completed: true, completedVia: 'session' });
   const sessions = [{ ...session('course-a', 1), taskId: 'done' }];
   assert.deepEqual([...workedTaskIds([done], sessions)], ['done']);
+});
+
+test('Coming shows the soonest dated work, weight or no weight', () => {
+  const ids = (tasks: Task[]) => comingUp(tasks, []).map((c) => c.task.id);
+  const draft = task('draft', { dueDate: day(3) });
+  const essay = task('essay', { dueDate: day(17), weight: 20 });
+  const midterm = task('midterm', { dueDate: day(40), kind: 'exam' });
+  const final = task('final', { dueDate: day(90), kind: 'exam', weight: 40 });
+  assert.deepEqual(ids([final, midterm, essay, draft]), ['draft', 'essay', 'midterm']);
+  // A pile of small work keeps the last place for the next one that counts.
+  const sheets = [1, 2, 3, 4].map((n) => task(`ps${n}`, { dueDate: day(n) }));
+  assert.deepEqual(ids([midterm, ...sheets]), ['ps1', 'ps2', 'midterm']);
+  assert.deepEqual(ids(sheets), ['ps1', 'ps2', 'ps3']);
+  // Weighted work does not push the next exam off either.
+  const quizzes = [1, 2, 3].map((n) => task(`quiz${n}`, { dueDate: day(n), weight: 2 }));
+  assert.deepEqual(ids([midterm, final, ...quizzes]), ['quiz1', 'quiz2', 'midterm']);
+  // Readings are in the line of pages; late, done and undated work is elsewhere.
+  assert.deepEqual(
+    ids([
+      task('reading', { dueDate: day(1), kind: 'reading', pages: 20 }),
+      task('late', { dueDate: day(-1) }),
+      task('done', { dueDate: day(1), completed: true }),
+      task('undated', { dueDate: null }),
+    ]),
+    [],
+  );
+});
+
+test('the last month asks for a final only where one is really missing', () => {
+  const ids = (tasks: Task[]) => finalsToAsk([{ id: 'course-a' }], tasks, day(0)).map((c) => c.id);
+  assert.deepEqual(ids([task('ps')]), ['course-a']);
+  // A course with nothing in it has its own line.
+  assert.deepEqual(ids([]), []);
+  // Dated, or on the list with no date ("To sort out" names that one), or past.
+  assert.deepEqual(ids([task('f', { title: 'Final', kind: 'exam', dueDate: day(9) })]), []);
+  assert.deepEqual(ids([task('f', { title: 'Final exam', kind: 'exam' })]), []);
+  assert.deepEqual(ids([task('f', { title: 'End of semester paper' })]), []);
+  assert.deepEqual(ids([task('f', { title: 'Finals', completed: true, dueDate: day(-1) })]), []);
+  // An exam still ahead is the final under another name; a midterm gone is not.
+  assert.deepEqual(ids([task('e', { title: 'Exam 3', kind: 'exam', dueDate: day(12) })]), []);
+  assert.deepEqual(ids([task('m', { title: 'Midterm', kind: 'exam', dueDate: day(-30) })]), ['course-a']);
+});
+
+test('the ways a reading announces itself on a real list are recognised', () => {
+  for (const title of [
+    'Read Machiavelli, The Prince, Ch 15 and 18 — Session 7',
+    'Read: de Carvalho, Leira, Hobson (2011) - The Myths That Your Teachers Still Tell You about 1648 and 1919',
+    'Mearsheimer (2011), Imperial by Design — done with Claude',
+    'Todaro & Smith Ch. 1 — Introducing Economic Development',
+    'read the textbook ch 1',
+  ]) {
+    assert.ok(looksLikeReading({ title, kind: 'task' }), title);
+  }
+  for (const title of [
+    'Problem Set 2',
+    'Get notes from classmate for both missed classes',
+    'Watch Strategic Communication Part 1 lecture + make notes, bring to class',
+    'HBS 1.4 Functional Models — do all example questions',
+  ]) {
+    assert.ok(!looksLikeReading({ title, kind: 'task' }), title);
+  }
+  assert.ok(looksLikeReading({ title: 'Anything at all', kind: 'reading' }));
+  assert.ok(!looksLikeReading({ title: 'Midterm (2026)', kind: 'exam' }));
+});
+
+test('work that names a chapter is not the reading of it, unless someone says so', () => {
+  assert.ok(!looksLikeReading({ title: 'Practice response paper: Thucydides (Mytilene + Melos) + Machiavelli Ch 15 & 18', kind: 'task' }));
+  assert.ok(!looksLikeReading({ title: 'Watch the Ch 3 lecture', kind: 'task' }));
+  assert.ok(looksLikeReading({ title: 'Practice reading: Ch 3', kind: 'reading' }));
+});
+
+test('work named as work is not a reading, whatever chapter it cites', () => {
+  for (const title of [
+    'Ch 3 problem set', 'Chapter 4 pset', 'PS 2: Ch 5', 'Homework on Ch 6', 'HW3 (2024)',
+    'Assignment 1, chapter 2', 'Quiz on Ch 7', 'Lab 4: Ch 3 lists', 'Tutorial 2 ch 1', 'Exercises Ch 9',
+  ]) {
+    assert.equal(looksLikeReading({ kind: 'task', title }), false, title);
+  }
+  assert.equal(looksLikeReading({ kind: 'reading', title: 'Lab manual Ch 1' }), true);
+  assert.equal(looksLikeReading({ kind: 'task', title: 'Read Mankiw Ch 4' }), true);
+});
+
+test('what is prepared for: a fifth of the course, or an unweighted midterm; not a quiz', () => {
+  const piece = (patch: Partial<Task>) => preparesFor(task('Response paper', patch));
+  assert.equal(piece({ weight: 10 }), false);
+  assert.equal(piece({ weight: 20 }), true);
+  assert.equal(piece({ kind: 'exam', title: 'Midterm I' }), true, 'an exam nobody weighted');
+  assert.equal(piece({ kind: 'exam', title: 'Final Exam', weight: 40 }), true);
+  assert.equal(piece({ kind: 'exam', title: 'Quiz 3', weight: 2 }), false, 'a weighted quiz');
+  assert.equal(piece({ kind: 'exam', title: 'Quiz 3' }), false, 'an unweighted quiz');
 });

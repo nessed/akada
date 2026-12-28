@@ -3,7 +3,7 @@
  *
  * Everything here is synthesised on the Web Audio clock, nothing is a file.
  * A sample would be a download on first tap and a decode after it, and the
- * one thing a tap sound cannot be is late.
+ * one thing a sound under a finger cannot be is late.
  *
  * **There is no oscillator in this file, on purpose.** Every sound is a burst
  * of noise (the contact) rung through tuned resonators (the object), which is
@@ -14,9 +14,9 @@
  * no two hits are the same grain, so ten ticks down a list do not sound like a
  * machine.
  *
- * Two materials. **Wood** for something done to the page: a pencil tip for a
- * tap, a knuckle for a knock, a pencil stroke for a tick, a book opened, set
- * down or closed for the timer. **Paper** for something put away.
+ * Two materials. **Wood** for something done to the page: a knuckle for a
+ * knock, a pencil stroke for a tick, a book opened, set down or closed for the
+ * timer. **Paper** for something put away.
  *
  * All of it sits well under the chime (lib/chime.ts), which is the one sound
  * that has something to announce. These only answer a finger.
@@ -25,7 +25,6 @@
 import { readPreferences } from './preferences';
 
 export type SoundName =
-  | 'tap'
   | 'knock'
   | 'tick'
   | 'untick'
@@ -36,7 +35,6 @@ export type SoundName =
 
 /** What each one is for, and the word Settings lets a reader audition it by. */
 export const SOUNDS: { name: SoundName; word: string }[] = [
-  { name: 'tap', word: 'tap' },
   { name: 'knock', word: 'knock' },
   { name: 'tick', word: 'tick' },
   { name: 'paper', word: 'paper' },
@@ -261,21 +259,8 @@ function paper(ctx: AudioContext, at: number, level: number): void {
 }
 
 const VOICES: Record<SoundName, (ctx: AudioContext, t: number) => void> = {
-  // A pencil tip set down on the desk. The default for anything pressed, so
-  // the smallest and quietest thing here.
-  tap: (ctx, t) =>
-    body(
-      ctx,
-      t,
-      [
-        [1850, 28, 1],
-        [3300, 24, 0.45],
-        [5100, 18, 0.2],
-      ],
-      { level: 4.6, soft: 7000, contact: 0.003 },
-    ),
   // A knuckle on the lid of a small wooden box: a choice made, a place moved
-  // to, "hazy" in recall.
+  // to.
   knock: (ctx, t) =>
     body(
       ctx,
@@ -377,9 +362,8 @@ function strike(name: SoundName, ctx: AudioContext): void {
 }
 
 /**
- * Play one now. A sound played from a handler wins over the plain tap the
- * click would otherwise have made (see `queueSound`), so a button that has
- * something particular to say says only that.
+ * Play one now. A sound played from a handler wins over the one its control
+ * asked for with `data-sound` (see `queueSound`).
  */
 export function playSound(name: SoundName, { force = false } = {}): void {
   if (queued) {
@@ -401,7 +385,7 @@ export function playSound(name: SoundName, { force = false } = {}): void {
 }
 
 /**
- * The sound a click makes when nothing more particular claims it.
+ * The sound a control asked for with `data-sound`.
  *
  * Deferred a turn of the event loop, because the click listener that calls
  * this runs before the button's own handler does: if the handler plays

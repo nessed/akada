@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ButtonSpinner } from './LoadingIndicator';
 import { useLeaving } from './Leaving';
-import { useEnterKey } from '@/lib/use-enter-key';
+import { useEnterKey, useSheetFocus } from '@/lib/use-enter-key';
 
 interface Props {
   open: boolean;
@@ -75,6 +75,9 @@ export default function ConfirmSheet({
   // The typed-phrase field already confirms on its own Enter.
   useEnterKey(open && !requirePhrase && armed, onConfirm);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useSheetFocus(open, panelRef);
+
   if (!shown) return null;
 
   return (
@@ -86,16 +89,19 @@ export default function ConfirmSheet({
         className="absolute inset-0 scrim backdrop-blur-sm"
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        className="relative w-full md:mx-auto md:max-w-xl rounded-t-3xl bg-bg px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up"
+        aria-label={title}
+        tabIndex={-1}
+        className="relative w-full md:mx-auto md:max-w-xl rounded-t-3xl bg-bg outline-none px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up"
       >
         <div className="mx-auto mb-[18px] h-1 w-9 rounded-full bg-line-strong" />
-        <h3 className="mb-1.5 mt-0 font-serif text-[22px] font-medium tracking-[-0.01em]">
+        <h3 className="mb-1.5 mt-0 font-serif text-[22px] font-medium text-ink tracking-[-0.01em]">
           {title}
         </h3>
         {body && (
-          <p className="mb-0 mt-0 font-serif text-[13px] italic leading-[1.5] text-muted">
+          <p className="mb-0 mt-0 text-[13px] leading-[1.5] text-muted">
             {body}
           </p>
         )}

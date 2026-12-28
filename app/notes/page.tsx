@@ -3,7 +3,6 @@
 import { ChangeEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import { countChecks, getMarkdownHeadings, openHeadingSection } from '@/components/notes/markdown-outline';
 import Sheet from '@/components/notes/Sheet';
@@ -18,13 +17,12 @@ import Shelf from '@/components/notes/Shelf';
 import QuizShelf from '@/components/notes/QuizShelf';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import {
-  DOCS_KEY, READER_KEY, checksKey, dateLabel, downloadNote, draftKey, loadChecks, loadNotes,
+  DOCS_KEY, READER_KEY, checksKey, dateLabel, downloadNote, dropDraft, keepDraft, loadChecks, loadNotes, minutesFor, noteToPutBack, readDraft,
   readProgress, readSection, readStore, rememberReading, removeStore, sampleNote, scrollKey, titleFromMarkdown, unwrapFence, wordCount,
   writeStore, type CheckResult, type Note,
 } from '@/lib/notes/store';
-import { useCourses, useNotes, saveNote, deleteNoteOptimistic, deleteQuizOptimistic, setNoteChecksOptimistic, addNoteReadOptimistic } from '@/lib/data-hooks';
+import { useCourses, useNotes, saveNote, deleteNoteOptimistic, deleteQuizOptimistic, setNoteChecksOptimistic, setNoteStudyOptimistic, addNoteReadOptimistic } from '@/lib/data-hooks';
 import type { NoteRead, NoteSource, StudyNote } from '@/lib/data';
-import { minutesForNote, readingPace } from '@/lib/notes/reads';
 import { useReadThrough } from '@/lib/notes/use-read-through';
 
 /* The reader, the editor and focus mode carry react-markdown, KaTeX and Prism
@@ -225,8 +223,7 @@ function NotesContent() {
   const words = useMemo(() => wordCount(markdown), [markdown]);
   const totalChecks = useMemo(() => countChecks(markdown), [markdown]);
   const hasOwnTitle = /^\s*#\s+/.test(markdown);
-  const pace = useMemo(() => readingPace(stored), [stored]);
-  const minutes = active ? minutesForNote(active, words, pace) : 1;
+  const minutes = minutesFor(words);
   const minutesLeft = Math.round(minutes * (1 - progress));
   const index = notes.findIndex((n) => n.id === openId);
   const nextNote = index >= 0 && notes.length > 1 ? notes[(index + 1) % notes.length] : undefined;
@@ -280,10 +277,10 @@ function NotesContent() {
     if (!active) return;
     const mins = Math.max(1, Math.round(read.seconds / 60));
     addNoteReadOptimistic(active.stored, read)
-      .then(() => say(`Read through in ${mins} min on the clock. Kept for your pace.`))
-      .catch((cause) => say(cause instanceof Error && cause.message ? cause.message : 'That read-through didn’t save.'));
+      .then(() => say(`Read through in ${mins} min.`))
+      .catch((cause) => say(cause instanceof Error && cause.message ? cause.message : 'That reading time was not saved.'));
   }, [active, say]);
-  const timing = useReadThrough({ note: active, words, progress, enabled: ready && mode === 'read' && !focusing && placedId === openId, onRead });
+  useReadThrough({ note: active, words, progress, enabled: ready && mode === 'read' && !focusing && placedId === openId, onRead });
 
   useEffect(() => {
     if (mode !== 'read' || focusing) return;
@@ -375,16 +372,9 @@ function NotesContent() {
   // Seed the editor whenever the URL puts us in it.
   useEffect(() => {
     if (!ready || mode !== 'edit') return;
-    let pending: { target: string; text: string } | null = null;
-    try {
-      pending = JSON.parse(readStore(draftKey) || 'null');
-    } catch {
-      pending = null;
-    }
-    const target = writingNew ? 'new' : openId;
     const base = writingNew ? '' : active?.markdown ?? '';
     originalDraft.current = base;
-    const restored = pending && pending.target === target && pending.text.trim() ? pending.text : null;
+    const restored = readDraft(writingNew ? 'new' : openId);
     const frame = requestAnimationFrame(() => {
       setDraft(restored ?? base);
       if (restored) say('Picked up the draft you left open.');
@@ -396,10 +386,11 @@ function NotesContent() {
 
   useEffect(() => {
     if (!ready || mode !== 'edit') return;
+    const target = writingNew ? 'new' : openId;
     const timer = window.setTimeout(() => {
       if (draft.trim() && draft !== originalDraft.current)
-        writeStore(draftKey, JSON.stringify({ target: writingNew ? 'new' : openId, text: draft }));
-      else removeStore(draftKey);
+        keepDraft(target, draft);
+      else dropDraft(target);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [draft, mode, ready, writingNew, openId]);
@@ -416,7 +407,7 @@ function NotesContent() {
         markdown: text,
         source: writingNew || !active ? 'app' : undefined,
       });
-      removeStore(draftKey);
+      dropDraft(writingNew ? 'new' : openId);
       if (writingNew) writeStore(scrollKey(saved.id), '0');
       router.replace(`/notes?n=${encodeURIComponent(saved.id)}`);
     } catch (cause) {
@@ -424,19 +415,19 @@ function NotesContent() {
     } finally {
       setSaving(false);
     }
-  }, [active, draft, writingNew, router, saving, say]);
+  }, [active, draft, writingNew, openId, router, saving, say]);
 
   const cancelEdit = useCallback(() => {
     const kept = draft;
     const wasNew = writingNew;
     const from = openId;
-    removeStore(draftKey);
+    dropDraft(wasNew ? 'new' : from);
     router.replace(from && !wasNew ? `/notes?n=${encodeURIComponent(from)}` : '/notes');
     if (kept.trim() && kept !== originalDraft.current) {
       say('Changes set aside.', {
         label: 'Bring back',
         run: () => {
-          writeStore(draftKey, JSON.stringify({ target: wasNew ? 'new' : from, text: kept }));
+          keepDraft(wasNew ? 'new' : from, kept);
           router.push(wasNew ? '/notes?new=1' : `/notes?n=${encodeURIComponent(from)}&edit=1`);
         },
       });
@@ -488,15 +479,7 @@ function NotesContent() {
     say(`Deleted “${gone.title}”.`, {
       label: 'Undo',
       run: () => {
-        saveNote({
-          id: gone.id,
-          title: gone.title,
-          markdown: gone.markdown,
-          courseId: gone.courseId,
-          checks: gone.checks,
-          source: gone.source,
-          createdAt: gone.createdAt,
-        }).catch(() => say('It couldn’t be put back.'));
+        saveNote(noteToPutBack(gone)).catch(() => say('It couldn’t be put back.'));
       },
     });
   }, [notes, openId, router, say]);
@@ -514,7 +497,9 @@ function NotesContent() {
 
   const linkCourse = (courseId: string | null) => {
     if (!active) return;
-    saveNote({ id: active.id, title: active.title, markdown: active.markdown, courseId }).catch(() =>
+    // The course alone: the whole note from this screen's copy put back words
+    // that had been changed since it was read.
+    setNoteStudyOptimistic(active.id, { courseId }).catch(() =>
       say('The course didn’t save. Try again in a moment.'),
     );
   };
@@ -668,6 +653,15 @@ function NotesContent() {
     document.title = mode === 'edit' ? 'Writing - Akada' : active ? `${focusing ? 'Focus · ' : ''}${active.title} - Akada` : 'Study - Akada';
   }, [mode, active, focusing]);
 
+  const pickPen = (pen: 'trace' | 'highlight') => {
+    const on = reader.pen !== pen;
+    updateReader({ pen: on ? pen : 'off' });
+    // A finger scrolls the note and never draws, so a phone says what does.
+    if (on && document.documentElement.dataset.input === 'touch') {
+      say(pen === 'trace' ? 'Run a stylus along a line to light it up. A finger still scrolls.' : 'Run a stylus over words to mark them. A finger still scrolls.');
+    }
+  };
+
   /* ── Render ───────────────────────────────────────────────────────── */
   const showToc = mode === 'read' && !!active && (headings.length > 0 || totalChecks > 0);
   let body: React.ReactNode = null;
@@ -685,16 +679,16 @@ function NotesContent() {
           onSave={saveDraft}
           onCancel={cancelEdit}
           onOpenFile={() => fileRef.current?.click()}
+          onPrompt={() => setPromptOpen(true)}
         />
       </>
     );
   } else if (mode === 'read' && !active) {
     body = (
       <div className="empty">
-        <p className="standfirst">Not on this shelf</p>
-        <h1 className="screen-title">That note isn’t here.</h1>
-        <p className="lede">Notes are kept in the browser they were written in. It may live on another device.</p>
-        <button type="button" className="btn" onClick={() => go('')}>Back to notes</button>
+        <h1 className="screen-title">Note not found</h1>
+        <p className="lede">It may have been deleted.</p>
+        <button type="button" className="btn" onClick={() => go('')}>Back to Study</button>
       </div>
     );
   } else if (focusing && active && parts) {
@@ -734,9 +728,8 @@ function NotesContent() {
                   <span className="eyebrow" style={{ color: 'var(--ink-soft)' }}>{activeCourse.code}</span>
                 </span>
               )}
-              {active.source === 'mcp' ? 'From your assistant' : 'Edited'} {dateLabel(active.updatedAt)} · {words.toLocaleString()} words ·{' '}
-              {active.reads.length ? (active.reads.length === 1 ? `read in ${minutes} min last time` : `usually ${minutes} min, from ${active.reads.length} reads`) : pace.personal ? `~${minutes} min at your pace` : `${minutes} min read`}
-              {timing && <span className="timing"> · timing this read</span>}
+              {active.source === 'mcp' ? 'From Claude' : 'Edited'} {dateLabel(active.updatedAt)} · {words.toLocaleString()} words ·{' '}
+              {minutes} min read
             </p>
             <div className="actions">
               <button type="button" className="btn btn-ghost" onClick={() => go(`n=${encodeURIComponent(active.id)}&edit=1`)} title="Edit (E)">
@@ -746,31 +739,38 @@ function NotesContent() {
                 <Icon name="focus" size={16} />Focus
               </button>
               <StudyThis note={active} courses={courses} onSay={say} />
-              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'trace'} onClick={() => updateReader({ pen: reader.pen === 'trace' ? 'off' : 'trace' })} aria-label="Trace with a pen" title="Trace: a pen run along the lines lights them as you read (T)">
+              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'trace'} onClick={() => pickPen('trace')} aria-label="Pen trace" title="Trace: a pen run along the lines lights them as you read (T)">
                 <Icon name="trace" size={16} />
+                <span className="tool-word">Pen trace</span>
               </button>
-              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'highlight'} onClick={() => updateReader({ pen: reader.pen === 'highlight' ? 'off' : 'highlight' })} aria-label="Highlighter" title="Highlighter: run the pen over words to mark them, tap a mark to take it off (H)">
+              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'highlight'} onClick={() => pickPen('highlight')} aria-label="Pen mark" title="Highlighter: run the pen over words to mark them, tap a mark to take it off (H)">
                 <Icon name="highlight" size={16} />
+                <span className="tool-word">Pen mark</span>
               </button>
               {showToc && (
                 <button type="button" className="btn btn-ghost btn-icon toc-toggle" onClick={() => setContentsOpen(true)} aria-label="Contents" title="Contents">
                   <Icon name="contents" size={16} />
+                  <span className="tool-word">Contents</span>
                 </button>
               )}
               {sectionIds.length > 1 && (
-                <button type="button" className="btn btn-ghost btn-icon" onClick={foldAll} aria-label={allFolded ? 'Open every section' : 'Fold every section'} title={allFolded ? 'Open every section' : 'Fold every section'}>
+                <button type="button" className="btn btn-ghost btn-icon" onClick={foldAll} aria-label={allFolded ? 'Open all sections' : 'Close all sections'} title={allFolded ? 'Open all sections' : 'Close all sections'}>
                   <Icon name={allFolded ? 'unfold' : 'fold'} size={16} />
+                  <span className="tool-word">{allFolded ? 'Open all' : 'Close all'}</span>
                 </button>
               )}
-              <button type="button" className="btn btn-ghost btn-icon" onClick={copyMarkdown} aria-label="Copy markdown" title="Copy markdown">
+              <button type="button" className="btn btn-ghost btn-icon" onClick={copyMarkdown} aria-label="Copy the note" title="Copy the note">
                 <Icon name="copy" size={16} />
+                <span className="tool-word">Copy</span>
               </button>
-              <button type="button" className="btn btn-ghost btn-icon" onClick={() => downloadNote(active)} aria-label="Download .md" title="Download .md">
+              <button type="button" className="btn btn-ghost btn-icon" onClick={() => downloadNote(active)} aria-label="Download the note" title="Download the note">
                 <Icon name="download" size={16} />
+                <span className="tool-word">Download</span>
               </button>
               <div ref={readerRef} style={{ position: 'relative' }}>
-                <button type="button" className="btn btn-ghost btn-icon" onClick={() => setReaderOpen((o) => !o)} aria-expanded={readerOpen} aria-label="Text settings" title="Text settings">
-                  <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15 }}>Aa</span>
+                <button type="button" className="btn btn-ghost btn-icon" onClick={() => setReaderOpen((o) => !o)} aria-expanded={readerOpen} aria-label="Text size" title="Text size, column and course">
+                  <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15, lineHeight: '16px' }}>Aa</span>
+                  <span className="tool-word">Text size</span>
                 </button>
                 {readerOpen && (
                   <div className="popover" role="dialog" aria-label="Text settings">
@@ -801,12 +801,13 @@ function NotesContent() {
                         </div>
                       </div>
                     )}
-                    <p className="set-note">Paper and heading font follow Appearance in Settings.</p>
+                    <p className="set-note">You can change the paper and the heading font in Settings.</p>
                   </div>
                 )}
               </div>
               <button type="button" className="btn btn-ghost btn-icon" onClick={() => deleteNote(active.id)} aria-label="Delete note" title="Delete note">
                 <Icon name="trash" size={16} />
+                <span className="tool-word">Delete</span>
               </button>
             </div>
           </header>
@@ -824,10 +825,10 @@ function NotesContent() {
           </div>
           <footer className="note-end">
             <HandCheck size={22} />
-            <HandNote size={20} rotate={-2}>that’s the lot</HandNote>
+            <p className="next">The end</p>
             {nextNote && nextNote.id !== active.id && (
               <p className="next">
-                Next on the pile:{' '}
+                Next note:{' '}
                 <button type="button" className="btn btn-ghost" style={{ height: 32, fontStyle: 'normal' }} onClick={() => router.replace(`/notes?n=${encodeURIComponent(nextNote.id)}`)}>
                   {nextNote.title} →
                 </button>
@@ -858,18 +859,16 @@ function NotesContent() {
   } else if (notes.length === 0) {
     body = (
       <div className="empty">
-        <p className="standfirst">Nothing on the shelf yet</p>
         <h1 className="screen-title">Study</h1>
         <p className="lede">
-          A quiet place to read what you’re studying. Write a note, paste one in, drop a text file on the page, or <button type="button" className="link" onClick={() => claude.ask({ does: 'Claude writes a study note from what you give it and saves it straight onto this shelf.', prompt: notePrompt(null) })}>have Claude write one</button> straight onto this shelf.
+          No notes yet. Keep your study notes here. Write one, open a file, or <button type="button" className="link" onClick={() => claude.ask({ does: 'Claude writes a study note from what you give it and saves it in Akada.', prompt: notePrompt(null) })}>ask Claude to write one</button>.
         </p>
         <div className="row">
           <button type="button" className="btn btn-primary" onClick={() => go('new=1')}><Icon name="write" size={16} />New note</button>
           <button type="button" className="btn btn-dashed" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} />Open a file</button>
-          <button type="button" className="btn btn-ghost" onClick={() => setPromptOpen(true)}><Icon name="copy" size={16} />Prompt for an AI</button>
         </div>
         <div style={{ marginTop: 18 }}>
-          <button type="button" className="link" onClick={() => void addNotes([sampleNote()], 'Here’s a sample to read.', 'app')}>or read a sample note first</button>
+          <button type="button" className="link" onClick={() => void addNotes([sampleNote()], 'Here’s a sample to read.', 'app')}>Read a sample note</button>
         </div>
         <QuizShelf onDelete={(id, title) => setQuizToDelete({ id, title })} />
         <div className="keys" aria-label="Keyboard shortcuts">
@@ -888,8 +887,6 @@ function NotesContent() {
         onFocus={enterFocus}
         onDelete={deleteNote}
         onNew={() => go('new=1')}
-        onOpenFile={() => fileRef.current?.click()}
-        onPrompt={() => setPromptOpen(true)}
         onDeleteQuiz={(id, title) => setQuizToDelete({ id, title })}
       />
     );
@@ -900,7 +897,7 @@ function NotesContent() {
       <div className="notes">
         {loaded && !available && (
           <p className="standfirst" role="status" style={{ marginBottom: 16, color: 'var(--warn)' }}>
-            Notes aren’t set up in the database yet. Run the latest supabase/schema.sql once and they’ll save to your account.
+            Notes are not working right now. Please try again later.
           </p>
         )}
         <input ref={fileRef} type="file" accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain" multiple hidden onChange={onFileInput} />
