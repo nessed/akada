@@ -155,6 +155,19 @@ test('get_briefing joins the term into one read, on the app’s own rules', asyn
   assert.match(out.day_note, /time zone/);
 });
 
+test('get_briefing counts neither a skipped nor a merely ticked reading as due for recall', async () => {
+  const today = utcToday();
+  const tables = term(today);
+  const due = async () => read(await getBriefingTool(token, {}, fakeSupabase(tables) as never)).recall.due;
+  const before = await due();
+  const done = tables.tasks.find((t) => t.id === 'task-done')!;
+  tables.tasks.push(
+    { ...done, id: 'task-skip', title: 'Read Locke (1689)', completed_via: 'skip' },
+    { ...done, id: 'task-tick', title: 'Read Rousseau (1762)', completed_via: null },
+  );
+  assert.equal(await due(), before);
+});
+
 test('get_briefing still answers on a project without recall, weak points or quizzes', async () => {
   const today = utcToday();
   const tables = term(today);

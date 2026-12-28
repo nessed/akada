@@ -10,6 +10,7 @@ import {
   TASK_PAGES_MIN,
   TASK_WEIGHT_MAX,
   TASK_WEIGHT_MIN,
+  cleanCompletedVia,
   cleanKind,
   cleanPages,
   cleanRecallKey,
@@ -22,7 +23,7 @@ import {
   sanitizeRecallHistory,
 } from '@/lib/planner-safety';
 import type { Assessment, Course, RecallRecord, RecallSource, RecallVerdict, Task } from '@/lib/data/types';
-import { gradeProjection, gradeStanding, readingBacklog, readingRateDetail } from '@/lib/derive';
+import { gradeProjection, gradeStanding, isSkipped, readingBacklog, readingRateDetail } from '@/lib/derive';
 import {
   applyVerdict,
   looksLikeReading,
@@ -59,7 +60,7 @@ import { courseOrderKey, registerCourseTools } from './course-tools';
 import { registerNoteTools } from './notes-tools';
 import { registerQuizTools } from './quiz-tools';
 import { registerWeakPointTools } from './weak-point-tools';
-import { registerBriefingTool } from './briefing-tool';
+import { readNoteTimes, registerBriefingTool, toTask } from './briefing-tool';
 import { readCurrentSession, registerLiveTool } from './live-tool';
 import { SERVER_INSTRUCTIONS } from './instructions';
 import { registerPrompts } from './prompts';
@@ -535,6 +536,7 @@ export async function getWeeklyStats(
           priority: 'normal' as const,
           completed: true,
           completedAt: task.completed_at ?? null,
+          completedVia: cleanCompletedVia(task.completed_via),
           createdAt: '',
           pages: task.pages ?? null,
         })),
@@ -543,6 +545,8 @@ export async function getWeeklyStats(
     );
 
     const closed = (tasks ?? []).filter((task) => {
+      // Skipped is off the list without being done, here as in Stats.
+      if (cleanCompletedVia(task.completed_via) === 'skip') return false;
       // The day the tick fell on for the student, not in UTC: a reading
       // finished at 1am on a Monday belongs to the week the app puts it in.
       const at = typeof task.completed_at === 'string' ? new Date(task.completed_at) : null;
@@ -799,13 +803,16 @@ async function loadRecall(
   dayOf?: (instant: Date) => string,
 ) {
   if (!semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
-  const [coursesRead, tasksRead, recallRead] = await Promise.all([
+  const [coursesRead, tasksRead, recallRead, sessionsRead, notes] = await Promise.all([
     supabase.from('courses').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
     supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
     supabase.from('recall_items').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
+    supabase.from('sessions').select('task_id, duration_seconds').eq('user_id', token.userId).eq('semester_id', semesterId),
+    readNoteTimes(supabase, token.userId, tool),
   ]);
   if (coursesRead.error) return { ok: false, error: queryFailed(tool, 'courses read', coursesRead.error, 'Akada could not load courses.') } as const;
   if (tasksRead.error) return { ok: false, error: queryFailed(tool, 'tasks read', tasksRead.error, 'Akada could not load tasks.') } as const;
+  if (sessionsRead.error) return { ok: false, error: queryFailed(tool, 'sessions read', sessionsRead.error, 'Akada could not load study sessions.') } as const;
   const available = !recallRead.error;
   if (recallRead.error && !isMissingRecallTable(recallRead.error)) {
     return { ok: false, error: queryFailed(tool, 'recall read', recallRead.error, 'Akada could not load recall.') } as const;
@@ -820,24 +827,7 @@ async function loadRecall(
     weeklyGoalHours: Number(row.weekly_goal_hours ?? 0),
     createdAt: String(row.created_at ?? ''),
   }));
-  const tasks: Task[] = ((tasksRead.data ?? []) as Record<string, unknown>[]).map((row) => {
-    const measure = readTaskMeasure(row);
-    return {
-      id: String(row.id),
-      courseId: String(row.course_id ?? ''),
-      title: String(row.title ?? ''),
-      description: typeof row.description === 'string' ? row.description : '',
-      subtasks: readSubtasks(row.subtasks),
-      dueDate: (row.due_date as string | null) ?? null,
-      priority: row.priority === 'high' ? 'high' : 'normal',
-      completed: Boolean(row.completed),
-      completedAt: (row.completed_at as string | null) ?? null,
-      createdAt: String(row.created_at ?? ''),
-      kind: measure.kind,
-      weight: measure.weight,
-      pages: measure.pages,
-    };
-  });
+  const tasks: Task[] = ((tasksRead.data ?? []) as Record<string, unknown>[]).map(toTask);
   const records: RecallRecord[] = available
     ? ((recallRead.data ?? []) as Record<string, unknown>[]).map((row) => ({
         id: String(row.id),
@@ -852,6 +842,9 @@ async function loadRecall(
       }))
     : [];
 
+  // What a finished reading was worked by: a reading only ticked, or skipped,
+  // is not asked about, the same as in the app.
+  const sessions = ((sessionsRead.data ?? []) as Record<string, unknown>[]).map(taskTime);
   const byId = new Map<string, RecallCourse>(courses.map((c) => [c.id, { id: c.id, code: c.code, name: c.name }]));
   return {
     ok: true,
@@ -859,8 +852,13 @@ async function loadRecall(
     courses: byId,
     tasks,
     records,
-    reading: readRecall({ courses, tasks, records, today, dayOf }),
+    reading: readRecall({ courses, tasks, records, today, dayOf, sessions, notes }),
   } as const;
+}
+
+/** The time a session put on a task, which is all a pace or recall reads of it. */
+function taskTime(row: Record<string, unknown>) {
+  return { taskId: (row.task_id as string | null) ?? null, durationSeconds: Number(row.duration_seconds ?? 0) };
 }
 
 /** One kept thing as the connector states it: what, where, how it has gone, and when it is next. */
@@ -894,7 +892,7 @@ const GetRecallInput = z.object({
 });
 
 const GET_RECALL_DESCRIPTION =
-  'Read what the student is keeping in Akada to be asked about from memory: finished readings (which come in on their own), concepts and steps they chose to keep, and lines they wrote down after a sitting. Each comes with how the last few recalls went and when it is next due. Use this to quiz the student on what is actually due, most urgent first, rather than on whatever comes to mind: one thing at a time, wait for their attempt before saying anything about it, never show the answer or a worked example first, and afterwards record how each attempt went with record_recall. `include_not_due` adds everything else being kept, for questions like "what am I shaky on in MATH". ' +
+  'Read what the student is keeping in Akada to be asked about from memory: readings finished with time logged on them (which come in on their own), concepts and steps they chose to keep, and lines they wrote down after a sitting. Each comes with how the last few recalls went and when it is next due. Use this to quiz the student on what is actually due, most urgent first, rather than on whatever comes to mind: one thing at a time, wait for their attempt before saying anything about it, never show the answer or a worked example first, and afterwards record how each attempt went with record_recall. `include_not_due` adds everything else being kept, for questions like "what am I shaky on in MATH". ' +
   RECALL_DAY_WORDS +
   ' This tool never changes Akada data.';
 
@@ -1072,7 +1070,7 @@ const KeepForRecallInput = z.object({
 });
 
 const KEEP_FOR_RECALL_DESCRIPTION =
-  'Keep things in Akada for the student to be asked about from memory, at widening gaps and pulled forward before an exam in that course. Each item is one short line phrased as what the student should be able to produce with the book shut, e.g. "the three conditions for continuity at a point" or "Thucydides: what the Athenians argue at Melos", not a bare topic like "continuity". Use find_course first. Finished readings come into recall on their own and need nothing here. Pass `task_id` with `ticked_steps: true` to keep the ticked steps of a task that lists concepts the student has marked as ones they can do fresh; pass `task_id` alone to keep a whole finished task. Keep only what the student asked for or agreed to: recall asks about everything kept, and a list padded with trivia is a list they stop answering. Things already kept on the course are skipped, and a thing the student had let go comes back with the answers it already had.';
+  'Keep things in Akada for the student to be asked about from memory, at widening gaps and pulled forward before an exam in that course. Each item is one short line phrased as what the student should be able to produce with the book shut, e.g. "the three conditions for continuity at a point" or "Thucydides: what the Athenians argue at Melos", not a bare topic like "continuity". Use find_course first. A reading finished with time logged on it comes into recall on its own and needs nothing here; one that was only ticked off is kept with its `task_id`. Pass `task_id` with `ticked_steps: true` to keep the ticked steps of a task that lists concepts the student has marked as ones they can do fresh; pass `task_id` alone to keep a whole finished task. Keep only what the student asked for or agreed to: recall asks about everything kept, and a list padded with trivia is a list they stop answering. Things already kept on the course are skipped, and a thing the student had let go comes back with the answers it already had.';
 
 export async function keepForRecallTool(
   token: AuthenticatedToken,
@@ -1129,6 +1127,8 @@ export async function keepForRecallTool(
         }
       } else if (!task.completed) {
         return toolError('That task is not finished yet, so there is nothing to recall from it. Keep its ticked steps with ticked_steps: true, or keep it once it is done.');
+      } else if (isSkipped(task)) {
+        return toolError('That task was skipped, not done, so Akada will not ask about it. If the student did do it, tick it with complete_tasks first.');
       } else {
         // A reading written down twice is kept under one of its copies, which
         // may not be this one.
@@ -2059,12 +2059,13 @@ export async function getReadingBacklog(
     const today = day.today;
     if (by_date && by_date < today) return toolError(`${by_date} has already passed. Give a date from today on.`);
 
-    const [{ data: courses, error: coursesError }, { data: taskRows, error: tasksError }, { data: sessionRows, error: sessionsError }] = await Promise.all([
+    const [{ data: courses, error: coursesError }, { data: taskRows, error: tasksError }, { data: sessionRows, error: sessionsError }, notes] = await Promise.all([
       supabase.from('courses').select('id, code, name').eq('user_id', token.userId).eq('semester_id', semesterId),
       // `*` so a project without the kind/pages columns reads every row as a
       // plain task, which simply means no backlog, instead of failing.
       supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('sessions').select('task_id, duration_seconds').eq('user_id', token.userId).eq('semester_id', semesterId),
+      readNoteTimes(supabase, token.userId, 'get_reading_backlog'),
     ]);
     const readError = coursesError ?? tasksError ?? sessionsError;
     if (readError) {
@@ -2076,25 +2077,13 @@ export async function getReadingBacklog(
 
     const tasks: Task[] = ((taskRows ?? []) as Record<string, unknown>[])
       .filter((row) => byId.has(row.course_id as string))
-      .map((row) => ({
-        id: String(row.id),
-        courseId: String(row.course_id),
-        title: String(row.title ?? ''),
-        dueDate: (row.due_date as string | null) ?? null,
-        priority: row.priority === 'high' ? 'high' : 'normal',
-        completed: Boolean(row.completed),
-        completedAt: (row.completed_at as string | null) ?? null,
-        createdAt: String(row.created_at ?? ''),
-        ...readTaskMeasure(row),
-      }));
+      .map(toTask);
     // Pace is the student's across every course, the way the app reads it:
     // one course rarely has enough finished reading to say anything alone.
     const pace = readingRateDetail(
       tasks,
-      ((sessionRows ?? []) as Record<string, unknown>[]).map((row) => ({
-        taskId: (row.task_id as string | null) ?? null,
-        durationSeconds: Number(row.duration_seconds ?? 0),
-      })),
+      ((sessionRows ?? []) as Record<string, unknown>[]).map(taskTime),
+      notes,
     );
 
     const backlog = readingBacklog(tasks).filter((task) => !course_id || task.courseId === course_id);

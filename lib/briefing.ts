@@ -56,6 +56,11 @@ export interface BriefingInput {
    * folds it into the figures that count up but never into the pick.
    */
   live?: Session | null;
+  /**
+   * Time kept on notes read through under a task, which the pace beside the
+   * reading backlog counts on Today (and the length of a session does not).
+   */
+  notes?: { taskId: string | null; reads?: { seconds: number }[] | null }[];
   recall: RecallReading;
   /** False when the project has nowhere to store recall answers yet. */
   recallStored: boolean;
@@ -172,7 +177,7 @@ const COMING_LIMIT = 5;
 
 const hoursOf = (seconds: number) => Math.round((seconds / 3600) * 10) / 10;
 
-export function readBriefing({ today, courses, tasks, sessions, live, recall, recallStored, weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
+export function readBriefing({ today, courses, tasks, sessions, live, notes = [], recall, recallStored, weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
   const between = standing === 'between';
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const open = tasks.filter((t) => !t.completed);
@@ -284,6 +289,7 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
   });
 
   const backlog = readingBacklog(tasks);
+  const readingPace = readingRateDetail(tasks, logged, notes);
   const pages = backlog.reduce((acc, t) => acc + (t.pages || 0), 0);
 
   // The last four weeks and the last 28 days, which is what "how does this
@@ -343,9 +349,9 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
       readings: backlog.length,
       pages,
       withoutPages: backlog.filter((t) => !t.pages).length,
-      hours: Math.round((pages / pace.pagesPerHour) * 10) / 10,
-      pagesPerHour: pace.pagesPerHour,
-      measured: pace.measured,
+      hours: Math.round((pages / readingPace.pagesPerHour) * 10) / 10,
+      pagesPerHour: readingPace.pagesPerHour,
+      measured: readingPace.measured,
     },
     weakPoints: {
       available: weakPoints !== null,

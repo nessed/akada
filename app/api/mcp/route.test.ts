@@ -358,6 +358,8 @@ function recallFixtures(): Record<string, Row[]> {
     },
   ];
   base.recall_items = [];
+  // The reading was read on the clock, which is what brings it into recall.
+  base.sessions.push({ id: 'session-read', user_id: 'user-1', semester_id: 'sem-1', course_id: 'course-1', task_id: 'reading-1', date: '2026-09-10', duration_seconds: 2400, note: '' });
   return base;
 }
 
@@ -495,6 +497,33 @@ test('recall reads a finished reading on the student\'s own day, given their off
   assert.equal(await read(300), recallDay(-3), 'the day after, in Lahore');
 });
 
+test('get_recall asks about work that was done, not skipped or only ticked', async () => {
+  const tables = recallFixtures();
+  const [read] = tables.tasks;
+  tables.tasks.push(
+    { ...read, id: 'skipped', title: 'Read Waltz (1979)', completed_via: 'skip' },
+    { ...read, id: 'ticked', title: 'Read Keohane (1984)', completed_via: null },
+    { ...read, id: 'from-the-sheet', title: 'Read Carr (1939)', completed_via: 'session' },
+    { ...read, id: 'read-on-a-note', title: 'Read Gilpin (1981)', completed_via: null },
+  );
+  // Time on a skipped reading does not make it read.
+  tables.sessions.push({ ...tables.sessions.at(-1)!, id: 'session-skip', task_id: 'skipped' });
+  tables.notes = [{ id: 'note-1', user_id: 'user-1', task_id: 'read-on-a-note', reads: [{ seconds: 600, words: 2000, at: '2026-09-10T10:00:00Z' }] }];
+  const output = (await getRecallTool(TOKEN, { include_not_due: true, limit: 20 }, fakeSupabase(tables, { ...WITH_RECALL, notes: ['id', 'user_id', 'task_id', 'reads'] }))) as RecallOutput;
+  const keys = (output.structuredContent as { items: { key: string }[] }).items.map((item) => item.key).sort();
+  assert.deepEqual(keys, ['task:from-the-sheet', 'task:read-on-a-note', 'task:reading-1']);
+});
+
+test('get_weekly_stats leaves a skipped task out of the week', async () => {
+  const tables = fixtures();
+  const [done] = tables.tasks;
+  tables.tasks.push({ ...done, id: 'task-skipped', title: 'Read chapter 2', completed_via: 'skip' });
+  const output = (await getWeeklyStats(TOKEN, { week_offset: 0 }, fakeSupabase(tables))) as Reply;
+  const body = output.structuredContent as { totals: { tasks_completed: number }; tasks_completed: { title: string }[] };
+  assert.equal(body.totals.tasks_completed, 1);
+  assert.deepEqual(body.tasks_completed.map((task) => task.title), ['Read chapter 1']);
+});
+
 test('keep_for_recall brings back a step that was let go, with the answers it had', async () => {
   const tables = recallFixtures();
   tables.recall_items.push({
@@ -532,6 +561,7 @@ test('keep_for_recall treats the second copy of a reading as the reading already
     title: 'Angell (1912) — done with Claude',
     completed_at: '2026-09-12T10:00:00.000Z',
   });
+  tables.sessions.push({ ...tables.sessions.at(-1)!, id: 'session-read-2', task_id: 'reading-2' });
   const output = (await keepForRecallTool(
     TOKEN,
     { course_id: 'course-1', task_id: 'reading-2', ticked_steps: false },
@@ -540,6 +570,12 @@ test('keep_for_recall treats the second copy of a reading as the reading already
   assert.ok(!output.isError, `expected success, got: ${JSON.stringify(output)}`);
   assert.match((output.structuredContent as { message: string }).message, /already being kept/);
   assert.equal(tables.recall_items.length, 0, 'no second row for the same reading');
+
+  // Skipped, there is nothing to ask for, and saying it was kept would be wrong.
+  tables.tasks.push({ ...tables.tasks[0], id: 'reading-3', title: 'Read Waltz (1979)', completed_via: 'skip' });
+  const skipped = (await keepForRecallTool(TOKEN, { course_id: 'course-1', task_id: 'reading-3', ticked_steps: false }, fakeSupabase(tables, WITH_RECALL))) as RecallOutput;
+  assert.ok(skipped.isError);
+  assert.equal(tables.recall_items.length, 0);
 });
 
 /* ── A sitting with a practice score ─────────────────────────────────── */
@@ -1094,6 +1130,20 @@ test('get_reading_backlog times the backlog at the pace the student has shown', 
   assert.deepEqual(body.totals, { readings: 2, pages: 45, hours: 1.5, without_pages: 1 });
   assert.equal(body.days_left, 5);
   assert.deepEqual(body.undated, { readings: 1, pages: 30, hours: 1, without_pages: 0 });
+});
+
+test('get_reading_backlog leaves skipped pages out of the pace', async () => {
+  const db = gradedFixtures();
+  const done = ['one', 'two', 'three'];
+  db.tasks = [
+    ...done.map((id) => reading(id, { completed: true, pages: 30, completed_via: null })),
+    reading('skipped', { completed: true, pages: 300, completed_via: 'skip' }),
+    reading('next', { pages: 30 }),
+  ];
+  db.sessions = [...done, 'skipped'].map((task_id, i) => ({ id: `s${i}`, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, task_id, date: inDays(-3), duration_seconds: 3600, note: '' }));
+  const output = (await getReadingBacklog(TOKEN, {}, fakeSupabase(db, GRADED_SCHEMA))) as Reply;
+  const pace = output.structuredContent!.pace as { based_on: Row };
+  assert.deepEqual(pace.based_on, { pages_read: 90, hours_logged: 3 });
 });
 
 test('get_reading_backlog does not call the default rate the student’s pace', async () => {
