@@ -5,6 +5,7 @@ import { cleanChecks, extractChecks, type CheckResult } from '@/lib/notes/checks
 import { NOTE_MARKDOWN_MAX, NOTE_TITLE_MAX, cleanNoteMarkdown, cleanNoteTitle } from '@/lib/notes/limits';
 import { mcpSupabase, siteUrl } from './_shared';
 import {
+  COURSE_NOT_THEIRS,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -117,7 +118,7 @@ async function checkCourse(tool: string, token: AuthenticatedToken, supabase: Mc
     .eq('user_id', token.userId)
     .maybeSingle();
   if (error) return { ok: false as const, error: queryFailed(tool, 'course lookup', error, 'Akada could not look up that course.') };
-  if (!data) return { ok: false as const, error: toolError('That course is not one of the student’s. Find it with find_course and use the id it returns.') };
+  if (!data) return { ok: false as const, error: toolError(COURSE_NOT_THEIRS) };
   return { ok: true as const, course: data as CourseRef };
 }
 

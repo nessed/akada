@@ -289,6 +289,10 @@ function briefingTerm(row: Record<string, unknown> | undefined, tasks: Task[], t
   };
 }
 
+/** An account with nothing in it. Without this it read as a student with no loose ends. */
+const EMPTY_AKADA =
+  'Akada is empty: no courses yet. Ask which courses the student is taking, add them with add_courses, then offer to read their outlines.';
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -300,7 +304,11 @@ export function briefingSuggestions(b: Briefing, term: BriefingTerm | null = nul
   const out: string[] = [];
 
   const between = term?.standing === 'between';
-  if (term && between) {
+  if (b.week.courses.length === 0) {
+    // What a term with nothing in it is doing is beside the point, and
+    // add_courses moves one that has ended on by itself.
+    out.push(EMPTY_AKADA);
+  } else if (term && between) {
     out.push(`${term.label} ended on ${term.end_date}, so nothing in it is owed: do not plan study, chase a weekly goal or raise its open tasks as overdue. ${term.next.label} runs ${term.next.start_date} to ${term.next.end_date}; the student starts it in Akada under Settings, Term, and picks their courses there.`);
   } else if (term?.standing === 'before') {
     out.push(`${term.label} starts on ${term.start_date}. Getting outlines in is useful now; hours are not owed yet.`);
@@ -527,7 +535,7 @@ export async function getBriefingTool(
   try {
     const settings = await readStudentSettings(token, supabase);
     if (!settings.semesterId) {
-      return result({ schema_version: 'akada.briefing.v1', message: NO_TERM });
+      return result({ schema_version: 'akada.briefing.v1', message: NO_TERM, suggestions: [EMPTY_AKADA] });
     }
     const semesterId = settings.semesterId;
     const day = studentDay({ timeZone: settings.timeZone, dayEndingHour: settings.dayEndingHour });

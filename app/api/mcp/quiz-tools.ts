@@ -4,6 +4,7 @@ import { FEEDBACK_MAX, LETTERS, bestSitting, QUIZ_FORMAT_RULES, QUIZ_TEXT_MAX, c
 import type { QuizWrittenMark } from '@/lib/data/types';
 import { mcpSupabase } from './_shared';
 import {
+  COURSE_NOT_THEIRS,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -166,7 +167,7 @@ export async function sendQuizTool(
     if (courseId) {
       const { data, error } = await supabase.from('courses').select('id').eq('id', courseId).eq('user_id', token.userId).maybeSingle();
       if (error) return queryFailed('send_quiz', 'course lookup', error, 'Akada could not look up that course.');
-      if (!data) return toolError('That course is not one of the student’s. Find it with find_course and use the id it returns.');
+      if (!data) return toolError(COURSE_NOT_THEIRS);
     }
 
     const { data, error } = await supabase

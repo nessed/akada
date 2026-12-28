@@ -41,8 +41,10 @@ import { compareCourseOrder } from '@/lib/data/course-order';
 import { compareTaskOrder } from '@/lib/data/task-order';
 import { checkResource, MCP_SCOPES, mcpSupabase, originFor, readStudentSettings, startRead } from './_shared';
 import {
+  COURSE_NOT_IN_TERM,
   describeFailure,
   isMissingTable,
+  NO_COURSES,
   NO_TERM,
   result,
   toolCrashed,
@@ -284,7 +286,7 @@ async function loadOwnCourse(
     .maybeSingle();
   if (error) return { ok: false, error: queryFailed(tool, 'course lookup', error, 'Akada could not look up that course.') } as const;
   if (!data) {
-    return { ok: false, error: toolError('That course is not in your active Akada semester. Find the course again with find_course and use the id it returns.') } as const;
+    return { ok: false, error: toolError(COURSE_NOT_IN_TERM) } as const;
   }
   const row = data as Record<string, unknown>;
   return {
@@ -478,7 +480,7 @@ export async function getWeeklyStats(
       .order('code');
     if (coursesError) return queryFailed('get_weekly_stats', 'courses read', coursesError, 'Akada could not load courses.');
     if (course_id && !(courses ?? []).some((course) => course.id === course_id)) {
-      return toolError('That course is not available in your active Akada semester.');
+      return toolError(COURSE_NOT_IN_TERM);
     }
 
     const [{ data: sessions, error: sessionsError }, { data: tasks, error: tasksError }] = await sessionsAndTasks;
@@ -626,7 +628,7 @@ export async function createTasks(
     // A missing row and a failed query are different problems. Only the
     // second one has a cause worth reporting.
     if (courseError) return queryFailed('create_tasks', 'course lookup', courseError, 'Akada could not look up that course.');
-    if (!course) return toolError('That course is not available in your active Akada semester. Find the course again first.');
+    if (!course) return toolError(COURSE_NOT_IN_TERM);
 
     const { data: existing, error: existingError } = await supabase
       .from('tasks')
@@ -906,7 +908,7 @@ export async function getRecallTool(
     const loaded = await loadRecall('get_recall', token, supabase, settings.semesterId, days.today, days.dayOf);
     if (!loaded.ok) return loaded.error;
     if (course_id && !loaded.courses.has(course_id)) {
-      return toolError('That course is not in your active Akada semester. Find the course again with find_course and use the id it returns.');
+      return toolError(COURSE_NOT_IN_TERM);
     }
     const { reading, courses } = loaded;
     const inScope = (state: RecallState) => !course_id || state.courseId === course_id;
@@ -1084,7 +1086,7 @@ export async function keepForRecallTool(
     if (!loaded.available) return toolError(RECALL_NOT_STORED);
     const course = loaded.courses.get(course_id);
     if (!course) {
-      return toolError('That course is not in your active Akada semester. Find the course again with find_course and use the id it returns.');
+      return toolError(COURSE_NOT_IN_TERM);
     }
 
     // The same rule the app keeps: keeping a thing that is already kept does
@@ -1228,7 +1230,7 @@ export async function logStudySession(
       .eq('semester_id', semesterId)
       .maybeSingle();
     if (courseError) return queryFailed('log_study_session', 'course lookup', courseError, 'Akada could not look up that course.');
-    if (!course) return toolError('That course is not available in your active Akada semester. Find the course again first.');
+    if (!course) return toolError(COURSE_NOT_IN_TERM);
 
     // A task from another course would be accepted by the database and
     // then read back as time spent on the wrong thing, because
@@ -1804,7 +1806,7 @@ export async function reorderCourses(
     const byId = new Map(rows.map((row) => [String(row.id), row]));
     const missing = course_ids.filter((id) => !byId.has(id));
     if (missing.length > 0) {
-      return toolError(`${missing.length === course_ids.length ? 'No' : 'Not every'} course in that request is in your active Akada semester. Find the courses again with find_course and use the ids it returns.`);
+      return toolError(`${missing.length === course_ids.length ? 'No' : 'Not every'} course in that request is in your active Akada semester. find_course lists the ones that are.`);
     }
     const named = new Set(course_ids);
     const order = [...course_ids.map((id) => byId.get(id)!), ...rows.filter((row) => !named.has(String(row.id)))];
@@ -1998,7 +2000,7 @@ export async function listStudySessions(
       .eq('semester_id', semesterId);
     if (coursesError) return queryFailed('list_study_sessions', 'courses read', coursesError, 'Akada could not load courses.');
     const byId = new Map((courses ?? []).map((course) => [course.id as string, course]));
-    if (course_id && !byId.has(course_id)) return toolError('That course is not available in your active Akada semester.');
+    if (course_id && !byId.has(course_id)) return toolError(COURSE_NOT_IN_TERM);
 
     const { data, error } = await sessionsRead;
     if (error) return queryFailed('list_study_sessions', 'sessions read', error, 'Akada could not load study sessions.');
@@ -2076,7 +2078,7 @@ export async function getReadingBacklog(
       return queryFailed('get_reading_backlog', step, readError, 'Akada could not load the reading list.');
     }
     const byId = new Map((courses ?? []).map((course) => [course.id as string, course]));
-    if (course_id && !byId.has(course_id)) return toolError('That course is not available in your active Akada semester.');
+    if (course_id && !byId.has(course_id)) return toolError(COURSE_NOT_IN_TERM);
 
     const tasks: Task[] = ((taskRows ?? []) as Record<string, unknown>[])
       .filter((row) => byId.has(row.course_id as string))
@@ -2219,6 +2221,7 @@ export function createServer(token: AuthenticatedToken) {
           .eq('semester_id', semesterId)
           .order('code');
         if (error) return queryFailed('find_course', 'courses read', error, 'Akada could not load courses.');
+        if ((data ?? []).length === 0) return result({ courses: [], message: NO_COURSES });
         const needle = normalize(query);
         const courses = (data ?? [])
           .filter((course) => normalize(`${course.code} ${course.name}`).includes(needle))
@@ -2290,7 +2293,7 @@ export function createServer(token: AuthenticatedToken) {
           .eq('semester_id', semesterId);
         if (courseError) return queryFailed('get_tasks', 'courses read', courseError, 'Akada could not load courses.');
         const allowed = new Map((courses ?? []).map((course) => [course.id, course]));
-        if (course_id && !allowed.has(course_id)) return toolError('That course is not available in your active Akada semester.');
+        if (course_id && !allowed.has(course_id)) return toolError(COURSE_NOT_IN_TERM);
         const { data, error } = await tasksRead;
         if (error) return queryFailed('get_tasks', 'tasks read', error, 'Akada could not load tasks.');
         const rows = (data ?? []) as Record<string, unknown>[];
@@ -2344,6 +2347,7 @@ export function createServer(token: AuthenticatedToken) {
             ...(tasks.length > shown.length ? { matching: tasks.length } : {}),
             ...(sort !== 'due' ? { sort } : {}),
           },
+          ...((courses ?? []).length === 0 ? { message: NO_COURSES } : {}),
         }));
       } catch (cause) {
         return toolCrashed('get_tasks', cause);
@@ -2401,6 +2405,7 @@ export function createServer(token: AuthenticatedToken) {
               course: courseById.get(session.course_id) ?? null,
             };
           }),
+          ...(ordered.length === 0 ? { message: NO_COURSES } : {}),
         });
       } catch (cause) {
         return toolCrashed('get_overview', cause);
@@ -2642,7 +2647,7 @@ export function createServer(token: AuthenticatedToken) {
           return queryFailed('get_focus_pattern', sessionsError ? 'sessions read' : 'courses read', readError, 'Akada could not load that window.');
         }
         if (course_id && !(courses ?? []).some((course) => course.id === course_id)) {
-          return toolError('That course is not available in your active Akada semester.');
+          return toolError(COURSE_NOT_IN_TERM);
         }
 
         const rows = (sessions ?? []) as Record<string, unknown>[];
@@ -2895,7 +2900,7 @@ export function createServer(token: AuthenticatedToken) {
           .maybeSingle();
         if (courseError) return queryFailed('delete_course', 'course lookup', courseError, 'Akada could not look up that course.');
         if (!course) {
-          return toolError('That course is not available in your active Akada semester. Find the course again first.');
+          return toolError(COURSE_NOT_IN_TERM);
         }
 
         const { error: sessionsError } = await supabase

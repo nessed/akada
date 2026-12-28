@@ -1150,3 +1150,14 @@ test('a project without the clock columns still dates in UTC, as before', async 
   assert.ok(!output.isError, JSON.stringify(output));
   assert.equal(tables.sessions.at(-1)!.date, new Date().toISOString().slice(0, 10));
 });
+
+test('a course that is not there points to add_courses as well as find_course', async () => {
+  const tables = fixtures();
+  const ask = async () => {
+    const input = { course_id: 'nope', tasks: [{ title: 'Read ch 1', priority: 'normal' as const, kind: 'reading' as const }] };
+    return ((await createTasks(TOKEN, input, fakeSupabase(tables))) as CreateOutput).content?.[0].text ?? '';
+  };
+  assert.match(await ask(), /find_course lists the ones that are; add_courses adds a new one/);
+  tables.user_settings = [];
+  assert.match(await ask(), /no term in Akada yet.*add_courses sets up the term/);
+});

@@ -235,7 +235,8 @@ simply has no clock and keeps dating in UTC, as it always did.
     length over 28 days, the last four weeks' hours, and practice paper
     scores per course. So advice is sized to how the student actually works.
   - `suggestions`: up to eight loose ends, most costly first, each naming the
-    tool that deals with it.
+    tool that deals with it. An account with no courses gets one line first,
+    saying it is empty and that `add_courses` fills it.
   - `day_known_from` is `device` when the stored clock was used, `utc` when
     there is none yet (with a `day_note` saying so).
 - A project without the recall, weak points or quizzes tables still gets a

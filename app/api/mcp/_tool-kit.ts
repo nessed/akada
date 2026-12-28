@@ -11,15 +11,26 @@ import { siteUrl, type mcpSupabase } from './_shared';
 
 /**
  * What a tool says when the student connected Claude before setting Akada
- * up. "No active semester is set" sent them nowhere: Claude cannot make a
- * term or a course, so it has to say where that is done, and with what.
+ * up. It names the tool that fixes it, and the app for a connection that may
+ * only read, which is not offered that tool.
  */
 export const NO_TERM =
-  `This student has not set up a term in Akada yet, so there are no courses to read or write. That is done in the app, not here: ask them to open ${SITE_URL}, pick their courses and check the term dates (about two minutes), then say when it is done and try again.`;
+  `This student has no term in Akada yet, so there are no courses. Ask which courses they are taking, then add_courses sets up the term and the courses together. They can also do it themselves at ${SITE_URL}.`;
 
-/** A course_id that is not a course in the term Akada is on. */
+/** A term with nothing in it, which reads as an empty list with no reason. */
+export const NO_COURSES = 'No courses in Akada yet. Add them with add_courses.';
+
+/**
+ * A course_id that is not a course in the term Akada is on. Names both ways
+ * out: "find the course again" alone goes round in a circle when the student
+ * has no courses to find.
+ */
 export const COURSE_NOT_IN_TERM =
   'That course is not in the student’s term. find_course lists the ones that are; add_courses adds a new one.';
+
+/** The same for notes, quizzes and weak points, which any term's course will do for. */
+export const COURSE_NOT_THEIRS =
+  'That course is not one of the student’s. find_course lists theirs; add_courses adds a new one.';
 
 export type AuthenticatedToken = ReturnType<typeof readAccessToken>;
 export type McpSupabaseClient = ReturnType<typeof mcpSupabase>;

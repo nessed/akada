@@ -11,6 +11,7 @@ import {
 } from '@/lib/weak-points';
 import { mcpSupabase } from './_shared';
 import {
+  COURSE_NOT_THEIRS,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -125,7 +126,7 @@ export async function recordWeakPointsTool(
   try {
     const course = await supabase.from('courses').select('id, code').eq('id', course_id).eq('user_id', token.userId).maybeSingle();
     if (course.error) return queryFailed('record_weak_points', 'course lookup', course.error, 'Akada could not look up that course.');
-    if (!course.data) return toolError('That course is not one of the student’s. Find it with find_course and use the id it returns.');
+    if (!course.data) return toolError(COURSE_NOT_THEIRS);
     if (quiz_id) {
       const { data, error } = await supabase.from('quizzes').select('id, course_id').eq('id', quiz_id).eq('user_id', token.userId).maybeSingle();
       if (error) return queryFailed('record_weak_points', 'quiz lookup', error, 'Akada could not look up that quiz.');

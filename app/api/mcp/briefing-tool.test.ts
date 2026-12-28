@@ -434,3 +434,21 @@ test('get_briefing asks nothing of a term that is over', async () => {
   assert.equal(out.past_exams.count, 1);
   assert.equal(out.overdue.tasks.some((t: { kind: string }) => t.kind === 'exam'), false);
 });
+
+test('an empty account is told what it is missing first, with or without a term', async () => {
+  const none = read(await getBriefingTool(token, {}, fakeSupabase({ user_settings: [] }) as never));
+  assert.match(none.suggestions[0], /no courses yet.*add_courses/);
+  assert.match(none.message, /add_courses sets up the term and the courses together/);
+
+  const today = utcToday();
+  const tables = { ...term(today), courses: [], tasks: [], sessions: [], weak_points: [], quizzes: [] };
+  for (const semesters of [[], [{ id: TERM, user_id: 'user-1', label: 'Fall 2026', start_date: '2025-08-31', end_date: shiftDate(today, -3) }]]) {
+    const out = read(await getBriefingTool(token, {}, fakeSupabase({ ...tables, semesters }) as never));
+    assert.match(out.suggestions[0], /Akada is empty: no courses yet/);
+    // An ended term with nothing in it is not raised beside that.
+    assert.ok(!out.suggestions.some((s: string) => /ended on/.test(s)));
+  }
+  // And nobody with courses is told their Akada is empty.
+  const full = read(await getBriefingTool(token, {}, fakeSupabase(term(today)) as never));
+  assert.ok(!full.suggestions.some((s: string) => /Akada is empty/.test(s)));
+});
