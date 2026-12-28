@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { SITE_URL } from '@/lib/site-url';
 import type { readAccessToken } from '@/lib/mcp-auth';
 import { siteUrl, type mcpSupabase } from './_shared';
@@ -31,6 +32,16 @@ export const COURSE_NOT_IN_TERM =
 /** The same for notes, quizzes and weak points, which any term's course will do for. */
 export const COURSE_NOT_THEIRS =
   'That course is not one of the student’s. find_course lists theirs; add_courses adds a new one.';
+
+/**
+ * An id a tool takes. Checked here rather than by `z.uuid()`, which also
+ * prints its whole pattern into the tool list: about 200 characters a time,
+ * some fifty times over, sent with every conversation. What reaches Claude is
+ * a plain string, and a made-up id is still refused, in words it can act on.
+ */
+const UUID = z.uuid();
+export const idParam = () =>
+  z.string().refine((value) => UUID.safeParse(value).success, 'That is not an Akada id. Use an id from a read, such as find_course or get_tasks.');
 
 export type AuthenticatedToken = ReturnType<typeof readAccessToken>;
 export type McpSupabaseClient = ReturnType<typeof mcpSupabase>;

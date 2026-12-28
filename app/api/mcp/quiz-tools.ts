@@ -5,6 +5,7 @@ import type { QuizWrittenMark } from '@/lib/data/types';
 import { mcpSupabase } from './_shared';
 import {
   COURSE_NOT_THEIRS,
+  idParam,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -104,23 +105,23 @@ async function refsFor(supabase: McpSupabaseClient, userId: string, rows: QuizRo
 
 export const SendQuizInput = z.object({
   quiz: z.string().trim().min(1).max(QUIZ_TEXT_MAX),
-  course_id: z.string().uuid().optional(),
-  task_id: z.string().uuid().optional(),
-  note_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
+  task_id: idParam().optional(),
+  note_id: idParam().optional(),
   timer_minutes: z.number().int().min(1).max(180).optional(),
 });
 
 export const ListQuizzesInput = z.object({
-  course_id: z.string().uuid().optional(),
-  task_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
+  task_id: idParam().optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
 
-export const GetQuizInput = z.object({ quiz_id: z.string().uuid() });
-export const DeleteQuizInput = z.object({ quiz_id: z.string().uuid() });
+export const GetQuizInput = z.object({ quiz_id: idParam() });
+export const DeleteQuizInput = z.object({ quiz_id: idParam() });
 
 export const GradeQuizInput = z.object({
-  quiz_id: z.string().uuid(),
+  quiz_id: idParam(),
   attempt_at: z.string().max(64).optional(),
   grades: z
     .array(z.object({ number: z.number().int().min(1).max(50), score: z.number().min(0).max(20), feedback: z.string().trim().max(FEEDBACK_MAX) }))

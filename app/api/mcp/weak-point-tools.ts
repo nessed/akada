@@ -12,6 +12,7 @@ import {
 import { mcpSupabase } from './_shared';
 import {
   COURSE_NOT_THEIRS,
+  idParam,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -99,22 +100,22 @@ const WeakPointItem = z.object({
 });
 
 export const RecordWeakPointsInput = z.object({
-  course_id: z.string().uuid(),
-  quiz_id: z.string().uuid().optional(),
-  task_id: z.string().uuid().optional(),
+  course_id: idParam(),
+  quiz_id: idParam().optional(),
+  task_id: idParam().optional(),
   items: z.array(WeakPointItem).min(1).max(30),
 });
 
 export const GetWeakPointsInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   status: z.enum(['open', 'fixed', 'all']).default('open'),
   section: z.string().trim().max(WEAK_POINT_REF_MAX).optional().describe('Only this section and the ones under it: "1" takes 1.3.'),
   limit: z.number().int().min(1).max(200).default(50),
 });
 
-export const WeakPointIdInput = z.object({ id: z.string().uuid() });
+export const WeakPointIdInput = z.object({ id: idParam() });
 
-export const DeleteWeakPointsInput = z.object({ ids: z.array(z.string().uuid()).min(1).max(200) });
+export const DeleteWeakPointsInput = z.object({ ids: z.array(idParam()).min(1).max(200) });
 
 /* ── Tools ──────────────────────────────────────────────────────────── */
 

@@ -43,6 +43,7 @@ import { checkResource, MCP_SCOPES, mcpSupabase, originFor, readStudentSettings,
 import {
   COURSE_NOT_IN_TERM,
   describeFailure,
+  idParam,
   isMissingTable,
   NO_COURSES,
   NO_TERM,
@@ -591,7 +592,7 @@ export async function getWeeklyStats(
 }
 
 const CreateTasksInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   tasks: z.array(z.object({
     title: z.string().trim().min(1).max(160),
     due_date: z.string().regex(DATE, 'Use YYYY-MM-DD.').nullable().optional(),
@@ -884,7 +885,7 @@ function recallOut(state: RecallState, course: RecallCourse | undefined) {
 }
 
 const GetRecallInput = z.object({
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
   include_not_due: z.boolean().default(false),
   limit: z.number().int().min(1).max(50).default(20),
   ...RecallDay,
@@ -1062,9 +1063,9 @@ export async function recordRecallTool(
 }
 
 const KeepForRecallInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   items: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
-  task_id: z.string().uuid().optional(),
+  task_id: idParam().optional(),
   ticked_steps: z.boolean().default(false),
 });
 
@@ -1193,10 +1194,10 @@ export async function keepForRecallTool(
 }
 
 const LogStudySessionInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   duration_minutes: z.number().int().min(1).max(Math.floor(MAX_SESSION_SECONDS / 60)),
   date: z.string().regex(DATE, 'Use YYYY-MM-DD.').optional(),
-  task_id: z.string().uuid().optional(),
+  task_id: idParam().optional(),
   note: z.string().trim().max(SESSION_NOTE_MAX).optional(),
   break_minutes: z.number().int().min(0).max(Math.floor(MAX_SESSION_SECONDS / 60)).optional(),
   // Taken loosely and checked by cleanScore below, so a score that does
@@ -1306,7 +1307,7 @@ export async function logStudySession(
 }
 
 const UpdateStudySessionInput = z.object({
-  session_id: z.string().uuid(),
+  session_id: idParam(),
   // The same ceiling log_study_session takes, so a note fixed here and a
   // note written with the sitting cannot differ in shape. Empty clears it.
   note: z.string().trim().max(SESSION_NOTE_MAX),
@@ -1435,7 +1436,7 @@ function noSchemeYet(code: string, pending: boolean) {
 }
 
 const RecordGradeInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   grades: z
     .array(
       z.object({
@@ -1528,7 +1529,7 @@ export async function recordGrade(
 }
 
 const GetGradeProjectionInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   target_percent: z
     .number()
     .min(0)
@@ -1659,7 +1660,7 @@ export async function getGradeProjection(
 // ---- Deleting ----
 
 const DeleteTasksInput = z.object({
-  task_ids: z.array(z.string().uuid()).min(1).max(MAX_TASKS_PER_REQUEST),
+  task_ids: z.array(idParam()).min(1).max(MAX_TASKS_PER_REQUEST),
 });
 
 const DELETE_TASKS_DESCRIPTION =
@@ -1703,7 +1704,7 @@ export async function deleteTasks(
 }
 
 const DeleteStudySessionInput = z.object({
-  session_id: z.string().uuid(),
+  session_id: idParam(),
 });
 
 const DELETE_STUDY_SESSION_DESCRIPTION =
@@ -1769,7 +1770,7 @@ const MAX_COURSES_PER_REORDER = 40;
 
 const ReorderCoursesInput = z.object({
   course_ids: z
-    .array(z.string().uuid())
+    .array(idParam())
     .min(1)
     .max(MAX_COURSES_PER_REORDER)
     .describe('Courses in the order they should go, first to last. Any course left out keeps its place after these.'),
@@ -1828,9 +1829,9 @@ export async function reorderCourses(
 const MAX_TASKS_PER_REORDER = 200;
 
 const ReorderTasksInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   task_ids: z
-    .array(z.string().uuid())
+    .array(idParam())
     .min(1)
     .max(MAX_TASKS_PER_REORDER)
     .describe('Open tasks of that course, in the order they should go, first to last. Any open task left out keeps its place after these.'),
@@ -1916,7 +1917,7 @@ export async function reorderTasks(
 const MAX_SESSIONS_PER_READ = 200;
 
 const ListStudySessionsInput = z.object({
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
   from: z.string().regex(DATE, 'Use YYYY-MM-DD.').optional().describe('Only sessions on or after this date, the student’s own calendar day.'),
   to: z.string().regex(DATE, 'Use YYYY-MM-DD.').optional().describe('Only sessions on or before this date, the student’s own calendar day. For "before the 10th", pass the 9th.'),
   limit: z.number().int().min(1).max(MAX_SESSIONS_PER_READ).default(50),
@@ -2033,7 +2034,7 @@ export async function listStudySessions(
 const MAX_BACKLOG_ROWS = 50;
 
 const GetReadingBacklogInput = z.object({
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
   by_date: z
     .string()
     .regex(DATE, 'Use YYYY-MM-DD.')
@@ -2199,7 +2200,7 @@ export function createServer(token: AuthenticatedToken) {
       title: 'Read Akada tasks',
       description: 'Read the signed-in student’s active-semester tasks, soonest due first. Optionally narrow to a course, include completed tasks, or filter: `due_after` and `due_before` (both inclusive, YYYY-MM-DD) for "what is due this week", `priority`, and `kind` (exam, reading or task) for "when are my midterms". A date filter leaves out tasks with no due date. `sort` picks the order: `due` (default, soonest first, undated last), `priority` (high priority first, then soonest due, the app’s "what matters" order), `newest` (most recently added first), or `mine` (the order the student arranged: course by course in their course order, each course’s tasks as they dragged them or reorder_tasks placed them). `limit` caps how many come back after sorting; `meta.matching` says how many matched before it. This tool never changes Akada data.',
       inputSchema: z.object({
-        course_id: z.string().uuid().optional(),
+        course_id: idParam().optional(),
         include_completed: z.boolean().default(false),
         due_after: z.string().regex(DATE, 'Use YYYY-MM-DD.').optional().describe('Only tasks due on or after this date.'),
         due_before: z.string().regex(DATE, 'Use YYYY-MM-DD.').optional().describe('Only tasks due on or before this date.'),
@@ -2384,7 +2385,7 @@ export function createServer(token: AuthenticatedToken) {
       description: 'Change tasks that already exist in the signed-in student’s active semester. Read the tasks with get_tasks first and pass the ids it returns. Only the fields you name are changed; everything you leave out keeps its current value. `description` is the notes that sit with the task, and passing it replaces the existing notes, so include what should be kept. `subtasks` likewise replaces the whole list of pieces, so send every piece the task should end up with, carrying over the ones already ticked. `kind`, `weight` and `pages` say what the task is and what it is worth, exactly as in create_tasks; pass null for `weight` or `pages` to clear one. A midterm or reading sitting on the list as a plain task is worth fixing here, since Akada counts down to exams and paces recall against them. To only tick a task off, prefer complete_tasks.',
       inputSchema: z.object({
         tasks: z.array(z.object({
-          task_id: z.string().uuid(),
+          task_id: idParam(),
           title: z.string().trim().min(1).max(160).optional(),
           due_date: z.string().regex(DATE, 'Use YYYY-MM-DD.').nullable().optional(),
           priority: z.enum(['high', 'normal']).optional(),
@@ -2470,7 +2471,7 @@ export function createServer(token: AuthenticatedToken) {
       title: 'Tick Akada tasks off',
       description: 'Mark tasks in the signed-in student’s active semester as done, or put them back on the list with completed: false. Read the tasks with get_tasks first and pass the ids it returns. Ticking a task off is what feeds the student’s week in Stats, so only do it for work the student says is actually finished. When the student says they have finished something, this is the tool: tick the task that is already on the list rather than creating a new one marked done, which would leave the original sitting there as overdue.',
       inputSchema: z.object({
-        task_ids: z.array(z.string().uuid()).min(1).max(MAX_TASKS_PER_REQUEST),
+        task_ids: z.array(idParam()).min(1).max(MAX_TASKS_PER_REQUEST),
         completed: z.boolean().default(true),
       }),
       annotations: { destructiveHint: false, idempotentHint: true },
@@ -2536,7 +2537,7 @@ export function createServer(token: AuthenticatedToken) {
       description: 'Read how one week went: hours logged per course against each course’s weekly goal, break time taken alongside them, tasks ticked off, and the student’s current run of consecutive counting weeks. `week_offset` is 0 for this week, -1 for last week. `hours_logged` is focus only and `break_hours` is rest, which never counts toward a goal. For how the sittings themselves were shaped — block lengths, how often breaks ran over — use get_focus_pattern. This tool never changes Akada data.',
       inputSchema: z.object({
         week_offset: z.number().int().min(-12).max(0).default(0),
-        course_id: z.string().uuid().optional(),
+        course_id: idParam().optional(),
       }),
       annotations: { readOnlyHint: true },
     },
@@ -2550,7 +2551,7 @@ export function createServer(token: AuthenticatedToken) {
       description: 'Read how the student actually studies rather than how much: how long their blocks run, how often they finish the block they set, how long their breaks run against how long they meant them to, how much focus they get before the first break, and when in the day the work happens. Use this for questions about habits, rhythm, breaks and drift. For hours against goals use get_weekly_stats instead. The hourly breakdown is in the student’s own time zone once they have opened the app since Akada started keeping it; `utc_offset_minutes` (300 for UTC+5) overrides that, and with neither the breakdown is in UTC and `by_hour_offset_minutes` says so. `recent_sittings` carries what each block actually covered, written by the student on the break straight after it, so questions about rhythm and questions about content can be answered together. Only sittings timed in Akada with continuous mode have a shape to read; time logged after the fact contributes its totals but not its chain. This tool never changes Akada data.',
       inputSchema: z.object({
         days: z.number().int().min(1).max(180).default(28),
-        course_id: z.string().uuid().optional(),
+        course_id: idParam().optional(),
         utc_offset_minutes: z.number().int().min(-840).max(840).optional(),
       }),
       annotations: { readOnlyHint: true },
@@ -2834,7 +2835,7 @@ export function createServer(token: AuthenticatedToken) {
     {
       title: 'Read how an Akada course is graded',
       description: 'Read the grading scheme Akada holds for one of the signed-in student’s courses: every graded component and its weight, whether the course is graded absolutely or relatively, and any rule where not every item counts. Returns both the accepted scheme and any scheme still waiting for the student to accept it. This tool never changes Akada data.',
-      inputSchema: z.object({ course_id: z.string().uuid() }),
+      inputSchema: z.object({ course_id: idParam() }),
       annotations: { readOnlyHint: true },
     },
     async ({ course_id }) => {
@@ -2878,7 +2879,7 @@ export function createServer(token: AuthenticatedToken) {
       description:
         'Record how one of the signed-in student’s courses is graded, read off a course outline or syllabus the student has given you. Do not call this from the course code alone or from what the course usually looks like: only call it against an outline the student has actually attached. Cover every graded component with what it is worth as a percentage of the course, say whether the course is graded absolutely or relatively (when the outline does not say, pass absolute and say in `note` that it was assumed), and give a drop rule wherever not every item counts (put those items in a shared `group` and name that group in `drop_rules`). An item under a drop rule carries what one counted item is worth: "best 5 of 7 response papers, 30%" is seven papers at 6 each with keep 5, so the weights come to 100 counting only the kept items. When revising a scheme the student already accepted, keep each component’s label as it is, because marks already entered move across by label. This does NOT take effect on its own: it lands as a proposal on the course page and the student has to accept it before Akada projects anything from it. Tell the student to go and look at it. Calling this again replaces any proposal not yet accepted, and never touches a scheme the student already accepted.',
       inputSchema: z.object({
-        course_id: z.string().uuid(),
+        course_id: idParam(),
         components: z
           .array(
             z.object({

@@ -26,6 +26,7 @@ import { mcpSupabase, readStudentSettings } from './_shared';
 import {
   COURSE_NOT_IN_TERM,
   NO_COURSES,
+  idParam,
   NO_TERM,
   queryFailed,
   result,
@@ -400,7 +401,7 @@ async function accountName(supabase: McpSupabaseClient): Promise<string> {
 /* ── Changing a course ────────────────────────────────────────────────── */
 
 export const UpdateCourseInput = z.object({
-  course_id: z.string().uuid(),
+  course_id: idParam(),
   code: CourseCode.optional(),
   name: CourseName.optional(),
   credits: Credits.optional(),
@@ -453,7 +454,7 @@ export async function updateCourseTool(
 
 /* ── Deleting a course ────────────────────────────────────────────────── */
 
-export const DeleteCourseInput = z.object({ course_id: z.string().uuid() });
+export const DeleteCourseInput = z.object({ course_id: idParam() });
 
 const DELETE_COURSE_DESCRIPTION =
   'Permanently delete a course the student asked to have removed, with its tasks, weak points and recall. It goes only while it has no study sessions or marks in it. After that nothing is deleted, and the reply says what would go and where the student can remove it in Akada.';

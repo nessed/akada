@@ -6,6 +6,7 @@ import { NOTE_MARKDOWN_MAX, NOTE_TITLE_MAX, cleanNoteMarkdown, cleanNoteTitle } 
 import { mcpSupabase, siteUrl } from './_shared';
 import {
   COURSE_NOT_THEIRS,
+  idParam,
   queryFailed as reportFailure,
   result,
   toolCrashed,
@@ -127,37 +128,37 @@ async function checkCourse(tool: string, token: AuthenticatedToken, supabase: Mc
 export const SaveNoteInput = z.object({
   markdown: z.string().trim().min(1).max(NOTE_MARKDOWN_MAX),
   title: z.string().trim().max(NOTE_TITLE_MAX).optional(),
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
 });
 
 export const ListNotesInput = z.object({
   query: z.string().trim().max(120).optional(),
-  course_id: z.string().uuid().optional(),
+  course_id: idParam().optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
 
 export const GetNoteInput = z.object({
-  note_id: z.string().uuid(),
+  note_id: idParam(),
   include_markdown: z.boolean().default(true),
 });
 
 export const UpdateNoteInput = z.object({
-  note_id: z.string().uuid(),
+  note_id: idParam(),
   markdown: z.string().trim().min(1).max(NOTE_MARKDOWN_MAX).optional(),
   append: z.string().trim().min(1).max(NOTE_MARKDOWN_MAX).optional(),
   title: z.string().trim().min(1).max(NOTE_TITLE_MAX).optional(),
-  course_id: z.string().uuid().nullable().optional(),
+  course_id: idParam().nullable().optional(),
 });
 
 export const RecordNoteChecksInput = z.object({
-  note_id: z.string().uuid(),
+  note_id: idParam(),
   results: z
     .array(z.object({ index: z.number().int().min(0).max(999), result: z.enum(['got', 'not_yet', 'clear']) }))
     .min(1)
     .max(100),
 });
 
-export const DeleteNoteInput = z.object({ note_id: z.string().uuid() });
+export const DeleteNoteInput = z.object({ note_id: idParam() });
 
 /* ── Tools ──────────────────────────────────────────────────────────── */
 
