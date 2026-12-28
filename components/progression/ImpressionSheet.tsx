@@ -96,13 +96,13 @@ function nextLine(ladder: Ladder, next: number): string {
     case 'hours':
       return `${s(left, 'hour', 'hours')} for the ${next}h stamp`;
     case 'run':
-      return `a run of ${next} weeks strikes it`;
+      return `${next} weeks of study in a row`;
     case 'pages':
-      return `${s(left, 'page', 'pages')} bound for ${next}`;
+      return `${s(left, 'page', 'pages')} to fill, for ${next}`;
     case 'breadth':
-      return `${s(left, 'week', 'weeks')} touching every course`;
+      return `${s(left, 'week', 'weeks')} with every course studied`;
     case 'sitting':
-      return `one ${next} hour sitting strikes it`;
+      return `one ${next} hour session`;
     case 'early':
       return `${s(left, 'task', 'tasks')} done three days early`;
     case 'days':
@@ -131,7 +131,7 @@ function read(impression: Impression, ladder: Ladder | undefined): Reading {
       look,
       next: null,
       toward: 1,
-      line: `all ${impression.rungs} struck`,
+      line: `all ${impression.rungs} earned`,
     };
   }
   const next = ladder.thresholds[impression.struck];
@@ -178,7 +178,7 @@ export default function ImpressionSheet({
       <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         {closest && (
           <div className="flex flex-col items-center border-b border-dashed border-line pb-7 text-center lg:border-b-0 lg:border-r lg:pb-0 lg:pr-8">
-            <p className="eyebrow m-0">Closest to striking</p>
+            <p className="eyebrow m-0">Closest stamp</p>
             <div className="mt-4">
               <Stamp
                 reading={closest}
@@ -191,7 +191,7 @@ export default function ImpressionSheet({
             <p className="m-0 mt-4 font-serif text-[20px] font-medium leading-tight text-ink">
               {closest.impression.name}
             </p>
-            <p className="m-0 mt-1.5 font-serif text-[14px] italic leading-snug text-ink-soft">
+            <p className="m-0 mt-1.5 font-serif text-[14px] leading-snug text-ink-soft">
               {closest.line}
             </p>
             <Toward reading={closest} />
@@ -218,7 +218,7 @@ export default function ImpressionSheet({
               >
                 {reading.impression.name}
               </p>
-              <p className="m-0 mt-1 max-w-[190px] font-serif text-[12.5px] italic leading-snug text-muted">
+              <p className="m-0 mt-1 max-w-[190px] text-[12.5px] leading-snug text-muted">
                 {reading.line}
               </p>
             </div>
@@ -269,7 +269,7 @@ function Stamp({
   const pathId = `${filter}-${impression.id}`;
 
   const ink = started ? look.color : 'var(--line-strong)';
-  const text = struck ? 'var(--ink)' : started ? 'var(--ink-soft)' : 'var(--muted-soft)';
+  const text = struck ? 'var(--ink)' : started ? 'var(--ink-soft)' : 'var(--muted)';
   // A steady tilt per stamp, so the sheet looks struck by hand and the same
   // stamp sits the same way on every visit.
   const tilt = complete ? -7 : ((impression.id.charCodeAt(0) * 7) % 9) - 4;
@@ -301,7 +301,7 @@ function Stamp({
     <span className="relative inline-block">
       <svg
         role="img"
-        aria-label={`${impression.name}: ${impression.struck} of ${impression.rungs} struck`}
+        aria-label={`${impression.name}: ${impression.struck} of ${impression.rungs} earned`}
         width={size}
         height={size}
         viewBox="0 0 120 120"
@@ -309,7 +309,7 @@ function Stamp({
         style={{
           rotate: `${tilt}deg`,
           animationDelay: fresh ? `${delay + 500}ms` : undefined,
-          opacity: started ? 1 : 0.85,
+          opacity: started ? 1 : 0.95,
         }}
       >
         <defs>

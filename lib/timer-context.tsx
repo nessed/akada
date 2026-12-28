@@ -1764,7 +1764,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     } else {
       // Finishing something that was all break leaves no sheet to open, and
       // used to leave the reader on a screen that quietly sent them home.
-      announceEnded('That sitting had no study time in it, so there was nothing to log.');
+      announceEnded('That session had no study time, so there is nothing to save.');
     }
     return result;
   }, [recoverStaleRunningTimer]);

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Stats',
-  description: 'Hours logged, streaks and how the term has gone.',
+  description: 'Your study hours this semester.',
   robots: { index: false, follow: false },
 };
 

@@ -19,7 +19,6 @@ import { announceEnded } from '@/lib/timer-ended';
 import PageLoading from '@/components/PageLoading';
 import { useNotice } from '@/components/Notice';
 import StudyFan from '@/components/StudyFan';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import dynamic from 'next/dynamic';
 import type { ClearRect, OceanClock } from '@/components/OceanScene';
@@ -190,7 +189,7 @@ export default function TimerPage() {
   }, []);
   const chromeRef = useRef<HTMLDivElement | null>(null);
 
-  /* The Keep the picture sheet, from the picture button in the header. */
+  /* The Save a picture sheet, from the picture button in the header. */
   const [pictureOpen, setPictureOpen] = useState(false);
 
   /* The screen as it stood the moment Finish was pressed. Stopping empties
@@ -286,7 +285,7 @@ export default function TimerPage() {
     }
     const durationSeconds = clampSessionSeconds(result.durationSeconds);
     if (!isLoggableDuration(durationSeconds)) {
-      announceEnded('That sitting was too short to log.');
+      announceEnded('That session was too short to save.');
       clearPendingLog();
       router.replace('/dashboard');
     }
@@ -294,7 +293,7 @@ export default function TimerPage() {
 
   /* Dead ends. A timer pointing at a course that has since been deleted, or
      an account with no courses at all, used to leave this screen spinning on
-     "Loading your timer" with the browser's back button as the only way out.
+     "Loading" with the browser's back button as the only way out.
      Both cases now land somewhere the reader can act. */
   useEffect(() => {
     // Nothing is known about the timer until the provider has read storage,
@@ -307,7 +306,7 @@ export default function TimerPage() {
       return;
     }
     if (timerCourseId && courses.length > 0 && !course) {
-      announceEnded('The timer was for a course that no longer exists, so it was cleared.');
+      announceEnded('That course was deleted, so the timer was cleared.');
       cancel();
       clearPendingLog();
       router.replace('/dashboard');
@@ -383,7 +382,7 @@ export default function TimerPage() {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center">
         <div className="flex flex-col items-center">
-          <PageLoading compact label="Loading your timer" className="mb-8">
+          <PageLoading compact label="Loading" className="mb-8">
             <div className="flex animate-pulse flex-col items-center opacity-40" aria-hidden>
               <div className="mb-2 h-5 w-20 rounded bg-line" />
               <div className="mb-10 h-8 w-48 rounded bg-line" />
@@ -570,7 +569,7 @@ export default function TimerPage() {
   const night = !isBlock;
   const ink = night ? '#EFE9DC' : 'var(--ink)';
   const inkSoft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const inkFaint = night ? '#958D7E' : 'var(--muted)';
+  const inkFaint = night ? '#9C9484' : 'var(--muted)';
   const hoverBg = night ? '#24211C' : 'var(--bg-tint)';
 
   const modeButton = (label: string, on: boolean, go: () => void) => (
@@ -626,7 +625,7 @@ export default function TimerPage() {
       onClick={() => setPomodoro(!pomodoroOn)}
       role="switch"
       aria-checked={pomodoroOn}
-      title={pomodoroOn ? 'Pomodoro on: blocks and breaks roll on by themselves' : 'Turn the pomodoro on'}
+      title={pomodoroOn ? 'Pomodoro is on: blocks and breaks start by themselves' : 'Turn the pomodoro on'}
       className="flex h-10 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.97]"
       style={{ color: pomodoroOn ? ink : inkSoft }}
       onPointerEnter={(e) => {
@@ -673,7 +672,7 @@ export default function TimerPage() {
     <button
       type="button"
       onClick={() => setAsking('discard')}
-      style={night ? { color: '#CC8462' } : undefined}
+      style={night ? { color: '#D28D6B' } : undefined}
       className="h-11 rounded-[10px] px-4 text-[13px] font-medium text-warn transition-[background-color,transform] duration-200 ease-out hover:bg-warnTint active:scale-[0.97]"
     >
       Discard
@@ -782,9 +781,9 @@ export default function TimerPage() {
         value={lastBlockNote}
         onChange={(event) => noteLastBlock(event.target.value)}
         maxLength={BLOCK_NOTE_MAX}
-        placeholder="what did that cover?"
+        placeholder="What did you study?"
         aria-label="What the block you just finished covered"
-        className="hand-underline w-full max-w-[340px] bg-transparent text-center font-serif italic text-[14px] leading-[1.5] outline-none placeholder:text-muted-soft"
+        className="hand-underline w-full max-w-[340px] bg-transparent text-center font-serif text-[14px] leading-[1.5] outline-none placeholder:text-muted"
         style={
           night
             ? ({
@@ -832,8 +831,8 @@ export default function TimerPage() {
         <button
           type="button"
           onClick={() => setPictureOpen(true)}
-          aria-label="Keep the picture"
-          title="Keep the picture"
+          aria-label="Save a picture"
+          title="Save a picture"
           style={{ color: inkSoft }}
           className="grid h-10 w-10 place-items-center rounded-[10px] transition-colors"
         >
@@ -888,8 +887,8 @@ export default function TimerPage() {
     <>
       <ConfirmSheet
         open={asking === 'finish'}
-        title="Finish this sitting?"
-        body="The clock stops and you'll log it next."
+        title="Finish this session?"
+        body="The timer stops, then you can save the session."
         confirmLabel="Finish"
         cancelLabel="Keep going"
         onCancel={() => setAsking(null)}
@@ -900,8 +899,8 @@ export default function TimerPage() {
       />
       <ConfirmSheet
         open={asking === 'discard'}
-        title="Discard this sitting?"
-        body="The time so far won't be saved."
+        title="Discard this session?"
+        body="This time will not be saved."
         confirmLabel="Discard"
         cancelLabel="Keep going"
         onCancel={() => setAsking(null)}
@@ -1007,7 +1006,7 @@ export default function TimerPage() {
                 style={{
                   ...clockEase,
                   opacity: pausedFocus ? 0.5 : 1,
-                  color: breakOver ? '#CC8462' : undefined,
+                  color: breakOver ? '#D28D6B' : undefined,
                 }}
                 aria-label={
                   resting
@@ -1019,7 +1018,7 @@ export default function TimerPage() {
                   {faceText}
                 </span>
               </p>
-              <p className="m-0 mt-3 font-serif italic text-[13.5px]" style={{ color: '#958D7E' }}>
+              <p className="m-0 mt-3 text-[13.5px]" style={{ color: '#9C9484' }}>
                 {resting ? (
                   <>
                     {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} break
@@ -1046,11 +1045,11 @@ export default function TimerPage() {
                 {pausedMark}
               </p>
               {showTotal ? (
-                <p className="m-0 mt-1.5 text-[12.5px]" style={{ color: '#958D7E' }}>
+                <p className="m-0 mt-1.5 text-[12.5px]" style={{ color: '#9C9484' }}>
                   <span className="font-mono tabular-nums" style={{ color: '#C8C0B0' }}>
                     {clockFace(focusSeconds)}
                   </span>{' '}
-                  <span className="font-serif italic">in this session</span>
+                  <span className="font-serif">in this session</span>
                 </p>
               ) : null}
               {/* The course's page, the same one the block frame carries in
@@ -1068,7 +1067,7 @@ export default function TimerPage() {
                     trackColor="#4A4438"
                     size={14}
                   />
-                  <span className="font-mono text-[10.5px] tracking-[0.06em]" style={{ color: '#958D7E' }}>
+                  <span className="font-mono text-[10.5px] tracking-[0.06em]" style={{ color: '#9C9484' }}>
                     {tally.inked} / {MARKS_PER_PAGE}
                   </span>
                 </span>
@@ -1227,7 +1226,7 @@ export default function TimerPage() {
           >
             <span className={pausedFocus ? 'held-breath' : undefined}>{faceText}</span>
           </p>
-          <p className="m-0 mt-3 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mt-3 text-[13.5px] text-muted">
             {resting ? (
               <>
                 {breakOver ? 'over' : 'of'} {clockFace(breakTarget ?? 0)} {breakWord}
@@ -1246,7 +1245,7 @@ export default function TimerPage() {
           {showTotal ? (
             <p className="m-0 mt-1.5 text-[12.5px] text-muted">
               <span className="font-mono tabular-nums text-ink-soft">{clockFace(focusSeconds)}</span>{' '}
-              <span className="font-serif italic">in this session</span>
+              <span className="font-serif">in this session</span>
             </p>
           ) : null}
         </div>
@@ -1273,7 +1272,7 @@ export default function TimerPage() {
           <NextMarkLine surface="timer" className="-mt-4" />
         )}
 
-        <p className="key-hint m-0 -mt-3 font-mono text-[11px] text-muted-soft">
+        <p className="key-hint m-0 -mt-3 font-mono text-[11px] text-muted">
           {resting
             ? 'Space back · F finish · R reset · Esc back'
             : `Space ${isPaused ? (heldFresh ? 'start' : 'resume') : 'pause'} · B ${breakFromPause ? 'count as break' : 'break'} · F finish · R reset · Esc back`}

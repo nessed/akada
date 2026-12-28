@@ -71,7 +71,7 @@ export default function NextMarkLine({
 
   const strong = night ? '#EFE9DC' : 'var(--ink)';
   const soft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const faint = night ? '#958D7E' : 'var(--muted-soft)';
+  const faint = night ? '#9C9484' : 'var(--muted)';
   const justify =
     align === 'start' ? 'justify-start' : 'justify-center md:justify-start';
 

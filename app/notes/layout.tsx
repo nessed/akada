@@ -4,7 +4,7 @@ import './notes.css';
 
 export const metadata: Metadata = {
   title: 'Study',
-  description: 'Study notes, read quietly.',
+  description: 'Your study notes and quizzes.',
   robots: { index: false, follow: false },
 };
 

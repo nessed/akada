@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Courses',
-  description: 'Every course this term, against its weekly goal.',
+  description: 'Your courses this semester and their weekly goals.',
   robots: { index: false, follow: false },
 };
 

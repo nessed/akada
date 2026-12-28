@@ -56,11 +56,11 @@ export default function SpanFigures({
       before: b?.days ?? null,
       kind: 'count',
     },
-    { key: 'sittings', label: 'Sittings', figure: String(now.sittings), now: now.sittings, before: b?.sittings ?? null, kind: 'count' },
+    { key: 'sittings', label: 'Sessions', figure: String(now.sittings), now: now.sittings, before: b?.sittings ?? null, kind: 'count' },
     {
       key: 'usual',
-      label: 'Usual sitting',
-      figure: now.medianSitting > 0 ? formatHM(now.medianSitting) : '–',
+      label: 'Usual session',
+      figure: now.medianSitting > 0 ? formatHM(now.medianSitting) : '0m',
       now: now.medianSitting,
       before: b && b.medianSitting > 0 && now.medianSitting > 0 ? b.medianSitting : null,
       kind: 'time',
@@ -68,7 +68,7 @@ export default function SpanFigures({
     {
       key: 'longest',
       label: 'Longest',
-      figure: now.longestSitting > 0 ? formatHM(now.longestSitting) : '–',
+      figure: now.longestSitting > 0 ? formatHM(now.longestSitting) : '0m',
       now: now.longestSitting,
       before: b && b.longestSitting > 0 && now.longestSitting > 0 ? b.longestSitting : null,
       kind: 'time',
@@ -85,7 +85,7 @@ export default function SpanFigures({
     courseCount > 1
       ? {
           key: 'courses',
-          label: 'Courses touched',
+          label: 'Courses studied',
           figure: String(now.courses),
           of: `of ${courseCount}`,
           now: now.courses,
@@ -123,7 +123,7 @@ export default function SpanFigures({
               {cell.figure}
             </span>
             {cell.of && (
-              <span className="ml-1.5 font-serif text-[12.5px] italic text-muted">{cell.of}</span>
+              <span className="ml-1.5 text-[12.5px] text-muted">{cell.of}</span>
             )}
             <Change cell={cell} againstName={againstName} />
           </dd>
@@ -142,7 +142,7 @@ function Change({ cell, againstName }: { cell: Cell; againstName: string | null 
   return (
     <span className="mt-1.5 flex flex-wrap items-baseline gap-x-1 text-[11.5px] leading-snug text-muted">
       {same ? (
-        <span className="font-serif italic">same as {againstName}</span>
+        <span>same as {againstName}</span>
       ) : (
         <>
           <span aria-hidden style={{ color: up ? 'var(--sage)' : 'var(--warn)' }}>
@@ -150,7 +150,7 @@ function Change({ cell, againstName }: { cell: Cell; againstName: string | null 
           </span>
           <span className="font-mono tabular-nums text-ink-soft">{figure}</span>
           <span className="sr-only">{up ? 'more than' : 'less than'}</span>
-          <span className="font-serif italic">on {againstName}</span>
+          <span>on {againstName}</span>
         </>
       )}
     </span>

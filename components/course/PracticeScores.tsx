@@ -103,7 +103,7 @@ export default function PracticeScores({
             className="flex items-baseline gap-2.5 border-b border-line-soft py-2 last:border-b-0"
           >
             <span className="min-w-0 flex-1 truncate text-[13px] text-ink-soft">{nameOf(paper)}</span>
-            <span className="shrink-0 font-serif text-[12px] italic text-muted">
+            <span className="shrink-0 text-[12px] text-muted">
               {formatRelativeDate(paper.date)}
             </span>
             <span className="tnum w-[46px] flex-none text-right font-mono text-[12px] font-semibold text-ink">

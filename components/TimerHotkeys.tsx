@@ -126,23 +126,23 @@ export default function TimerHotkeys() {
     <>
       <ConfirmSheet
         open={confirmingReset && !!active}
-        title={afterBreak ? 'Start over from where?' : 'Start this sitting over?'}
+        title={afterBreak ? 'Start what again?' : 'Start this session again?'}
         body={
           afterBreak
-            ? 'This block goes back to zero and the blocks before it stay. Or the whole sitting goes, and none of it is saved.'
-            : "The time so far won't be saved. The clock starts again from zero on the same task."
+            ? 'Start this block again and keep the blocks before it, or start the whole session again. A whole session that you start again is not saved.'
+            : "The time so far will not be saved. The timer starts again from zero."
         }
         confirmLabel={afterBreak ? 'This block' : 'Reset'}
         cancelLabel="Keep going"
-        altLabel={afterBreak ? 'Whole sitting' : undefined}
+        altLabel={afterBreak ? 'Whole session' : undefined}
         onAlt={afterBreak ? resetSitting : undefined}
         onCancel={() => setConfirmingReset(false)}
         onConfirm={afterBreak ? resetBlock : resetSitting}
       />
       <ConfirmSheet
         open={confirmingFinish && !!active}
-        title="Finish this sitting?"
-        body="The clock stops and you'll log it next."
+        title="Finish this session?"
+        body="The timer stops, then you can save the session."
         confirmLabel="Finish"
         cancelLabel="Keep going"
         onCancel={() => setConfirmingFinish(false)}

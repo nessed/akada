@@ -43,15 +43,15 @@ export function endedMessage(
 ): string {
   const why =
     reason === 'break'
-      ? 'The break hit its 45 minute limit, so the sitting ended.'
+      ? 'The break reached 45 minutes, so the session ended.'
       : reason === 'away'
-        ? 'The page was closed for too long, so the timer stopped where it was last open.'
+        ? 'The page was closed for too long, so the timer stopped.'
         : reason === 'idle'
-          ? 'There was no sign of you for a while, so the timer stopped.'
+          ? 'You were away for a long time, so the timer stopped.'
           : reason === 'max'
-            ? 'The sitting hit the 18 hour limit, so the timer stopped.'
+            ? 'The session reached 18 hours, so the timer stopped.'
             : reason === 'pause'
-              ? 'The clock sat paused for over two hours, so the sitting ended.'
-              : 'The sitting ended.';
-  return logged ? why : `${why} It held less than a minute of study, so there is nothing to log.`;
+              ? 'The timer was paused for over two hours, so the session ended.'
+              : 'The session ended.';
+  return logged ? why : `${why} It was under a minute, so there is nothing to save.`;
 }

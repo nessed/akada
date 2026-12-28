@@ -58,10 +58,10 @@ function readings(
 
 test('the first mark on a new course is named, and the distance moves with the clock', () => {
   const still = readings([MATH], [], [], null, THU);
-  assert.equal(still.before.nextMark.shown?.line, '15 minutes to the first tally on MATH');
+  assert.equal(still.before.nextMark.shown?.line, '15 minutes more for the first MATH tally');
 
   const tenIn = readings([MATH], [], [], { courseId: 'math', date: THU, minutes: 10 }, THU);
-  assert.equal(tenIn.after.nextMark.shown?.line, '5 minutes to the first tally on MATH');
+  assert.equal(tenIn.after.nextMark.shown?.line, '5 minutes more for the first MATH tally');
 });
 
 test('a sitting that crosses a mark says so and names the next one', () => {
@@ -73,12 +73,12 @@ test('a sitting that crosses a mark says so and names the next one', () => {
     THU,
   );
   const effect = readSittingEffect(before, after, [MATH], 'math', THU);
-  assert.deepEqual(effect.lines.slice(0, 2), ['a tally inked on MATH', 'today counts']);
+  assert.deepEqual(effect.lines.slice(0, 2), ['1 new tally for MATH', 'today counts']);
   assert.equal(effect.marks, 1);
   assert.equal(effect.tally.fresh, 1);
   // Marks land at 15, 55, 95 and 135 credited minutes. 60 before, 100 after:
   // the third mark landed and the fourth is 35 away.
-  assert.equal(effect.next?.line, '35 minutes to the next tally on MATH');
+  assert.equal(effect.next?.line, '35 minutes more for the next MATH tally');
 });
 
 test('the day that would make the week count is named as the week, not the day', () => {
@@ -87,7 +87,7 @@ test('the day that would make the week count is named as the week, not the day',
   // so the week's 20 wins the tie at the top of the ranking.
   const sessions = [logged('math', MON, 30), logged('phys', TUE, 30)];
   const { before } = readings([MATH, PHYS], sessions, [], null, THU);
-  assert.equal(before.nextMark.shown?.line, '20 minutes makes this week count');
+  assert.equal(before.nextMark.shown?.line, '20 minutes more makes this week count');
   assert.equal(before.nextMark.shown?.kind, 'week-counts');
 
   const { before: b, after: a } = readings(
@@ -117,9 +117,9 @@ test('a week joining a run says how long the run is', () => {
     { courseId: 'math', date: THU, minutes: 25 },
     THU,
   );
-  assert.equal(before.nextMark.shown?.line, '20 minutes makes it 2 weeks running');
+  assert.equal(before.nextMark.shown?.line, '20 minutes more makes 2 weeks in a row');
   const effect = readSittingEffect(before, after, [MATH], 'math', THU);
-  assert.equal(effect.lines[0], 'this week joins the run · 2 weeks');
+  assert.equal(effect.lines[0], 'this week counts · 2 weeks in a row');
 });
 
 test('nothing is read from a sitting too short to log', () => {

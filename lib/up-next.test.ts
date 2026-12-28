@@ -314,7 +314,7 @@ test('setting everything aside gives the set-aside quiet state', () => {
   assert.equal(reading.pick, null);
   assert.equal(reading.quiet?.why, 'set-aside');
   assert.equal(reading.setAside, passes.length);
-  assert.equal(quietCopy(reading.quiet!, TODAY).heading, 'Everything up for today is set aside.');
+  assert.equal(quietCopy(reading.quiet!, TODAY).heading, 'You set everything aside for today.');
 });
 
 test('a promoted row leads, and the natural pick becomes the first other', () => {
@@ -613,7 +613,7 @@ test('the quiet states say why, and offer a course with one true line', () => {
   assert.equal(empty.quiet?.why, 'nothing-open');
   assert.equal(empty.quiet?.line, 'least-week');
   assert.equal(quietCopy(empty.quiet!, TODAY).heading, 'No work is open on the list.');
-  assert.equal(plain(quietCopy(empty.quiet!, TODAY).line ?? []), 'ECON 110 has had the least of its week so far');
+  assert.equal(plain(quietCopy(empty.quiet!, TODAY).line ?? []), 'You have studied ECON 110 the least this week');
 
   // No goals: the course never studied, then the one left longest.
   const never = readUpNext({
@@ -679,7 +679,7 @@ test('the quiet headings stay true beside exam rows and work dated past three we
   };
   const aside = readUpNext({ ...input, setAside: [{ key: 'ps', also: [] }] });
   assert.equal(aside.quiet?.why, 'set-aside');
-  assert.equal(quietCopy(aside.quiet!, TODAY).heading, 'Everything up for today is set aside.');
+  assert.equal(quietCopy(aside.quiet!, TODAY).heading, 'You set everything aside for today.');
 });
 
 test('the sitting on the clock never moves the pick', () => {

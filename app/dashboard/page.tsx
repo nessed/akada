@@ -33,6 +33,7 @@ import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
 import BetweenTerms from '@/components/today/BetweenTerms';
+import FillIn from '@/components/today/FillIn';
 import LooseEnds from '@/components/today/LooseEnds';
 import { atRest } from '@/lib/terms';
 import { awaitsDate, isOverdue, isPastExam } from '@/lib/derive';
@@ -112,7 +113,7 @@ export default function DashboardPage() {
 function DashboardFallback() {
   return (
     <PageShell>
-      <LoadingIndicator compact label="Loading your planner" className="mb-6" />
+      <LoadingIndicator compact label="Loading" className="mb-6" />
     </PageShell>
   );
 }
@@ -315,7 +316,7 @@ function DashboardPageContent() {
       await updateTaskOptimistic(task.id, { dueDate: null });
     } catch (error) {
       console.error('Failed to clear the due date:', error);
-      notify('That date did not come off.');
+      notify('The date was not removed. Try again.');
     }
   }
 
@@ -567,7 +568,7 @@ function DashboardPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <PageLoading compact label="Loading your planner" className="mb-6">
+        <PageLoading compact label="Loading" className="mb-6">
           <div className="animate-pulse opacity-40" aria-hidden>
             <div className="flex items-start justify-between mb-8">
               <div>
@@ -610,23 +611,23 @@ function DashboardPageContent() {
   ].join(' ');
   /* What Up next is already showing, its pick and the two under Or, is left
      out of Overdue and Due today below it, so nothing on the screen is said
-     twice. Overdue is oldest first, since the oldest is what has waited
-     longest; it used to be the first five in whatever order they loaded. */
+     twice. Overdue is newest first and three rows: what slipped this week
+     can still be handed in, and the rest is one press away on Tasks. */
   const onUpNext = new Set(
     [up.reading.pick, ...up.reading.others].flatMap((c) => (c?.task ? [c.task.id] : [])),
   );
   const dueTodayRest = todayTasks.filter((t) => !onUpNext.has(t.id));
   const overdueRest = overdueTasks
     .filter((t) => !onUpNext.has(t.id))
-    .sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string));
+    .sort((a, b) => (b.dueDate as string).localeCompare(a.dueDate as string));
   return (
     <PageShell wide>
       {/* The page header. The date is a line of data above the title rather
           than the title itself, "New task" lives here now that the floating
-          button is gone, and search is a field rather than an icon. */}
+          button is gone. Search lives on Tasks, where the list it searches is. */}
       <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mb-1.5 text-[13.5px] text-muted">
             {dateLine}
             {/* Dates are optional on a semester, and a term with none says
                 nothing here. One that is over says so rather than counting
@@ -657,17 +658,6 @@ function DashboardPageContent() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => router.push('/tasks?search=1')}
-            className="hidden h-10 w-[260px] items-center gap-2 rounded-[10px] border border-line bg-paper px-3 text-[13px] text-muted transition-colors hover:border-line-strong md:flex"
-          >
-            <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-              <circle cx="11" cy="11" r="6" />
-              <path d="M20 20l-4-4" />
-            </svg>
-            <span className="flex-1 text-left">Search tasks</span>
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -741,6 +731,22 @@ function DashboardPageContent() {
               <UpNextQuiet view={up} onStart={startPick} onAddTask={openAddTaskFor} />
             ) : null}
 
+            {/* What is ahead, straight under what to do now: the next dated
+                work with a place kept for the next exam. It used to be under
+                the fold on a laptop and seven screens down on a phone.
+                Between terms there is nothing ahead, and the reading pile the
+                panel would fall back on belongs to a term that is done. */}
+            {!between && <div className="mt-8 flex flex-col gap-5 empty:hidden">
+              <ComingPanel
+                tasks={tasks}
+                courses={courses}
+                sessions={sessions}
+                recall={recall}
+                onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
+              />
+              {tasks.length > 0 && <FillIn courses={courses} tasks={tasks} onAddTask={openAddTaskFor} />}
+            </div>}
+
             {/* The rest of the day's work sits under Up next, in the same
                 column: the recall card, Overdue and Due today are what Start
                 is for after this one. Below the fold they left the band's
@@ -786,7 +792,7 @@ function DashboardPageContent() {
                   </button>
                 }
               >
-                {overdueRest.slice(0, 5).map((task) => (
+                {overdueRest.slice(0, 3).map((task) => (
                   <TaskRow
                     key={task.id}
                     task={task}
@@ -801,12 +807,12 @@ function DashboardPageContent() {
                     ground="page"
                   />
                 ))}
-                {overdueRest.length > 5 && (
+                {overdueRest.length > 3 && (
                   <Link
                     href="/tasks?filter=overdue"
                     className="flex h-11 items-center justify-center text-[12px] text-muted no-underline hover:text-ink"
                   >
-                    {overdueRest.length - 5} more overdue
+                    {overdueRest.length - 3} more overdue
                   </Link>
                 )}
               </TaskSection>
@@ -885,23 +891,12 @@ function DashboardPageContent() {
             <WithLiveSessions sessions={sessions}>{(shown) => <CourseLine courses={restingCourses} sessions={shown} tasks={tasks} />}</WithLiveSessions>
           </div>
 
-          {/* The readings: what is coming, the week, and the two numbers that
+          {/* The readings: weak points before an exam, and the two numbers that
               only matter in passing. The pencil column rule belongs to them,
               so it ends where they do. */}
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
-            <div className="flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
-            {/* Between terms there is nothing ahead, and the reading pile the
-                panel would fall back on belongs to a term that is done. */}
-            {!between && <ComingPanel
-              tasks={tasks}
-              courses={courses}
-              sessions={sessions}
-              recall={recall}
-              onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
-            />}
-            <BeforeExamPanel tasks={tasks} courses={courses} />
-            </div>
-            <div className="mt-7 flex items-baseline justify-between font-serif text-[12.5px] italic text-muted">
+            <div className="mb-7 empty:hidden"><BeforeExamPanel tasks={tasks} courses={courses} /></div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-[12.5px] text-muted">
               {/* Continuity is measured in weeks now, not days. A daily
                   streak asks a student to study on the Saturday of a wedding
                   and then punishes them for the wedding. */}
@@ -912,7 +907,7 @@ function DashboardPageContent() {
                   <span className="font-mono text-[11px] not-italic tabular-nums text-ink">
                     {progress.day} / {progress.days}
                   </span>{' '}
-                  of the term
+                  of the semester
                 </span>
               )}
             </div>
@@ -987,25 +982,23 @@ function DashboardPageContent() {
               (() => {
                 const course = courses.find((c) => c.id === addingTaskFor);
                 return course ? (
-                  <p className="eyebrow m-0" style={{ color: course.color }}>
+                  <p className="eyebrow m-0 flex items-center gap-2 !text-ink-soft">
+                    <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: course.color }} />
                     {course.code}
                   </p>
                 ) : null;
               })()
             )}
-            <h3 className="mt-1 mb-1.5 font-serif font-medium text-[22px] tracking-[-0.01em]">
+            <h3 className="mt-1 mb-4 font-serif font-medium text-[22px] tracking-[-0.01em]">
               New task
             </h3>
-            <p className="mt-0 mb-4 text-[13px] text-muted font-serif italic">
-              A small thing to remember.
-            </p>
             <input
               autoFocus
               type="text"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder="Task title"
-              className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong"
+              className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif text-ink outline-none focus:border-line-strong"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddTask();
               }}
@@ -1034,7 +1027,7 @@ function DashboardPageContent() {
                   {newTaskHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
                 </span>
                 <span
-                  className={`font-hand text-[15px] ${newTaskHigh ? 'text-priority' : 'text-muted-soft'}`}
+                  className={`font-hand text-[15px] ${newTaskHigh ? 'text-priority' : 'text-muted'}`}
                 >
                   !! high
                 </span>
@@ -1079,12 +1072,9 @@ function DashboardPageContent() {
           />
           <div className="relative w-full md:mx-auto md:max-w-xl bg-bg rounded-t-3xl px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up">
             <div className="w-9 h-1 rounded-full bg-line-strong mx-auto mb-[18px]" />
-            <h3 className="mt-0 mb-1.5 font-serif font-medium text-[22px] tracking-[-0.01em]">
+            <h3 className="mt-0 mb-4 font-serif font-medium text-[22px] tracking-[-0.01em]">
               Add a course
             </h3>
-            <p className="mt-0 mb-4 text-[13px] text-muted font-serif italic">
-              One more to the list.
-            </p>
 
             <div className="flex flex-col gap-[18px]">
               <SheetField label="Course">
@@ -1119,7 +1109,7 @@ function DashboardPageContent() {
                     value={newCourseName}
                     onChange={(e) => setNewCourseName(e.target.value)}
                     placeholder="Course name"
-                    className="mt-2.5 w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong animate-fade-in"
+                    className="mt-2.5 w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif text-ink outline-none focus:border-line-strong animate-fade-in"
                     onKeyDown={(e) => { if (e.key === 'Enter') handleAddCourse(); }}
                   />
                 )}
@@ -1166,8 +1156,7 @@ function DashboardPageContent() {
                   />
                   <div className="py-3.5 pl-5 pr-4">
                     <p
-                      className="eyebrow m-0"
-                      style={{ color: newCourseColor }}
+                      className="eyebrow m-0 !text-ink-soft"
                     >
                       {draftCourse.code}
                     </p>
@@ -1175,7 +1164,7 @@ function DashboardPageContent() {
                       {draftCourse.name}
                     </h4>
                     {draftPreviewDetail && (
-                      <p className="mt-1.5 mb-0 font-serif text-[11px] italic leading-[1.5] text-muted">
+                      <p className="mt-1.5 mb-0 text-[11px] leading-[1.5] text-muted">
                         {draftPreviewDetail}
                       </p>
                     )}
@@ -1245,7 +1234,7 @@ function WeeksRunning() {
   return (
     <span>
       <span className="font-mono text-[11px] not-italic tabular-nums text-ink">{run}</span>{' '}
-      {run === 1 ? 'week' : 'weeks'} running
+      {run === 1 ? 'week' : 'weeks'} in a row
     </span>
   );
 }
@@ -1280,25 +1269,24 @@ function GettingStarted({
     <section>
       <p className="eyebrow m-0 text-ink-soft">Up next</p>
       <p className="m-0 mt-3 max-w-[560px] font-serif text-[22px] leading-[1.3] tracking-[-0.01em] text-ink">
-        Put in what&apos;s due, and this is where Akada tells you what to do next.
+        Add your deadlines and Akada will show you what to study next.
       </p>
-      <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] italic leading-[1.55] text-muted">
-        Let Claude add deadlines from one course outline, then check them here.
-        Or add them yourself, one at a time.
+      <p className="m-0 mt-2 max-w-[520px] text-[14px] leading-[1.55] text-ink-soft">
+        Claude can add them from your course outline, or you can type them.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() =>
             claude.ask({
-              does: 'Let Claude add deadlines from your outline, then check them in Akada.',
+              does: 'Claude reads your course outline and adds every deadline to Akada, with its date and weight.',
               prompt: outlinePrompt(courseCodes),
               reviewOutline: true,
             })
           }
           className="inline-flex h-11 items-center rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast"
         >
-          Get them in with Claude
+          Add with Claude
         </button>
         <button
           type="button"
@@ -1318,7 +1306,6 @@ function GettingStarted({
           >
             Start a timer on {course.code}
           </button>
-          <span className="italic text-muted">and the hours start counting.</span>
         </p>
       )}
     </section>
@@ -1328,8 +1315,8 @@ function GettingStarted({
 function EmptyPanel({ action, onAction }: { action: string; onAction: () => void }) {
   return (
     <div className="py-8 text-center">
-      <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        No courses yet.
+      <p className="m-0 text-[15px] text-ink-soft">
+        No courses yet. Add your first course.
       </p>
       <button
         type="button"

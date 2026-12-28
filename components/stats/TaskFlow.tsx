@@ -23,8 +23,8 @@ export default function TaskFlow({ flow, accent }: { flow: Flow; accent: string 
 
   return (
     <div>
-      <p className="m-0 font-serif text-[13px] italic text-muted">
-        eight weeks: <span className="font-mono not-italic text-ink">{done}</span> finished,{' '}
+      <p className="m-0 text-[13px] text-muted">
+        Last 8 weeks: <span className="font-mono not-italic text-ink">{done}</span> finished,{' '}
         <span className="font-mono not-italic text-ink">{added}</span> added
       </p>
 
@@ -49,7 +49,7 @@ export default function TaskFlow({ flow, accent }: { flow: Flow; accent: string 
       </div>
       <div aria-hidden className="mt-1.5 grid grid-cols-8 gap-2 text-center">
         {flow.weeks.map((w, i) => (
-          <span key={w.start} className={`font-mono text-[9.5px] ${i === last ? 'text-ink' : 'text-muted-soft'}`}>
+          <span key={w.start} className={`font-mono text-[9.5px] ${i === last ? 'text-ink' : 'text-muted'}`}>
             {i === last ? 'now' : `-${last - i}`}
           </span>
         ))}
@@ -65,19 +65,19 @@ export default function TaskFlow({ flow, accent }: { flow: Flow; accent: string 
 
       <ul className="m-0 mt-4 list-none border-t border-line p-0">
         <Line figure={String(flow.overdue)} tone={flow.overdue > 0 ? 'warn' : undefined}>
-          open past their date
+          overdue
         </Line>
-        <Line figure={String(flow.dueSoon)}>due in the next seven days</Line>
+        <Line figure={String(flow.dueSoon)}>due in the next 7 days</Line>
         {flow.timedDone > 0 && (
           <Line figure={formatHM(flow.medianPerTask)} check>
-            a finished task usually takes, from {flow.timedDone} with time on them
+            usual time on a finished task ({flow.timedDone} timed)
           </Line>
         )}
       </ul>
       {flow.overdue > 0 && (
         <Link
           href="/tasks"
-          className="mt-2 inline-block font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"
+          className="mt-2 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           Open the list →
         </Link>
@@ -100,12 +100,12 @@ function Line({
   return (
     <li className="flex items-baseline gap-3 border-b border-dashed border-line py-2 last:border-0">
       <span
-        className="w-[52px] shrink-0 font-mono text-[14px] font-semibold tabular-nums"
+        className="w-[64px] shrink-0 whitespace-nowrap font-mono text-[14px] font-semibold tabular-nums"
         style={{ color: tone === 'warn' ? 'var(--warn)' : 'var(--ink)' }}
       >
         {figure}
       </span>
-      <span className="flex items-baseline gap-1.5 font-serif text-[13px] leading-snug text-ink-soft">
+      <span className="flex items-baseline gap-1.5 text-[13px] leading-snug text-ink-soft">
         {check && (
           <span className="translate-y-[1px]">
             <HandCheck size={11} color="var(--muted)" />

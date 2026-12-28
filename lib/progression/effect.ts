@@ -67,8 +67,8 @@ export function readSittingEffect(
   if (pages > 0) {
     lines.push(
       pages === 1
-        ? `page ${(pagesBefore?.bound ?? 0) + 1} of ${code} bound`
-        : `${pages} pages of ${code} bound`,
+        ? `page ${(pagesBefore?.bound ?? 0) + 1} of ${code} filled`
+        : `${pages} pages of ${code} filled`,
     );
   }
 
@@ -79,13 +79,13 @@ export function readSittingEffect(
   if (!weekBefore && weekAfter) {
     lines.push(
       after.runs.current > 1
-        ? `this week joins the run · ${after.runs.current} weeks`
+        ? `this week counts · ${after.runs.current} weeks in a row`
         : 'this week counts',
     );
   }
 
   if (pages === 0 && marks > 0) {
-    lines.push(marks === 1 ? `a tally inked on ${code}` : `${marks} tallies inked on ${code}`);
+    lines.push(marks === 1 ? `1 new tally for ${code}` : `${marks} new tallies for ${code}`);
   }
 
   // The day, said only when the week did not already say it.
@@ -118,7 +118,7 @@ export function readSittingEffect(
     const was = before.impressions.find((i) => i.id === ladder.id)?.struck ?? 0;
     const now = after.impressions.find((i) => i.id === ladder.id)?.struck ?? 0;
     if (now > was) {
-      lines.push(`${ladder.name.toLowerCase()} · ${ladder.format(ladder.thresholds[now - 1])} struck`);
+      lines.push(`${ladder.name.toLowerCase()} · ${ladder.format(ladder.thresholds[now - 1])}, new stamp`);
     }
   }
 

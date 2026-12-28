@@ -205,8 +205,8 @@ interface ToneTokens {
 const DAY_INK = {
   ink: '#1A1714',
   inkSoft: '#4B4640',
-  muted: '#8C8576',
-  mutedSoft: '#B5AE99',
+  muted: '#6A6456',
+  mutedSoft: '#807969',
 } as const;
 
 export const PAPER_TONES: Record<PaperTone, ToneTokens> = {
@@ -284,8 +284,8 @@ export const PAPER_TONES: Record<PaperTone, ToneTokens> = {
     lineStrong: '#4A4438',
     ink: '#EFE9DC',
     inkSoft: '#C8C0B0',
-    muted: '#958D7E',
-    mutedSoft: '#6B6459',
+    muted: '#9C9484',
+    mutedSoft: '#7F776A',
     glowA: 'rgba(196, 168, 106, 0.07)',
     glowB: 'rgba(138, 120, 92, 0.05)',
     desk: '#110F0D',
@@ -321,7 +321,7 @@ const NIGHT_TOKENS: Record<string, string> = {
   '--slate-tint': '#363736',
   '--mauve-tint': '#3D3536',
 
-  '--warn': '#CC8462',
+  '--warn': '#D28D6B',
   '--warn-soft': '#C9A96B',
   '--warn-tint': '#413026',
   '--priority': '#D89184',

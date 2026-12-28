@@ -7,11 +7,11 @@ import { useWeakPoints } from '@/lib/data-hooks';
 import { isoDate } from '@/lib/utils';
 import { examsWithin, rankWeakPoints } from '@/lib/weak-points';
 
-const TOP = 5;
+const TOP = 2;
 
 /**
- * A week out from an exam, the five things the reader keeps getting wrong in
- * that course, most often missed first, with the pages to go back to. One
+ * A week out from an exam, the two things the reader has got wrong most in
+ * that course, with the pages to go back to. One
  * block per course with an exam that close and anything still open; nothing
  * at all otherwise.
  */
@@ -35,7 +35,7 @@ export default function BeforeExamPanel({ tasks, courses }: { tasks: Task[]; cou
     <section>
       <div className="flex items-baseline justify-between pb-1.5">
         <p className="eyebrow m-0">Before the exam</p>
-        <span className="font-serif text-[12.5px] italic text-muted">what keeps going wrong</span>
+        <span className="text-[12.5px] text-muted">your weak points</span>
       </div>
 
       {blocks.map(({ exam, days, course, open, top }) => (
@@ -44,9 +44,9 @@ export default function BeforeExamPanel({ tasks, courses }: { tasks: Task[]; cou
             <span className="eyebrow min-w-0 flex-1 truncate text-ink-soft">
               <span aria-hidden className="course-rule relative -top-px mr-2" style={{ ['--c' as string]: course!.color }} />
               {course!.code}
-              <span className="ml-1.5 normal-case tracking-normal text-muted">{exam.title}</span>
+              <span className="ml-1.5 text-muted">{exam.title}</span>
             </span>
-            <span className={`tnum shrink-0 font-mono text-[12px] ${days <= 2 ? 'text-warn' : 'text-ink'}`}>
+            <span className={`tnum shrink-0 text-[12px] ${days <= 2 ? 'text-warn' : 'text-ink'}`}>
               {days === 0 ? 'today' : days === 1 ? '1 day' : `${days} days`}
             </span>
           </p>
@@ -57,8 +57,8 @@ export default function BeforeExamPanel({ tasks, courses }: { tasks: Task[]; cou
                 <span className="min-w-0 flex-1 font-serif text-[13px] leading-[1.45] text-ink">
                   {point.summary}
                   {(point.section || point.pageRef) && (
-                    <span className="ml-1.5 italic text-muted">
-                      {[point.section && `§ ${point.section}`, point.pageRef].filter(Boolean).join(', ')}
+                    <span className="ml-1.5 font-sans text-[12px] text-muted">
+                      {[point.section && `§\u00a0${point.section}`, point.pageRef].filter(Boolean).join(', ')}
                     </span>
                   )}
                 </span>
@@ -67,7 +67,7 @@ export default function BeforeExamPanel({ tasks, courses }: { tasks: Task[]; cou
           </ol>
           <Link
             href={`/courses/${encodeURIComponent(course!.id)}`}
-            className="mt-1 inline-block font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"
+            className="mt-1 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
           >
             {open > top.length ? `All ${open} on ${course!.code} →` : `On ${course!.code} →`}
           </Link>

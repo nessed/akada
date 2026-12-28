@@ -12,9 +12,9 @@ const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const AGAINST: { key: PaceAgainst; label: string }[] = [
-  { key: 'last', label: 'last week' },
-  { key: 'usual', label: 'usual' },
-  { key: 'best', label: 'best' },
+  { key: 'last', label: 'Last week' },
+  { key: 'usual', label: 'Usual week' },
+  { key: 'best', label: 'Best week' },
 ];
 
 /**
@@ -56,8 +56,8 @@ export default function PaceRace({
   let headline: React.ReactNode;
   let sub: string;
   if (nothingYet) {
-    headline = <>a fresh week</>;
-    sub = 'nothing logged yet';
+    headline = <>No study time yet this week.</>;
+    sub = '';
   } else if (lead > 59) {
     headline = (
       <>
@@ -66,18 +66,18 @@ export default function PaceRace({
     );
     sub =
       now >= lastTotal
-        ? `already past all of ${name}'s ${formatHM(lastTotal)}`
-        : `${formatHM(lastTotal - now)} more and you've beaten all of ${name}`;
+        ? `More than all of ${name} (${formatHM(lastTotal)})`
+        : `All of ${name} was ${formatHM(lastTotal)}`;
   } else if (lead < -59) {
     headline = (
       <>
         <Figure>{formatHM(-lead)}</Figure> behind
       </>
     );
-    sub = `${name} had ${formatHM(ghostAt)} by ${DAY_NAMES[todayIndex].toLowerCase()}. one session closes it`;
+    sub = `You had ${formatHM(ghostAt)} by ${DAY_NAMES[todayIndex]} in ${name}`;
   } else {
-    headline = <>level</>;
-    sub = `${formatHM(now)} each by ${DAY_NAMES[todayIndex].toLowerCase()}. the next session breaks the tie`;
+    headline = <>Same as {name}</>;
+    sub = `${formatHM(now)} by ${DAY_NAMES[todayIndex]}`;
   }
 
   const offered = choices ? AGAINST.filter((a) => choices[a.key]) : [];
@@ -85,8 +85,8 @@ export default function PaceRace({
   return (
     <div>
       {onAgainst && offered.length > 1 && (
-        <div className="mb-2.5 flex items-baseline gap-2.5 font-serif text-[12.5px] italic text-muted">
-          <span>against</span>
+        <div className="mb-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[12.5px] text-muted">
+          <span>Compare with</span>
           {offered.map((a) => (
             <button
               key={a.key}
@@ -94,7 +94,7 @@ export default function PaceRace({
               onClick={() => onAgainst(a.key)}
               aria-pressed={pace.against === a.key}
               className={`bg-transparent px-0.5 transition-colors ${
-                pace.against === a.key ? 'hl-swipe not-italic text-ink' : 'hover:text-ink-soft'
+                pace.against === a.key ? 'hl-swipe text-ink' : 'hover:text-ink-soft'
               }`}
             >
               {a.label}
@@ -105,7 +105,7 @@ export default function PaceRace({
       <p className="m-0 font-serif text-[22px] font-medium leading-tight tracking-[-0.01em] text-ink">
         {headline}
       </p>
-      <p className="m-0 mt-1 font-serif text-[13px] italic text-muted">{sub}</p>
+      {sub && <p className="m-0 mt-1 text-[13px] text-muted">{sub}</p>}
 
       <svg
         viewBox={`0 0 ${W} ${H + 16}`}
@@ -189,7 +189,7 @@ export default function PaceRace({
             textAnchor="middle"
             className="font-mono"
             fontSize={9.5}
-            fill={i === todayIndex ? 'var(--ink)' : 'var(--muted-soft)'}
+            fill={i === todayIndex ? 'var(--ink)' : 'var(--muted)'}
             fontWeight={i === todayIndex ? 600 : 400}
           >
             {d}
@@ -200,11 +200,11 @@ export default function PaceRace({
       <div className="mt-1 flex items-center justify-end gap-4 text-[11px] text-muted">
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="block h-[2px] w-4 rounded-full" style={{ background: accent }} />
-          <span className="font-serif italic">this week</span>
+          <span>This week</span>
         </span>
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="block h-[2px] w-4 rounded-full bg-muted-soft" />
-          <span className="font-serif italic">{name}</span>
+          <span>{name[0].toUpperCase() + name.slice(1)}</span>
         </span>
       </div>
     </div>

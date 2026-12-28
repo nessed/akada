@@ -33,7 +33,7 @@ export default function SettingsGlyph({
 
   return (
     <span className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center">
-      <span className="flex h-[18px] w-[18px] items-center justify-center overflow-hidden rounded-full border border-line bg-peach text-[8px] font-semibold leading-none text-ink">
+      <span className="flex h-[18px] w-[18px] items-center justify-center overflow-hidden rounded-full border border-line bg-peach text-[8px] font-semibold leading-none text-[#1A1714]">
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
@@ -71,7 +71,7 @@ export function ReaderAvatar({
   const initials = initialsFor(displayName);
   return (
     <span
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-peach font-semibold leading-none text-ink"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-peach font-semibold leading-none text-[#1A1714]"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
     >
       {avatarUrl ? (

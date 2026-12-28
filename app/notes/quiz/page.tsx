@@ -37,14 +37,13 @@ function QuizScreen() {
   return (
     <PageShell wide>
       <div className="notes quiz">
-        <Link href="/notes" className="back"><Icon name="back" size={14} />Notes</Link>
+        <Link href="/notes" className="back"><Icon name="back" size={14} />Study</Link>
         {!available ? (
-          <p className="standfirst">Quizzes aren’t set up in the database yet. Run the latest supabase/schema.sql once.</p>
+          <p className="standfirst">Quizzes are not working right now. Please try again later.</p>
         ) : !loaded ? null : !quiz ? (
           <div className="empty">
-            <p className="standfirst">Not on the shelf</p>
-            <h1 className="screen-title">No such quiz</h1>
-            <p className="lede">It may have been deleted. Ask your assistant to send another.</p>
+            <h1 className="screen-title">Quiz not found</h1>
+            <p className="lede">It may have been deleted. Ask Claude to make another.</p>
           </div>
         ) : (
           <Sitting key={quiz.id} quiz={quiz} />
@@ -234,7 +233,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
             {clockFace(remaining)}
           </span>
           <button type="button" className="quiz-timer-toggle" role="switch" aria-checked={timerOn} onClick={toggleTimer}>
-            {timerOn ? 'timer running · turn off' : 'timer off · turn back on'}
+            {timerOn ? 'Turn the timer off' : 'Turn the timer on'}
           </button>
         </div>
       )}
@@ -245,7 +244,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
             {mcqCount > 0 && <HandNote size={34} rotate={-4}>{marked.score} / {marked.total}</HandNote>}
             {tally.count > 0 && (
               <HandNote size={mcqCount ? 21 : 34} rotate={-3}>
-                {tally.pending === tally.count ? 'written: to mark' : `${mcqCount ? 'written ' : ''}${tally.score} / ${tally.pending ? tally.outOf : tally.possible}`}
+                {tally.pending === tally.count ? 'not marked yet' : `${mcqCount ? 'written ' : ''}${tally.score} / ${tally.pending ? tally.outOf : tally.possible}`}
               </HandNote>
             )}
           </div>
@@ -254,17 +253,17 @@ function Sitting({ quiz }: { quiz: Quiz }) {
               {quiz.questions.map((q, i) => <span key={i} data-r={strokeFor(marked, q, i)} />)}
             </div>
             <p className="strokes-label">
-              {saving ? 'filing it…'
-                : failed ? 'it didn’t save, try handing in again'
+              {saving ? 'Saving…'
+                : failed ? 'Not saved. Try again.'
                   : tally.pending > 0
-                    ? <>{tally.pending} written {tally.pending === 1 ? 'answer' : 'answers'} waiting · tell your assistant “grade my quiz”</>
-                    : <>filed{course ? <> under <em>{course.code}</em></> : null}{marked.unclear?.length ? <> · {marked.unclear.length} unclear, not counted</> : null}{best && history.length > 1 ? <> · best <b>{best.score}</b>/{best.total}</> : null}</>}
+                    ? <>{tally.pending} written {tally.pending === 1 ? 'answer' : 'answers'} to mark. Tell Claude “grade my quiz”.</>
+                    : <>Saved{course ? <> in {course.code}</> : null}{marked.unclear?.length ? <> · {marked.unclear.length} unclear, not counted</> : null}{best && history.length > 1 ? <> · best <b>{best.score}</b>/{best.total}</> : null}</>}
             </p>
           </div>
         </section>
       ) : history.length > 0 ? (
         <section className="quiz-history" aria-label="Past attempts">
-          <span className="eyebrow">Before</span>
+          <span className="eyebrow">Past attempts</span>
           <ul>
             {history.slice(-5).reverse().map((a) => {
               const t = writtenTally(quiz.questions, a);
@@ -315,13 +314,13 @@ function Sitting({ quiz }: { quiz: Quiz }) {
                       {mark.feedback && <p>{mark.feedback}</p>}
                       {q.modelAnswer && (
                         <details>
-                          <summary>What a full answer says</summary>
+                          <summary>See a full answer</summary>
                           <p><QuizText text={q.modelAnswer} /></p>
                         </details>
                       )}
                     </div>
                   ) : (
-                    <p className="quiz-why">waiting for your assistant to mark it</p>
+                    <p className="quiz-why">Not marked yet</p>
                   )
                 )}
               </li>
@@ -363,16 +362,16 @@ function Sitting({ quiz }: { quiz: Quiz }) {
                   type="button"
                   className="quiz-flag"
                   aria-pressed={flagged}
-                  title={flagged ? 'Count this question again' : 'Badly worded? Flag it and it won’t count toward your mark'}
+                  title={flagged ? 'Count this question again' : 'If the question is not clear, mark it. It will not count.'}
                   onClick={() => setUnclear((all) => (all.includes(i) ? all.filter((j) => j !== i) : [...all, i]))}
                 >
-                  {flagged ? 'unclear · won’t count' : 'unclear?'}
+                  {flagged ? 'Unclear, will not count' : 'Unclear?'}
                 </button>
               )}
               {marked && (
                 <p className="quiz-why">
-                  {flagged ? <>marked unclear, not counted · it was <b>{LETTERS[q.answer]}</b>. </>
-                    : right ? null : pick < 0 ? <>left blank · it was <b>{LETTERS[q.answer]}</b>. </> : <>it was <b>{LETTERS[q.answer]}</b>. </>}
+                  {flagged ? <>Marked unclear, so not counted. The answer is <b>{LETTERS[q.answer]}</b>. </>
+                    : right ? null : pick < 0 ? <>Left blank. The answer is <b>{LETTERS[q.answer]}</b>. </> : <>The answer is <b>{LETTERS[q.answer]}</b>. </>}
                   {q.explain ? <QuizText text={q.explain} /> : null}
                 </p>
               )}
@@ -386,14 +385,14 @@ function Sitting({ quiz }: { quiz: Quiz }) {
           <>
             <button type="button" className="btn btn-primary" onClick={again}><Icon name="read" size={16} />Take it again</button>
             {failed && pending && <button type="button" className="btn" onClick={() => void file(pending)}>Save it</button>}
-            <Link href="/notes" className="btn btn-ghost">Back to notes</Link>
+            <Link href="/notes" className="btn btn-ghost">Back to Study</Link>
           </>
         ) : (
           <>
             <button type="button" className="btn btn-primary" onClick={handIn} disabled={!answered}>
-              <Icon name="check" size={16} />Hand it in
+              <Icon name="check" size={16} />Finish quiz
             </button>
-            <span className="standfirst">{answered === total ? 'all answered' : `${answered} of ${total} answered`}{answered ? ' · kept on this device' : ''}</span>
+            <span className="standfirst">{answered === total ? 'All answered' : `${answered} of ${total} answered`}{answered ? ' · saved on this device' : ''}</span>
           </>
         )}
       </footer>

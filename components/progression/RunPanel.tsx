@@ -38,8 +38,8 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
   return (
     <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="m-0 font-serif text-[20px] font-medium">The run</h2>
-        <span className="font-serif text-[12.5px] italic text-muted">
+        <h2 className="m-0 font-serif text-[20px] font-medium">Weeks in a row</h2>
+        <span className="text-[12.5px] text-muted">
           best{' '}
           <span className="font-mono text-[13px] font-semibold not-italic text-ink tabular-nums">
             {runs.best}
@@ -52,11 +52,11 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
           would make a bigger number the goal, and hours are the easiest thing
           in this app to type in by hand. */}
       {(thisWeek || shape) && (
-        <p className="m-0 mt-1.5 font-serif text-[12.5px] italic leading-snug text-muted">
+        <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-muted">
           {thisWeek && (
             <>
-              this week <span className="font-mono not-italic text-ink">{thisWeek.studyDays}</span>{' '}
-              {thisWeek.studyDays === 1 ? 'day' : 'days'} in
+              This week <span className="font-mono not-italic text-ink">{thisWeek.studyDays}</span>{' '}
+              {thisWeek.studyDays === 1 ? 'day' : 'days'}
             </>
           )}
           {shape && (
@@ -72,8 +72,8 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
 
       {recent.length === 0 ? (
         <div className="mt-4 rounded-[10px] border border-dashed border-line px-4 py-7 text-center">
-          <p className="m-0 font-serif text-[14px] italic text-muted-soft">
-            The first week you log starts the run.
+          <p className="m-0 font-serif text-[14px] text-muted">
+            Your first week of study starts the count.
           </p>
         </div>
       ) : (
@@ -82,7 +82,7 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
             <span className="w-[44px] shrink-0" />
             <div className="flex flex-1 gap-1">
               {WEEKDAYS.map((d, i) => (
-                <span key={i} className="eyebrow flex-1 text-center text-[9px] text-muted-soft">
+                <span key={i} className="eyebrow flex-1 text-center text-[11px] text-muted">
                   {d}
                 </span>
               ))}
@@ -97,11 +97,11 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
 
           <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted">
             <Legend swatch={{ background: 'var(--ink)' }} label="studied" />
-            <Legend swatch={{ border: '1.3px solid var(--line-strong)' }} label="margin day" />
+            <Legend swatch={{ border: '1.3px solid var(--line-strong)' }} label="day off" />
             <Legend swatch={{ background: 'var(--bg-tint)' }} label="blank" />
             {runs.grace > 0 && (
-              <span className="ml-auto font-mono text-[10.5px] text-muted">
-                {runs.grace} banked
+              <span className="ml-auto text-[11.5px] tabular-nums text-muted">
+                {runs.grace} {runs.grace === 1 ? 'day' : 'days'} off saved
               </span>
             )}
           </div>
@@ -109,17 +109,18 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
       )}
 
       <details className="group mt-4 border-t border-line pt-3">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 font-serif text-[12.5px] italic text-muted transition-colors hover:text-ink-soft [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-ink-soft [&::-webkit-details-marker]:hidden">
           <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
             &rsaquo;
           </span>
-          what makes a week count
+          What makes a week count
         </summary>
         <p className="m-0 mt-2 text-[12px] leading-[1.6] text-muted">
-          A day counts on {minutes} minutes logged, by the timer or by hand on a course page, or on pages read with time logged against them. Ticking a task off does not count a day. A week counts on{' '}
-          {WEEK_CONSISTENT_DAYS} such days, or on {WEEK_BREADTH_DAYS} spread across{' '}
-          {WEEK_BREADTH_COURSES} courses. A blank day can be covered by a margin day you banked,
-          drawn hollow and never counted as studied.
+          A day counts when you study {minutes} minutes, or read some pages with time saved for
+          them. Finishing a task does not count as a study day. A week counts with{' '}
+          {WEEK_CONSISTENT_DAYS} study days, or {WEEK_BREADTH_DAYS} study days across{' '}
+          {WEEK_BREADTH_COURSES} courses. You can save up days off. A saved day off can fill in for
+          a day you did not study.
         </p>
       </details>
     </section>
@@ -146,7 +147,7 @@ function WeekRow({ week }: { week: RunWeek }) {
     <div className="flex items-center gap-3" title={`Week of ${label} · ${summary}`}>
       <span
         className={`w-[44px] shrink-0 font-mono text-[10.5px] ${
-          week.inProgress ? 'text-ink' : 'text-muted-soft'
+          week.inProgress ? 'text-ink' : 'text-muted'
         }`}
       >
         {label}
@@ -165,7 +166,7 @@ function WeekRow({ week }: { week: RunWeek }) {
               weekday: 'short',
               day: 'numeric',
               month: 'short',
-            })} · ${day.state === 'qualified' ? 'studied' : day.state === 'margin' ? 'margin day' : day.state}`}
+            })} · ${day.state === 'qualified' ? 'studied' : day.state === 'margin' ? 'day off' : day.state}`}
             className="h-[18px] flex-1 rounded-[3px]"
             style={
               day.state === 'qualified'
@@ -185,11 +186,11 @@ function WeekRow({ week }: { week: RunWeek }) {
           sentence on every row. The sentence is in the title. */}
       <span aria-hidden className="flex w-4 shrink-0 justify-center text-[12px] leading-none">
         {week.inProgress ? (
-          <span className="text-muted-soft">·</span>
+          <span className="text-muted">·</span>
         ) : week.counts ? (
           <HandCheck size={12} color="var(--ink)" strokeWidth={1.6} />
         ) : (
-          <span className="text-muted-soft">&ndash;</span>
+          <span className="text-muted">&ndash;</span>
         )}
       </span>
     </div>

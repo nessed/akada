@@ -2,8 +2,8 @@ import type { RecallSource, RecallVerdict } from '../data';
 import { daysBetween } from '../utils';
 
 /**
- * How recall says when, in the app's lowercase voice: "yesterday", "4 days
- * ago", "on thursday", "on oct 2". Written out rather than dated, because a
+ * How recall says when, in a sentence: "yesterday", "4 days
+ * ago", "on Thursday", "on Oct 2". Written out rather than dated, because a
  * card that says a reading was finished "Sep 16" makes the reader do the
  * arithmetic the app already did.
  */
@@ -23,22 +23,21 @@ export function whenWords(iso: string, today: string): string {
   if (n <= 0) return 'today';
   if (n === 1) return 'tomorrow';
   const date = new Date(iso + 'T12:00:00');
-  if (n < 7) return `on ${date.toLocaleDateString(undefined, { weekday: 'long' }).toLowerCase()}`;
+  if (n < 7) return `on ${date.toLocaleDateString(undefined, { weekday: 'long' })}`;
   return `on ${date
-    .toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    .toLowerCase()}`;
+    .toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 }
 
 /** The button that sends the reader back to the material after it slipped. */
 export function studyWords(source: RecallSource): string {
   switch (source) {
     case 'reading':
-      return 'reread it';
+      return 'Read it again';
     case 'step':
     case 'task':
-      return 'work on it';
+      return 'Work on it';
     default:
-      return 'go over it';
+      return 'Study it';
   }
 }
 
@@ -56,16 +55,16 @@ export const VERDICT_WORDS: Record<RecallVerdict, string> = {
 
 /** What each answer means, for a screen reader and a pointer's title. */
 export const VERDICT_MEANING: Record<RecallVerdict, string> = {
-  clear: 'Got it: had it, without looking',
-  hazy: 'Roughly: part of it, or with a nudge',
-  gone: 'Blank: could not',
+  clear: 'Got it: you remembered it',
+  hazy: 'Roughly: you remembered part of it',
+  gone: 'Blank: you did not remember it',
 };
 
 /**
  * The card's question, which is also the whole explanation of recall: when
  * the thing was finished, and what to give back without looking. "You
- * finished Mankiw Ch 2 two days ago. Without opening it, what was the
- * argument?" The thing itself is returned apart so it can be set in ink.
+ * finished Mankiw Ch 2 two days ago. Without looking, what was it
+ * about?" The thing itself is returned apart so it can be set in ink.
  */
 export function recallQuestion(
   state: { source: RecallSource; prompt: string; origin: string },
@@ -81,20 +80,20 @@ export function recallQuestion(
       return {
         lead: 'You finished ',
         thing: state.prompt,
-        tail: ` ${when}. Without opening it, what was the argument?`,
+        tail: ` ${when}. Without looking, what was it about?`,
       };
     case 'task':
     case 'step':
       return {
         lead: 'You finished ',
         thing: state.prompt,
-        tail: ` ${when}. With nothing in front of you, could you do one fresh?`,
+        tail: ` ${when}. Without looking, could you do it again?`,
       };
     default:
       return {
-        lead: `You kept this ${when}: `,
+        lead: `You saved this ${when}: `,
         thing: state.prompt,
-        tail: '. Can you say it back without your notes?',
+        tail: '. Can you answer it without your notes?',
       };
   }
 }

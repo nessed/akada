@@ -35,18 +35,18 @@ export default function BetweenTerms({
 
   return (
     <section>
-      <p className="eyebrow m-0 text-ink-soft">Between terms</p>
+      <p className="eyebrow m-0 text-ink-soft">Between semesters</p>
       <p className="m-0 mt-3 max-w-[560px] font-serif text-[22px] leading-[1.3] tracking-[-0.01em] text-ink">
-        {semester.label} is behind you.
+        {semester.label} has ended.
       </p>
-      <p className="m-0 mt-1.5 max-w-[560px] font-serif text-[14px] italic leading-[1.55] text-muted">
+      <p className="m-0 mt-1.5 max-w-[560px] text-[14px] leading-[1.55] text-ink-soft">
         {sessions.length > 0 && (
           <>
             <Figure>{formatHM(totalSeconds(sessions))}</Figure> over <Figure>{sessions.length}</Figure>{' '}
-            {sessions.length === 1 ? 'sitting' : 'sittings'}.{' '}
+            {sessions.length === 1 ? 'session' : 'sessions'}.{' '}
           </>
         )}
-        {next.label} {next.start <= isoDate() ? 'is under way' : `starts on ${day}`}.
+        {next.label} {next.start <= isoDate() ? 'has started' : `starts on ${day}`}.
       </p>
 
       <div className="mt-6 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
@@ -60,16 +60,16 @@ export default function BetweenTerms({
           href="/stats"
           className="inline-flex h-11 items-center justify-center rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink no-underline transition-colors hover:bg-bg-tint"
         >
-          Look back
+          See your stats
         </Link>
       </div>
 
       {open > 0 && (
-        <p className="m-0 mt-4 font-serif text-[12.5px] italic text-muted">
+        <p className="m-0 mt-4 text-[12.5px] text-muted">
           <Link href="/tasks" className="text-muted underline decoration-line-strong underline-offset-2 hover:text-ink">
             {open} open {open === 1 ? 'task stays' : 'tasks stay'}
           </Link>{' '}
-          with {semester.label}. Nothing carries over.
+          with {semester.label}. They do not move to the new one.
         </p>
       )}
     </section>

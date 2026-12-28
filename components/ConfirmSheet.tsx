@@ -97,11 +97,11 @@ export default function ConfirmSheet({
         className="relative w-full md:mx-auto md:max-w-xl rounded-t-3xl bg-bg outline-none px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up"
       >
         <div className="mx-auto mb-[18px] h-1 w-9 rounded-full bg-line-strong" />
-        <h3 className="mb-1.5 mt-0 font-serif text-[22px] font-medium tracking-[-0.01em]">
+        <h3 className="mb-1.5 mt-0 font-serif text-[22px] font-medium text-ink tracking-[-0.01em]">
           {title}
         </h3>
         {body && (
-          <p className="mb-0 mt-0 font-serif text-[13px] italic leading-[1.5] text-muted">
+          <p className="mb-0 mt-0 text-[13px] leading-[1.5] text-muted">
             {body}
           </p>
         )}

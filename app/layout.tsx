@@ -105,7 +105,7 @@ export const metadata: Metadata = {
     template: '%s - Akada',
   },
   description:
-    'Plan courses, manage assignments, log focused study sessions, and track academic progress.',
+    'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
   applicationName: 'Akada',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
@@ -116,7 +116,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Akada - Study Planner',
     description:
-      'A calm academic planner for courses, tasks, study timers, and progress tracking.',
+      'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
     type: 'website',
     siteName: 'Akada',
   },
@@ -124,7 +124,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Akada - Study Planner',
     description:
-      'A calm academic planner for courses, tasks, study timers, and progress tracking.',
+      'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
   },
   icons: {
     icon: [

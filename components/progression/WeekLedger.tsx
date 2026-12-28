@@ -6,15 +6,14 @@ import { describeWeek, type LedgerWeek } from '@/lib/progression';
 import type { Course } from '@/lib/data';
 import { formatHM } from '@/lib/utils';
 import HandCheck from '@/components/notebook/HandCheck';
-import HandNote from '@/components/notebook/HandNote';
 
 /** Weeks shown before "every week" is asked for. */
 const SHOWN = 8;
 
 const ROUTE: Record<NonNullable<LedgerWeek['run']['route']>, string> = {
-  consistent: 'counted on its study days',
-  breadth: 'counted on breadth, across courses',
-  margin: 'counted with a margin day',
+  consistent: 'counted: enough study days',
+  breadth: 'counted: several courses studied',
+  margin: 'counted with a day off',
 };
 
 /**
@@ -49,8 +48,8 @@ export default function WeekLedger({ weeks, courses }: { weeks: LedgerWeek[]; co
   return (
     <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="m-0 font-serif text-[20px] font-medium">The term, week by week</h2>
-        <p className="m-0 font-serif text-[12.5px] italic text-muted">
+        <h2 className="m-0 font-serif text-[20px] font-medium">Week by week</h2>
+        <p className="m-0 text-[12.5px] text-muted">
           <Figure>{counted}</Figure> of <Figure>{settled.length}</Figure> whole weeks counted ·{' '}
           <Figure>{formatHM(average)}</Figure> a whole week on average
         </p>
@@ -86,9 +85,9 @@ export default function WeekLedger({ weeks, courses }: { weeks: LedgerWeek[]; co
         <button
           type="button"
           onClick={() => setAll(!all)}
-          className="mt-2 bg-transparent font-serif text-[12.5px] italic text-muted transition-colors hover:text-ink"
+          className="mt-2 bg-transparent text-[12.5px] text-muted transition-colors hover:text-ink"
         >
-          {all ? 'only the last eight' : `every week, all ${newest.length}`}
+          {all ? 'Show the last 8 weeks' : `Show all ${newest.length} weeks`}
         </button>
       )}
     </section>
@@ -131,7 +130,7 @@ function Row({
       >
         <span className="min-w-0">
           <span className={`eyebrow ${week.run.inProgress ? 'text-ink' : ''}`}>Wk {week.n}</span>
-          <span className="ml-2 font-serif text-[13px] italic text-muted md:ml-0 md:block">{date}</span>
+          <span className="ml-2 text-[13px] text-muted md:ml-0 md:block">{date}</span>
         </span>
 
         {/* The days, as the run draws them. */}
@@ -162,9 +161,7 @@ function Row({
               <span className="font-mono text-[11px] tabular-nums text-muted md:hidden">+{week.marks}</span>
             )}
             {isBest && (
-              <HandNote size={16} rotate={-3}>
-                best week
-              </HandNote>
+              <span className="text-[12px] text-muted">Best week</span>
             )}
           </span>
           <span aria-hidden className="mt-1 hidden h-[2px] w-full rounded-full bg-line-soft md:block">
@@ -177,7 +174,7 @@ function Row({
 
         <span className="hidden text-right font-mono text-[13px] tabular-nums text-ink-soft md:block">
           {week.marks > 0 ? `+${week.marks}` : '·'}
-          {week.bound > 0 && <span className="block text-[10.5px] text-muted">{week.bound} bound</span>}
+          {week.bound > 0 && <span className="block text-[10.5px] text-muted">{week.bound} full</span>}
         </span>
 
         <span className="hidden flex-wrap items-center gap-[3px] md:flex" aria-hidden>
@@ -194,11 +191,11 @@ function Row({
 
         <span aria-hidden className="order-3 flex justify-center md:order-none">
           {week.run.inProgress ? (
-            <span className="text-muted-soft">·</span>
+            <span className="text-muted">·</span>
           ) : week.run.counts ? (
             <HandCheck size={13} color="var(--ink)" strokeWidth={1.6} />
           ) : (
-            <span className="text-muted-soft">&ndash;</span>
+            <span className="text-muted">&ndash;</span>
           )}
         </span>
       </button>
@@ -212,12 +209,12 @@ function Opened({ week, byId }: { week: LedgerWeek; byId: Map<string, Course> })
   const best = week.bestDay;
   return (
     <div className="animate-settle mb-3 rounded-[10px] bg-bg-tint px-4 py-3.5">
-      <p className="m-0 font-serif text-[13px] italic leading-relaxed text-ink-soft">
+      <p className="m-0 text-[13px] leading-relaxed text-ink-soft">
         {week.run.inProgress
-          ? `${describeWeek(week.run)} so far, still being lived`
+          ? `${describeWeek(week.run)} so far`
           : week.run.counts && week.run.route
             ? `${describeWeek(week.run)}, ${ROUTE[week.run.route]}`
-            : `${describeWeek(week.run)}, short of counting`}
+            : `${describeWeek(week.run)}, not enough to count`}
         {best && (
           <>
             {' · '}biggest day{' '}
@@ -254,7 +251,7 @@ function Opened({ week, byId }: { week: LedgerWeek; byId: Map<string, Course> })
                   <span className="hidden min-w-0 flex-1 sm:block" />
                 )}
                 <span className="shrink-0 font-mono text-[12px] tabular-nums text-ink">{formatHM(c.seconds)}</span>
-                <span className="w-[86px] shrink-0 text-right font-serif text-[12px] italic text-muted">
+                <span className="w-[86px] shrink-0 text-right text-[12px] text-muted">
                   {c.marks > 0 ? (
                     <>
                       <span className="font-mono not-italic text-ink-soft">+{c.marks}</span>{' '}
@@ -263,7 +260,7 @@ function Opened({ week, byId }: { week: LedgerWeek; byId: Map<string, Course> })
                   ) : (
                     'no tally'
                   )}
-                  {c.bound > 0 && <span className="block">bound {c.bound === 1 ? 'a page' : `${c.bound} pages`}</span>}
+                  {c.bound > 0 && <span className="block">filled {c.bound === 1 ? 'a page' : `${c.bound} pages`}</span>}
                 </span>
               </li>
             );

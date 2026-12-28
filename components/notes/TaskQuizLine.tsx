@@ -22,7 +22,7 @@ export default function TaskQuizLine({ taskId }: { taskId: string }) {
             <Link href={href} className="hand-underline text-ink">
               {quiz.title}
             </Link>
-            <span className="italic text-muted">
+            <span className="text-muted">
               {last ? <>last <span className="font-mono not-italic text-[12px]">{last.score}/{last.total}</span></> : `${quiz.questions.length} questions, not taken`}
             </span>
             <span className="flex gap-3 font-sans text-[12.5px]">

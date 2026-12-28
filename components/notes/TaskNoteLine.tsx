@@ -31,14 +31,14 @@ export default function TaskNoteLine({ taskId }: { taskId: string }) {
             <Link href={href} className="hand-underline text-ink">
               {note.title}
             </Link>
-            <span className="italic text-muted">
+            <span className="text-muted">
               {started
                 ? `${section ? `in ${section} · ` : ''}${left} min left`
                 : done >= 0.98
                   ? note.reads.length
-                    ? `read through in ${Math.max(1, Math.round(note.reads[note.reads.length - 1].seconds / 60))} min`
-                    : 'read through'
-                  : `~${minutes} min`}
+                    ? `read in ${Math.max(1, Math.round(note.reads[note.reads.length - 1].seconds / 60))} min`
+                    : 'finished'
+                  : `about ${minutes} min`}
             </span>
             <span className="flex gap-3 font-sans text-[12.5px]">
               <Link href={href} className="text-ink-soft hover:text-ink">

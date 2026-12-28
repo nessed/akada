@@ -43,12 +43,12 @@ export default async function CheckEmailPage({
             If there is an account for that address, a link to set a new password is on its
             way. Open it in this browser.
           </p>
-          <p className="mx-auto mt-5 mb-0 max-w-[300px] font-serif text-[13px] italic leading-[1.6] text-muted">
+          <p className="mx-auto mt-5 mb-0 max-w-[300px] text-[13px] leading-[1.6] text-muted">
             Nothing yet? It can take a minute, and it sometimes lands in spam.
           </p>
           <Link
             href="/auth"
-            className="mt-9 font-serif text-[13px] italic text-muted transition-colors hover:text-ink"
+            className="mt-9 text-[13px] text-muted transition-colors hover:text-ink"
           >
             Back to sign in
           </Link>

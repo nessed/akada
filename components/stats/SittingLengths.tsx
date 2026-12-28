@@ -17,20 +17,20 @@ export default function SittingLengths({ lengths, accent }: { lengths: Lengths; 
 
   if (lengths.n === 0) {
     return (
-      <p className="m-0 py-3 font-serif text-[13px] italic text-muted-soft">
-        No sittings in this stretch yet.
+      <p className="m-0 py-3 text-[13px] text-muted">
+        No sessions in this time yet.
       </p>
     );
   }
 
   return (
     <div>
-      <p className="m-0 font-serif text-[13px] italic text-muted">
+      <p className="m-0 text-[13px] text-muted">
         usually <span className="font-mono not-italic tabular-nums text-ink">{formatHM(lengths.median)}</span>
         {heavy && (
           <>
             {' · '}most hours come in{' '}
-            <span className="not-italic text-ink">{bucketName(heavy.from, heavy.to)}</span> sittings
+            <span className="not-italic text-ink">{bucketName(heavy.from, heavy.to)}</span> sessions
           </>
         )}
       </p>
@@ -58,7 +58,7 @@ export default function SittingLengths({ lengths, accent }: { lengths: Lengths; 
         {lengths.buckets.map((b) => (
           <span key={b.label} className="min-w-0">
             <span className="block font-mono text-[10px] text-ink-soft">{b.label}</span>
-            <span className="block whitespace-nowrap font-mono text-[9.5px] tabular-nums text-muted-soft">
+            <span className="block whitespace-nowrap font-mono text-[9.5px] tabular-nums text-muted">
               {b.seconds > 0 ? compact(b.seconds) : '·'}
             </span>
           </span>

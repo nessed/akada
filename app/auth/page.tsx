@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { db } from '@/lib/data';
-import { rememberSignUp } from '@/lib/pending-signup';
+import { readPendingSignUp, rememberSignUp } from '@/lib/pending-signup';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import {
   MIN_PASSWORD_LENGTH,
@@ -46,6 +46,14 @@ export default function AuthPage() {
       setMode('signup');
     } else if (requestedMode === 'signin') {
       setMode('signin');
+    }
+
+    // Back from "check your email": the address they just signed up with is
+    // already in the field, unless the browser or the reader got there first.
+    const pending = readPendingSignUp();
+    if (pending && requestedMode !== 'signup' && emailRef.current && !emailRef.current.value) {
+      emailRef.current.value = pending.email;
+      passwordRef.current?.focus();
     }
 
     setConfirmed(params.get('confirmed') === '1');
@@ -248,19 +256,19 @@ export default function AuthPage() {
           <h1 className="m-0 font-serif text-[34px] font-medium leading-[1.05] tracking-[-0.025em]">
             {isSignUp ? 'Create account' : 'Sign in'}
           </h1>
-          <p className="mt-3 mb-0 max-w-[300px] font-serif text-[14px] italic leading-[1.55] text-muted">
+          {(connecting || isSignUp) && (
+          <p className="mt-3 mb-0 max-w-[300px] text-[14px] leading-[1.55] text-muted">
             {connecting
               ? isSignUp
-                ? 'You need an Akada account before Claude can use it. Make one, and you come straight back to connect.'
+                ? 'Create an Akada account first. After that you come back here to connect Claude.'
                 : 'Claude is asking to connect to Akada. Sign in first. New to Akada? Create an account below.'
-              : isSignUp
-                ? 'Courses and term dates come next.'
-                : 'Your courses, tasks and hours, where you left them.'}
+              : 'Next, you add your courses.'}
           </p>
+          )}
         </div>
 
         {confirmed && !isSignUp && (
-          <p role="status" className="m-0 mb-7 border-l-2 border-line-strong pl-3.5 font-serif text-[15px] leading-[1.55] text-ink">
+          <p role="status" className="m-0 mb-7 text-[15px] leading-[1.55] text-ink">
             Your email is confirmed. Sign in with the password you just chose, here or on
             the device you signed up on.
           </p>
@@ -322,7 +330,7 @@ export default function AuthPage() {
           {!isSignUp && (
             <button
               type="button"
-              className="mt-1 self-center bg-transparent border-0 cursor-pointer font-serif italic text-[13px] text-muted underline underline-offset-4 decoration-line-strong min-h-[44px] px-3"
+              className="mt-1 self-center bg-transparent border-0 cursor-pointer text-[13px] text-muted underline underline-offset-4 decoration-line-strong min-h-[44px] px-3"
               onClick={handleForgotPassword}
               disabled={state === 'loading'}
             >
@@ -332,7 +340,7 @@ export default function AuthPage() {
         </form>
 
         {state === 'error' && errorMsg && (
-          <p role="alert" className="mt-3 text-center text-[13px] text-priority font-serif italic">
+          <p role="alert" className="mt-3 text-center text-[13px] text-priority">
             {errorMsg}
           </p>
         )}
@@ -345,7 +353,7 @@ export default function AuthPage() {
             type="button"
             onClick={switchMode}
             disabled={state === 'loading'}
-            className="bg-transparent border-0 cursor-pointer font-serif italic text-[14px] text-ink underline underline-offset-4 decoration-line-strong"
+            className="bg-transparent border-0 cursor-pointer font-serif text-[14px] text-ink underline underline-offset-4 decoration-line-strong"
           >
             {isSignUp ? 'Sign in' : 'Create account'}
           </button>
@@ -431,7 +439,7 @@ function UnderlineInput({
       autoFocus={autoFocus}
       onChange={onChange && ((e) => onChange(e.target.value))}
       placeholder={placeholder}
-      className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted-soft"
+      className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted"
     />
   );
 }

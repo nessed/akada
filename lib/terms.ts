@@ -101,6 +101,18 @@ export function termProgress(
   };
 }
 
+/**
+ * What is wrong with a pair of semester dates, in the words the form shows,
+ * or null when they can be saved. A year is longer than any term, so a longer
+ * one is a wrong year picked in the calendar.
+ */
+export function termDatesProblem(startDate: string, endDate: string): string | null {
+  if (!startDate || !endDate) return 'Choose a start date and an end date.';
+  if (endDate <= startDate) return 'The end date must be after the start date.';
+  if (daysApart(startDate, endDate) > 366) return 'A semester cannot be longer than a year. Check the dates.';
+  return null;
+}
+
 /** The season and year in a semester's name, however the reader wrote it. */
 export function termLabelOf(label: string | null | undefined): string | null {
   const season = label?.match(/spring|summer|fall/i)?.[0].toLowerCase();

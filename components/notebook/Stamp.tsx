@@ -1,8 +1,7 @@
 'use client';
 
-// Postmark-style stamp pill, slightly tilted, mono caps. Used on the Stats
-// page header (e.g. "WK 17 / 18") and anywhere a "received" / dated mark is
-// useful.
+// Postmark-style stamp pill, slightly tilted. Used for "Done" and "Skipped"
+// on an open task and for a finished semester's name.
 
 interface Props {
   children: React.ReactNode;

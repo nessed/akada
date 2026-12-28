@@ -11,7 +11,6 @@ import HandCheck from '@/components/notebook/HandCheck';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
-import HandNote from '@/components/notebook/HandNote';
 import Stamp from '@/components/notebook/Stamp';
 import DueDateBadge from '@/components/DueDateBadge';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
@@ -52,7 +51,7 @@ type Filter = 'all' | 'overdue' | 'today' | 'week' | 'done';
 // course page, course by course in their own course order.
 type SortMode = 'smart' | 'due' | 'newest' | 'mine';
 const NEXT_SORT: Record<SortMode, SortMode> = { smart: 'due', due: 'newest', newest: 'mine', mine: 'smart' };
-const SORT_WORDS: Record<SortMode, string> = { smart: "what's urgent", due: 'due date', newest: 'newest', mine: 'my order' };
+const SORT_WORDS: Record<SortMode, string> = { smart: "what is due first", due: 'due date', newest: 'newest', mine: 'my order' };
 const SORT_MODES: SortMode[] = ['smart', 'due', 'newest', 'mine'];
 const GROUP_WORDS: Record<Grouping, string> = { due: 'day', course: 'course' };
 type Grouping = 'due' | 'course';
@@ -348,7 +347,7 @@ function TasksPageContent() {
       {
         key: 'overdue',
         label: 'Overdue',
-        sub: 'carried over',
+        sub: 'past their date',
         tone: 'late',
         tasks: open.filter((t) => isOverdue(t, bounds.today)),
       },
@@ -380,21 +379,21 @@ function TasksPageContent() {
       {
         key: 'someday',
         label: 'Open ended',
-        sub: 'no date on them',
+        sub: 'no due date',
         addDue: '',
         tasks: open.filter((t) => !t.dueDate),
       },
       {
         key: 'sat',
-        label: 'Been and gone',
-        sub: 'exams to tick off',
+        label: 'Exams that are over',
+        sub: 'tick them off',
         tone: 'done',
         tasks: open.filter((t) => isPastExam(t, bounds.today)),
       },
       {
         key: 'done',
         label: 'Done',
-        sub: 'ticked off',
+        sub: 'finished tasks',
         tone: 'done',
         tasks: visibleTasks.filter((t) => t.completed),
       },
@@ -602,7 +601,7 @@ function TasksPageContent() {
       });
     } catch (error) {
       console.error('Failed to clear the due date:', error);
-      notify('That date did not come off.');
+      notify('The date was not removed. Try again.');
     }
   }
 
@@ -778,7 +777,7 @@ function TasksPageContent() {
           value={draftTitle}
           onChange={(e) => setDraftTitle(e.target.value)}
           placeholder="New task"
-          className="w-full border-0 bg-transparent p-1 font-serif text-sm italic text-ink outline-none"
+          className="w-full border-0 bg-transparent p-1 font-serif text-sm text-ink outline-none"
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitDraft(courseId);
             if (e.key === 'Escape') setAddingFor(null);
@@ -818,15 +817,15 @@ function TasksPageContent() {
               {draftHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
             </span>
             <span
-              className={`font-hand text-[14px] ${draftHigh ? 'text-priority' : 'text-muted-soft'}`}
+              className={`font-hand text-[14px] ${draftHigh ? 'text-priority' : 'text-muted'}`}
             >
-              !! high
+              !! High
             </span>
           </button>
           <button
             type="button"
             onClick={() => setAddingFor(null)}
-            className="ml-auto bg-transparent px-1 font-serif text-[13px] italic text-muted hover:text-ink"
+            className="ml-auto bg-transparent px-1 text-[13px] text-muted hover:text-ink"
           >
             Cancel
           </button>
@@ -846,7 +845,7 @@ function TasksPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <PageLoading compact label="Loading your tasks" className="mb-6">
+        <PageLoading compact label="Loading" className="mb-6">
           <div className="animate-pulse opacity-40" aria-hidden>
             <div className="h-3 w-12 bg-line rounded mb-2.5" />
             <div className="h-8 w-24 bg-line rounded mb-8" />
@@ -878,7 +877,7 @@ function TasksPageContent() {
     <PageShell wide>
       <header className="mb-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
+          <p className="m-0 mb-1.5 text-[13.5px] text-muted">
             {openCount} open
             {overdueCount > 0 && <span className="text-warn"> · {overdueCount} overdue</span>}
             {counts.week > 0 && <> · {counts.week} more this week</>}
@@ -895,9 +894,7 @@ function TasksPageContent() {
             aria-label="Keyboard shortcuts"
             className="key-hint grid h-10 w-10 place-items-center rounded-[10px] text-muted transition-colors hover:bg-bg-tint hover:text-ink"
           >
-            <HandNote color="currentColor" size={19} rotate={-8}>
-              ?
-            </HandNote>
+            <span aria-hidden className="text-[16px]">?</span>
           </button>
           <button
             type="button"
@@ -966,7 +963,7 @@ function TasksPageContent() {
           className="flex h-10 items-center gap-2 bg-transparent px-1.5 text-muted transition-colors hover:text-ink md:ml-auto"
         >
           <span className="eyebrow">Sort</span>
-          <span className="font-serif text-[13px] italic text-ink-soft">
+          <span className="text-[13px] text-ink-soft">
             by {GROUP_WORDS[grouping]}, {SORT_WORDS[sortMode]}
             {filter !== 'all' && !dayFilter && <span className="md:hidden"> · {filterLabel}</span>}
           </span>
@@ -987,7 +984,7 @@ function TasksPageContent() {
               !courseFilter ? 'text-ink' : 'text-muted hover:bg-bg-tint hover:text-ink'
             }`}
           >
-            <span className={!courseFilter ? 'hl-swipe' : ''}>Every course</span>
+            <span className={!courseFilter ? 'hl-swipe' : ''}>All courses</span>
           </button>
           {courses.map((c) => {
             const on = courseFilter === c.id;
@@ -1015,7 +1012,7 @@ function TasksPageContent() {
       )}
 
       {dayFilter && (
-        <p className="-mt-2 mb-4 font-serif text-[14px] italic text-muted">
+        <p className="-mt-2 mb-4 font-serif text-[14px] text-muted">
           Only{' '}
           {dayFilter === 'overdue'
             ? 'what is past its date'
@@ -1042,29 +1039,28 @@ function TasksPageContent() {
       {courses.length === 0 ? (
         <EmptyState title="No courses yet" />
       ) : tasks.length === 0 && !addingFor ? (
-        /* A term with nothing in it. "Nothing due. A clear day." read as
+        /* A term with nothing in it. "Nothing due." read as
            caught up; this says what fills the page, the same two ways Up
            next on Today offers. */
         <section className="py-6">
           <p className="m-0 max-w-[560px] font-serif text-[22px] leading-[1.3] tracking-[-0.01em] text-ink">
-            Nothing is written down for this term yet.
+            No tasks yet.
           </p>
-          <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] italic leading-[1.55] text-muted">
-            Quickest is to hand Claude your course outlines and let it write every deadline in.
-            Or add them one at a time.
+          <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] leading-[1.55] text-muted">
+            Claude can add them from your course outline, or you can type them.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() =>
                 claude.ask({
-                  does: 'Claude reads your course outlines and puts every deadline into Akada, with its date and weight.',
+                  does: 'Claude reads your course outlines and adds every deadline to Akada, with its date and weight.',
                   prompt: outlinePrompt(courses.map((c) => c.code)),
                 })
               }
               className="inline-flex h-11 items-center rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast"
             >
-              Get them in with Claude
+              Add with Claude
             </button>
             <button
               type="button"
@@ -1076,7 +1072,7 @@ function TasksPageContent() {
           </div>
         </section>
       ) : groups.length === 0 ? (
-        <EmptyState title={filter === 'all' ? 'Nothing on the list' : `No ${filterLabel} tasks`} />
+        <EmptyState title={filter === 'all' ? 'No tasks here' : `No ${filterLabel} tasks`} />
       ) : (
         /* The planner. Each band is a day, or a course, with its name held in
            the left margin while its rows go past, the way the date sits at
@@ -1099,22 +1095,15 @@ function TasksPageContent() {
                     )}
                     <span className={group.tone === 'today' ? 'hl-swipe' : ''}>{group.label}</span>
                   </h2>
-                  <p className="m-0 mt-0.5 min-w-0 truncate font-serif text-[13px] italic text-muted">
+                  <p className="m-0 mt-0.5 min-w-0 truncate text-[13px] text-muted">
                     {group.sub}
                   </p>
-                  {group.tone === 'late' && (
-                    <p className="m-0 ml-auto shrink-0 lg:ml-0 lg:mt-2">
-                      <HandNote color="var(--warnSoft)" size={16} rotate={-3}>
-                        {group.tasks.length} to catch up
-                      </HandNote>
-                    </p>
-                  )}
                 </header>
 
                 <div className="min-w-0">
                   {group.tasks.length === 0 && (
-                    <p className="m-0 flex h-12 items-center pl-[11px] font-serif text-[14.5px] italic text-muted-soft">
-                      Nothing due. A clear day.
+                    <p className="m-0 flex h-12 items-center pl-[11px] font-serif text-[14.5px] text-muted">
+                      Nothing due.
                     </p>
                   )}
                   {group.tasks.map((task) => (
@@ -1156,7 +1145,7 @@ function TasksPageContent() {
                             group.key,
                           )
                         }
-                        className="flex h-10 w-full items-center gap-3 bg-transparent pl-[11px] text-left font-serif text-[13.5px] italic text-muted-soft transition-opacity hover:text-ink focus-visible:opacity-100 md:mouse:opacity-0 md:group-hover/band:opacity-100"
+                        className="flex h-10 w-full items-center gap-3 bg-transparent pl-[11px] text-left text-[13.5px] text-muted transition-opacity hover:text-ink focus-visible:opacity-100 md:mouse:opacity-0 md:group-hover/band:opacity-100"
                       >
                         <span
                           aria-hidden
@@ -1182,7 +1171,7 @@ function TasksPageContent() {
 
       {/* Every one of these is bound. The line used to offer X and undo with
           nothing behind either, which is a worse lie than saying nothing. */}
-      <p className="key-hint mt-4 px-1 font-mono text-[11px] text-muted-soft">
+      <p className="key-hint mt-4 px-1 text-[12px] text-muted">
         ↑↓ move · X select · Enter open · N new · S sort · Z undo
       </p>
 
@@ -1234,9 +1223,6 @@ function TasksPageContent() {
             <h3 className="mt-0 mb-1.5 font-serif font-medium text-[22px] tracking-[-0.01em]">
               Edit task
             </h3>
-            <p className="mt-0 mb-4 text-[13px] text-muted font-serif italic">
-              Keep the assignment details current.
-            </p>
 
             {/* Title and notes are one sheet of paper with a ruled line
                 between them, not a field and a second field bolted under it. */}
@@ -1256,7 +1242,7 @@ function TasksPageContent() {
               <textarea
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
-                placeholder="Notes, a page reference, what it is really asking for"
+                placeholder="Notes, for example the page numbers"
                 rows={4}
                 className="w-full resize-none rounded-b-[10px] border-0 bg-transparent px-4 pb-3 pt-2.5 text-sm leading-relaxed text-ink outline-none"
               />
@@ -1284,9 +1270,9 @@ function TasksPageContent() {
                   {editHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
                 </span>
                 <span
-                  className={`font-hand text-[15px] ${editHigh ? 'text-priority' : 'text-muted-soft'}`}
+                  className={`font-hand text-[15px] ${editHigh ? 'text-priority' : 'text-muted'}`}
                 >
-                  !! high
+                  !! High
                 </span>
               </button>
             </div>
@@ -1381,7 +1367,7 @@ function TasksPageContent() {
 
         function copyBeforeReading(task: Task) {
           claude.ask({
-            does: 'Claude asks you three questions this reading answers, has you guess each first, and keeps the questions for recall.',
+            does: 'Claude asks you three questions this reading answers, has you guess first, then saves them for you to answer again later.',
             prompt: beforeReadingPrompt({
               courseId: task.courseId,
               courseCode: course?.code ?? 'this course',
@@ -1459,11 +1445,12 @@ function TasksPageContent() {
               <div className="mx-auto mb-6 h-1 w-9 rounded-full bg-line-strong" />
 
               <div className="flex items-baseline gap-2.5">
-                <span className="eyebrow shrink-0" style={{ color: course?.color }}>
+                <span className="eyebrow flex shrink-0 items-center gap-2 !text-ink-soft">
+                  {course && <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: course.color }} />}
                   {course?.code ?? 'Task'}
                 </span>
                 {course && (
-                  <span className="min-w-0 flex-1 truncate font-serif text-[13px] italic text-muted">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
                     <span
                       className="hl-swipe"
                       style={
@@ -1487,7 +1474,7 @@ function TasksPageContent() {
                   viewingTask.completedVia === 'skip' ? (
                     <Stamp style={{ color: 'var(--muted)' }}>Skipped</Stamp>
                   ) : (
-                    <Stamp style={course ? { color: course.color } : undefined}>Done</Stamp>
+                    <Stamp>Done</Stamp>
                   )
                 ) : (
                   <>
@@ -1496,14 +1483,14 @@ function TasksPageContent() {
                         className="font-hand inline-block text-[16px] font-semibold tracking-wide text-priority"
                         style={{ transform: 'rotate(-3deg)' }}
                       >
-                        !! high
+                        !! High
                       </span>
                     )}
                     {viewingTask.dueDate ? (
                       <DueDateBadge dueDate={viewingTask.dueDate} exam={viewingTask.kind === 'exam'} size="md" />
                     ) : (
                       /* No date is a state the task is in, not a blank. */
-                      <span className="font-serif text-[13px] italic text-muted">
+                      <span className="text-[13px] text-muted">
                         open ended
                       </span>
                     )}
@@ -1548,7 +1535,7 @@ function TasksPageContent() {
               {viewingTask.completed &&
                 recall &&
                 (inRecall ? (
-                  <p className="m-0 mt-3 flex flex-wrap items-center gap-x-2 font-serif text-[13px] italic text-muted">
+                  <p className="m-0 mt-3 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
                     <RecallGlyph size={13} color={course?.color ?? 'var(--muted)'} />
                     <span>
                       in recall ·{' '}
@@ -1588,7 +1575,7 @@ function TasksPageContent() {
                       type="button"
                       disabled={keeping}
                       onClick={() => keepSteps(viewingTask)}
-                      className="hand-underline ml-2 bg-transparent px-0.5 font-serif text-[12.5px] italic text-ink-soft disabled:opacity-40"
+                      className="hand-underline ml-2 bg-transparent px-0.5 text-[12.5px] text-ink-soft disabled:opacity-40"
                     >
                       keep {unkeptTicked.length} ticked for recall
                     </button>
@@ -1641,9 +1628,9 @@ function TasksPageContent() {
                   <input
                     value={subtaskDraft}
                     onChange={(event) => setSubtaskDraft(event.target.value)}
-                    placeholder="one more step…"
+                    placeholder="Add a step"
                     aria-label="New subtask"
-                    className="min-w-0 flex-1 border-0 bg-transparent font-serif text-[14px] italic text-ink outline-none placeholder:text-muted-soft"
+                    className="min-w-0 flex-1 border-0 bg-transparent font-serif text-[14px] text-ink outline-none placeholder:text-muted"
                   />
                   <button
                     type="submit"
@@ -1655,15 +1642,13 @@ function TasksPageContent() {
                 </form>
               </div>
 
-              <p className="mb-0 mt-7">
-                <HandNote color="var(--muted-soft)" size={16} rotate={-1.5}>
-                  added {formatRelativeDate(isoDate(new Date(viewingTask.createdAt)))}
+              <p className="mb-0 mt-7 text-[12.5px] text-muted">
+                  Added {formatRelativeDate(isoDate(new Date(viewingTask.createdAt)))}
                   {viewingTask.completedAt
                     ? ` · ${viewingTask.completedVia === 'skip' ? 'skipped' : 'finished'} ${formatRelativeDate(
                         isoDate(new Date(viewingTask.completedAt)),
                       )}`
                     : ''}
-                </HandNote>
               </p>
 
               {/* The three things a task can become. Done is the work done;
@@ -1701,7 +1686,7 @@ function TasksPageContent() {
                         void skipTask(viewingTask);
                         setViewingTask(null);
                       }}
-                      title="Off the list without being done. It never counts as work read or studied."
+                      title="Takes it off the list. It is not counted as finished."
                       className="hand-underline bg-transparent px-0.5 text-ink-soft"
                     >
                       Skip it
@@ -1738,7 +1723,7 @@ function TasksPageContent() {
                     }}
                     className="flex-1 rounded-[10px] bg-primary py-3.5 text-sm font-medium text-primary-contrast"
                   >
-                    Start focus
+                    Start timer
                   </button>
                 )}
               </div>
@@ -1812,9 +1797,8 @@ function TasksPageContent() {
           />
           <section className="relative w-full rounded-t-3xl bg-bg px-6 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] animate-slide-up md:mx-auto md:max-w-xl">
             <div className="mx-auto mb-6 h-1 w-9 rounded-full bg-line-strong" />
-            <p className="eyebrow m-0">Keyboard</p>
-            <h2 className="mb-0 mt-2 font-serif text-[24px] font-medium tracking-[-0.01em]">
-              Shortcuts
+            <h2 className="m-0 font-serif text-[24px] font-medium tracking-[-0.01em]">
+              Keyboard shortcuts
             </h2>
             <ul className="mb-0 mt-5 list-none p-0">
               {(
@@ -1830,10 +1814,10 @@ function TasksPageContent() {
                   // sheet was rewritten to stop telling.
                   ...(active
                     ? [
-                        { k: 'P', l: 'Hold the running clock, or let it go' },
-                        { k: 'B', l: 'Take a break, or count a pause as one' },
-                        { k: 'K', l: 'Finish the session and log it' },
-                        { k: 'R', l: 'Reset this block or the sitting, after asking' },
+                        { k: 'P', l: 'Pause or resume the timer' },
+                        { k: 'B', l: 'Take a break' },
+                        { k: 'K', l: 'Finish and save the session' },
+                        { k: 'R', l: 'Start the block or the session again (asks first)' },
                       ]
                     : []),
                   { k: 'Z', l: 'Undo the last change, a tick included' },
@@ -1903,7 +1887,7 @@ function SortChoice<T extends string>({
 function TasksPageFallback() {
   return (
     <PageShell>
-      <LoadingIndicator compact label="Loading your tasks" className="mb-6" />
+      <LoadingIndicator compact label="Loading" className="mb-6" />
     </PageShell>
   );
 }
@@ -1911,7 +1895,7 @@ function TasksPageFallback() {
 function EmptyState({ title }: { title: string }) {
   return (
     <div className="py-16 text-center">
-      <p className="m-0 font-serif text-[16px] italic text-muted-soft">
+      <p className="m-0 font-serif text-[16px] text-muted">
         {title}.
       </p>
     </div>

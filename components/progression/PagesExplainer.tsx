@@ -24,33 +24,28 @@ export default function PagesExplainer({
 
   return (
     <details className={`group border-t border-line pt-3 ${className}`}>
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 font-serif text-[12.5px] italic text-muted transition-colors hover:text-ink-soft [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-ink-soft [&::-webkit-details-marker]:hidden">
         <span
           aria-hidden
           className="inline-block transition-transform group-open:rotate-90"
         >
           &rsaquo;
         </span>
-        how pages work
+        How pages work
       </summary>
       <div className="mt-2 flex flex-col gap-2 text-[12px] leading-[1.6] text-muted">
         <p className="m-0">
-          Every {markMinutes} minutes you study a course inks one tally on its
-          page. The very first tally on a new course only takes {firstMinutes}.
-          Ticking off a task for that course adds a few minutes too.
+          You get one tally for every {markMinutes} minutes you study a course. The first tally on
+          a new course takes {firstMinutes} minutes. Finishing a task for the course adds a few
+          minutes.
         </p>
         <p className="m-0">
-          Fill all {MARKS_PER_PAGE} tallies, about {pageHours} hours on that one
-          course, and the page binds. It goes onto the stack beside the course
-          for good and a fresh page opens. Bound pages never come off, even if
-          you drop the course for a month.
+          {MARKS_PER_PAGE} tallies fill a page, about {pageHours} hours. Then a new page starts.
+          Full pages stay, even if you stop studying the course for a while.
         </p>
         <p className="m-0">
-          Your bound pages across every course strike the Pages bound impression
-          on the Record at {PAGES_BOUND_RUNGS.slice(0, -1).join(", ")} and{" "}
-          {PAGES_BOUND_RUNGS.at(-1)}. Nothing gets spent or unlocked beyond
-          that. The stack is just an honest picture of which courses your hours
-          actually went into this term.
+          You get a Full pages stamp at {PAGES_BOUND_RUNGS.slice(0, -1).join(", ")} and{" "}
+          {PAGES_BOUND_RUNGS.at(-1)} full pages.
         </p>
       </div>
     </details>

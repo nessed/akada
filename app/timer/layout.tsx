@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Timer',
-  description: 'A focused study session, timed.',
+  description: 'Time a study session.',
   robots: { index: false, follow: false },
 };
 

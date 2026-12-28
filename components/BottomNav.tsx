@@ -140,7 +140,7 @@ export default function BottomNav() {
               key={tab.href}
               href={tab.href}
               className={`relative flex flex-col items-center gap-1 px-3.5 py-1.5 transition-[color,transform] duration-150 active:scale-[0.94] ${
-                active ? 'text-primary' : 'text-muted-soft'
+                active ? 'text-primary' : 'text-muted'
               }`}
               style={{ strokeWidth: active ? 1.8 : 1.4 }}
             >

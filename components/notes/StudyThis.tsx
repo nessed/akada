@@ -133,26 +133,26 @@ export default function StudyThis({
         className={compact ? 'nf-tool nf-start' : 'btn btn-ghost'}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title={linked ? `Studied under “${linked.title}”` : 'Study this under a task'}
+        title={linked ? `For the task “${linked.title}”` : 'Time this for a task'}
       >
         <Icon name="play" size={compact ? 12 : 14} />
-        <span>{running ? 'On the clock' : compact ? 'Study' : 'Study this'}</span>
+        <span>{running ? 'Timer on' : compact ? 'Study' : 'Study this'}</span>
       </button>
 
       {open && (
         <div className="popover study-pop" role="dialog" aria-label="Study this">
           {linked && linkedCourse ? (
             <>
-              <span className="eyebrow">Studied under</span>
+              <span className="eyebrow">For the task</span>
               <p className="study-linked">
                 <span className="course-rule" style={{ ['--c' as string]: linkedCourse.color }} />
                 <span className="eyebrow" style={{ color: 'var(--ink-soft)' }}>{linkedCourse.code}</span>
                 <span className="study-task-title">{linked.title}</span>
               </p>
-              <p className="set-note">A read from the top on this task’s clock is timed and kept.</p>
+              <p className="set-note">Read it from the start with the timer on to save your reading time.</p>
               <div className="study-actions">
                 <button type="button" className="btn btn-primary" disabled={running} onClick={() => startOn(linked, linkedCourse)}>
-                  <Icon name="play" size={12} />{running ? 'On the clock' : 'Start'}
+                  <Icon name="play" size={12} />{running ? 'Timer on' : 'Start'}
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={unlink}>Unlink</button>
               </div>
@@ -188,7 +188,7 @@ export default function StudyThis({
               )}
               {course && (
                 <button type="button" className="link study-just" onClick={() => startOn(null, course)}>
-                  or just time it, without a task
+                  Just time it, without a task
                 </button>
               )}
             </>

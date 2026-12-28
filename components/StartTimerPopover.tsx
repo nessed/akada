@@ -50,7 +50,7 @@ function isFixedLength(n: number): boolean {
 }
 
 function endsAt(minutes: number | null): ReactNode {
-  if (minutes == null) return 'no end';
+  if (minutes == null) return 'no limit';
   const d = new Date(Date.now() + minutes * 60_000);
   return (
     <>
@@ -198,7 +198,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
           style={{ background: course.color }}
         />
         <span className="min-w-0 flex-1">
-          <span className="eyebrow block" style={{ color: course.color }}>
+          <span className="eyebrow block !text-ink-soft">
             {course.code}
           </span>
           <span className="mt-0.5 block truncate text-[14px] text-ink">
@@ -245,12 +245,12 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
         </button>
       </div>
 
-      <p className="m-0 mt-2 font-serif text-[12.5px] italic text-muted-soft">
+      <p className="m-0 mt-2 text-[12.5px] text-muted">
         {endsAt(minutes)}
         {usualMinutes != null && (
           <>
             {' · '}
-            <span className="font-serif italic">
+            <span className="font-serif">
               your {course.code} {usualNoun} run about {usualMinutes} min
             </span>
           </>
@@ -273,9 +273,9 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-medium text-ink">Pomodoro</span>
-          <span className="mt-0.5 block font-serif text-[12px] italic text-muted">
+          <span className="mt-0.5 block text-[12px] text-muted">
             {pomodoro && minutes == null ? (
-              'needs a length: untimed has no end to roll over at'
+              'Choose a length to use the pomodoro'
             ) : pomodoro ? (
               <>
                 breaks of{' '}
@@ -286,7 +286,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
                 <span className="font-mono text-[11px] not-italic tabular-nums">{roundsPerSet}</span>
               </>
             ) : (
-              'blocks and breaks roll on by themselves'
+              'Blocks and breaks start by themselves'
             )}
           </span>
         </span>
@@ -303,12 +303,12 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
         {minutes == null ? 'Start untimed' : `Start ${minutes} min`}
       </button>
 
-      <p className="key-hint m-0 mt-2.5 text-center font-mono text-[11px] text-muted-soft">
+      <p className="key-hint m-0 mt-2.5 text-center font-mono text-[11px] text-muted">
         {target.minutes !== undefined
-          ? "Enter starts with Up next's length"
+          ? "Press Enter to start"
           : usualMinutes != null
-            ? 'Enter starts with your usual length'
-            : 'Enter starts with the last used length'}
+            ? 'Press Enter to start'
+            : 'Press Enter to start'}
       </p>
     </div>
   );

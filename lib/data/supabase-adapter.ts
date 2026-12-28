@@ -254,16 +254,19 @@ function rowToWeakPoint(r: WeakPointRow): WeakPoint {
   };
 }
 
+// Each of these means the table or column is missing: run supabase/schema.sql.
+// A student can do nothing about that, so the words they see leave it out and
+// isMissingRecall says it in the console.
 const WEAK_POINTS_UNAVAILABLE =
-  'Weak points could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Weak points could not be saved. Please try again later.';
 
 const QUIZZES_UNAVAILABLE =
-  'Quizzes could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Quizzes could not be saved. Please try again later.';
 
 const NOTES_UNAVAILABLE =
-  'Notes could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Notes could not be saved. Please try again later.';
 const NOTE_STUDY_UNAVAILABLE =
-  'Linking notes to tasks needs the latest supabase/schema.sql. Run it once and try again.';
+  'The note could not be linked to a task. Please try again later.';
 
 interface SemesterRow {
   id: string;
@@ -427,28 +430,37 @@ function taskExtras(input: Partial<Task>): Record<string, unknown> {
 }
 
 const SKIP_UNAVAILABLE =
-  'Skip could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Skip could not be saved. Please try again later.';
 
 const TASK_ORDER_UNAVAILABLE =
-  'Task order could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Task order could not be saved. Please try again later.';
 
 const COURSE_ORDER_UNAVAILABLE =
-  'Course order could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Course order could not be saved. Please try again later.';
 
 const RECALL_UNAVAILABLE =
-  'Recall could not be saved. Run the latest supabase/schema.sql once and try again.';
+  'Recall could not be saved. Please try again later.';
 
 /**
  * The recall table, or a column it needs, is not there: a project that has
  * not re-run supabase/schema.sql since recall arrived. PostgREST reports a
  * missing table as PGRST205 (42P01 from older versions) and a missing column
  * as PGRST204 or 42703. By code only: every other failure on the table names
- * it in its message too, a foreign key or a check among them, and telling the
- * reader to run schema.sql for those would send them the wrong way.
+ * it in its message too, a foreign key or a check among them, and those are
+ * not a missing table.
  */
 function isMissingRecall(error: { code?: string } | null): boolean {
-  return Boolean(error && ['PGRST205', '42P01', 'PGRST204', '42703'].includes(error.code ?? ''));
+  const missing = Boolean(
+    error && ['PGRST205', '42P01', 'PGRST204', '42703'].includes(error.code ?? ''),
+  );
+  if (missing && !toldAboutSchema) {
+    toldAboutSchema = true;
+    console.error('Akada: a table or column is missing. Run supabase/schema.sql.', error);
+  }
+  return missing;
 }
+
+let toldAboutSchema = false;
 
 /** A recall write that failed, as something the reader can act on. */
 function recallWriteError(error: { code?: string; message?: string }): Error {
@@ -1255,6 +1267,26 @@ export class SupabaseAdapter implements DataProvider {
   async createSemester(input: NewSemesterInput): Promise<Semester> {
     const uid = await this.userId();
     return this.createSemesterFor(uid, input);
+  }
+
+  async updateSemesterDates(id: string, startDate: string, endDate: string): Promise<Semester> {
+    const uid = await this.userId();
+    const [{ data, error }, activeId] = await Promise.all([
+      this.supabase
+        .from('semesters')
+        .update({
+          start_date: cleanOptionalDate(startDate),
+          end_date: cleanOptionalDate(endDate),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .eq('user_id', uid)
+        .select()
+        .single(),
+      this.readActiveSemesterId(uid),
+    ]);
+    if (error) throw error;
+    return rowToSemester(data as SemesterRow, activeId);
   }
 
   async deleteSemester(id: string): Promise<void> {

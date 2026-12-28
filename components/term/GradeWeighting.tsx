@@ -68,7 +68,7 @@ export default function GradeWeighting({
           return (
             <div key={course.id} className="border-b border-line-soft py-3 last:border-b-0">
               <div className="flex items-baseline gap-2.5">
-                <span className="eyebrow" style={{ color: course.color }}>
+                <span className="eyebrow !text-ink-soft">
                   {course.code}
                 </span>
                 <span className="tnum ml-auto font-mono text-[11px] text-ink-soft">
@@ -118,7 +118,7 @@ export default function GradeWeighting({
       </div>
 
       {weighted.length < courses.length && (
-        <p className="m-0 mt-3 font-serif text-[12.5px] italic leading-[1.5] text-muted">
+        <p className="m-0 mt-3 text-[12.5px] leading-[1.5] text-muted">
           {courses.length - weighted.length} other{' '}
           {courses.length - weighted.length === 1 ? 'course has' : 'courses have'} no grading
           entered. It goes on{' '}

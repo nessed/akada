@@ -121,7 +121,7 @@ export default function ActiveTimerDock() {
               aria-hidden
             />
             <span className="min-w-0 block">
-              <span className="eyebrow block max-w-[74px] truncate" style={{ color }}>
+              <span className="eyebrow block max-w-[74px] truncate !text-ink-soft">
                 {code}
               </span>
               <span
@@ -148,7 +148,7 @@ export default function ActiveTimerDock() {
               type="button"
               onClick={onBreak ? endBreak : togglePaused}
               aria-label={
-                onBreak ? 'End the break; the next block waits for you to start it' : active.isPaused ? 'Resume timer' : 'Pause timer'
+                onBreak ? 'End the break. The next block starts when you press Start.' : active.isPaused ? 'Resume timer' : 'Pause timer'
               }
               /* The same thing the P key does, so the button says so. It is
                  the only place the two keys are named outside the help
@@ -212,8 +212,8 @@ export default function ActiveTimerDock() {
     </div>
     <ConfirmSheet
       open={confirmingFinish}
-      title="Finish this sitting?"
-      body="The clock stops and you'll log it next."
+      title="Finish this session?"
+      body="The timer stops, then you can save the session."
       confirmLabel="Finish"
       cancelLabel="Keep going"
       onCancel={() => setConfirmingFinish(false)}

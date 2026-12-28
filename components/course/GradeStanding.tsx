@@ -21,7 +21,7 @@ import {
 } from '@/lib/grading-drop';
 
 /**
- * Where the grade stands, and where it gets entered.
+ * Your grade, and where it gets entered.
  *
  * The headline is two numbers rather than one: how much of the course has
  * actually been marked, and what was scored out of that. A single "86%" is a
@@ -225,7 +225,7 @@ export default function GradeStanding({
         onChange={(e) => patch(row.id, { label: e.target.value })}
         placeholder="Midterm"
         aria-label="What this piece is"
-        className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-ink outline-none placeholder:text-muted-soft"
+        className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-ink outline-none placeholder:text-muted"
       />
       <input
         value={row.weight || ''}
@@ -235,7 +235,7 @@ export default function GradeStanding({
         aria-label={`${row.label || 'This piece'} is worth, as a percentage of the course`}
         className="w-[34px] min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[13px] text-muted outline-none"
       />
-      <span aria-hidden className="font-mono text-[10.5px] text-muted-soft">%</span>
+      <span aria-hidden className="font-mono text-[10.5px] text-muted">%</span>
       {/* Score and out-of sit together so an empty score reads as
           "not back yet" rather than as a zero. */}
       <input
@@ -249,9 +249,9 @@ export default function GradeStanding({
         inputMode="decimal"
         placeholder="—"
         aria-label={`${row.label || 'This piece'}, what you scored`}
-        className="ml-1.5 w-[36px] min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[13px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted-soft"
+        className="ml-1.5 w-[36px] min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[13px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted"
       />
-      <span aria-hidden className="font-mono text-[10.5px] text-muted-soft">/</span>
+      <span aria-hidden className="font-mono text-[10.5px] text-muted">/</span>
       <input
         value={row.outOf ?? ''}
         onChange={(e) =>
@@ -260,13 +260,13 @@ export default function GradeStanding({
         inputMode="decimal"
         placeholder="100"
         aria-label={`${row.label || 'This piece'}, out of`}
-        className="w-[30px] min-w-0 border-0 bg-transparent p-0 font-mono text-[13px] text-muted outline-none placeholder:text-muted-soft"
+        className="w-[30px] min-w-0 border-0 bg-transparent p-0 font-mono text-[13px] text-muted outline-none placeholder:text-muted"
       />
       <button
         type="button"
         onClick={() => setRows((current) => current.filter((r) => r.id !== row.id))}
         aria-label={`Remove ${row.label || 'this piece'}`}
-        className="ml-0.5 grid h-7 w-6 touch:h-10 touch:w-9 shrink-0 place-items-center bg-transparent font-mono text-[14px] text-muted-soft transition-colors hover:text-warn"
+        className="ml-0.5 grid h-7 w-6 touch:h-10 touch:w-9 shrink-0 place-items-center bg-transparent font-mono text-[14px] text-muted transition-colors hover:text-warn"
       >
         ×
       </button>
@@ -311,7 +311,7 @@ export default function GradeStanding({
         <button
           type="button"
           onClick={() => setRows((current) => [...current, blankRow(current.length)])}
-          className="mt-2 bg-transparent p-0 font-serif text-[13px] italic text-muted transition-colors hover:text-ink"
+          className="mt-2 bg-transparent p-0 text-[13px] text-muted transition-colors hover:text-ink"
         >
           + another piece…
         </button>
@@ -329,7 +329,7 @@ export default function GradeStanding({
                 <button
                   type="button"
                   onClick={() => removeDrop(draft.group)}
-                  className="bg-transparent p-0 font-serif text-[12px] italic text-muted transition-colors hover:text-ink"
+                  className="bg-transparent p-0 text-[12px] text-muted transition-colors hover:text-ink"
                 >
                   remove
                 </button>
@@ -354,7 +354,7 @@ export default function GradeStanding({
                 >
                   +
                 </button>
-                <span className="font-serif text-[13px] italic text-muted">of these</span>
+                <span className="text-[13px] text-muted">of these</span>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {rows
@@ -378,7 +378,7 @@ export default function GradeStanding({
                     );
                   })}
               </div>
-              <p className="m-0 mt-2 font-serif text-[12px] italic text-muted">
+              <p className="m-0 mt-2 text-[12px] text-muted">
                 {members.length < 2
                   ? 'Pick at least two pieces.'
                   : `Of the ${members.length}, the best ${members.length - drop} count.`}
@@ -390,13 +390,13 @@ export default function GradeStanding({
         <button
           type="button"
           onClick={addDrop}
-          className="mt-3 block bg-transparent p-0 font-serif text-[13px] italic text-muted transition-colors hover:text-ink"
+          className="mt-3 block bg-transparent p-0 text-[13px] text-muted transition-colors hover:text-ink"
         >
           + ignore the lowest scores…
         </button>
 
         {draftTotal > 100 && (
-          <p className="m-0 mt-2.5 font-serif text-[12px] italic text-warn">
+          <p className="m-0 mt-2.5 text-[12px] text-warn">
             That comes to more than 100%.
           </p>
         )}
@@ -446,7 +446,7 @@ export default function GradeStanding({
           </span>
         </div>
 
-        <p className="m-0 pt-2.5 font-serif text-[13px] italic leading-[1.5] text-muted">
+        <p className="m-0 pt-2.5 text-[13px] leading-[1.5] text-muted">
           Nothing is projected from this until you accept it.
           {pending.source && ` Read from ${pending.source}.`}
         </p>
@@ -460,7 +460,7 @@ export default function GradeStanding({
               <span className="min-w-0 flex-1 truncate text-[13px]">
                 {row.label}
                 {row.group && (
-                  <span className="ml-1.5 font-serif text-[12px] italic text-muted">{row.group}</span>
+                  <span className="ml-1.5 text-[12px] text-muted">{row.group}</span>
                 )}
               </span>
               <span className="tnum shrink-0 font-mono text-[11px] text-muted">{round(row.weight)}%</span>
@@ -478,7 +478,7 @@ export default function GradeStanding({
         ))}
 
         {carried && carried.lost.length > 0 && (
-          <p className="m-0 mt-3 font-serif text-[13px] italic leading-[1.5] text-warn">
+          <p className="m-0 mt-3 text-[13px] leading-[1.5] text-warn">
             {carried.lost.length === 1
               ? `Your mark on ${carried.lost[0]} has no row here, so accepting clears it.`
               : `Your marks on ${carried.lost.join(', ')} have no row here, so accepting clears them.`}
@@ -486,7 +486,7 @@ export default function GradeStanding({
         )}
 
         {pending.note && (
-          <p className="m-0 mt-3 border-t border-line-soft pt-2.5 font-serif text-[13px] italic leading-[1.5] text-muted">
+          <p className="m-0 mt-3 border-t border-line-soft pt-2.5 text-[13px] leading-[1.5] text-muted">
             {pending.note}
           </p>
         )}
@@ -527,9 +527,9 @@ export default function GradeStanding({
         <button
           type="button"
           onClick={open}
-          className="mt-3 w-full bg-transparent p-0 font-serif text-[13px] italic text-muted transition-colors hover:text-ink"
+          className="mt-3 w-full bg-transparent p-0 text-[13px] text-muted transition-colors hover:text-ink"
         >
-          or type it in yourself
+          Type it in yourself
         </button>
       </section>
     );
@@ -538,9 +538,9 @@ export default function GradeStanding({
   if (standing.rows.length === 0) {
     return (
       <section>
-        <p className="eyebrow m-0">Where the grade stands</p>
-        <p className="m-0 mt-2.5 font-serif text-[15px] leading-[1.45] text-ink-soft">
-          Akada does not know how {course.code} is marked yet.
+        <p className="eyebrow m-0">Your grade</p>
+        <p className="m-0 mt-2.5 text-[14px] leading-[1.45] text-ink-soft">
+          Add how this course is graded: quizzes, midterm, final.
         </p>
         {/* Two equal ways in. Typing it opens the editor on the usual pieces
             with the weights blank, which is thirty seconds with the outline
@@ -569,20 +569,21 @@ export default function GradeStanding({
   return (
     <section>
       <div className="flex items-baseline justify-between">
-        <p className="eyebrow m-0">Where the grade stands</p>
+        <p className="eyebrow m-0">Your grade</p>
         <button
           type="button"
           onClick={open}
-          className="bg-transparent p-0 font-serif text-[12px] italic text-muted transition-colors hover:text-ink"
+          className="-my-3 -mr-2.5 h-10 rounded-[10px] px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-bg-tint hover:text-ink"
         >
-          edit
+          Edit
         </button>
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-2.5">
-        <p className="m-0 max-w-[18ch] font-serif text-[17px] leading-[1.25]">
-          {round(standing.marked)}% marked
-          {standing.percent !== null && `, and you are at ${round(standing.earned)} of it.`}
+        <p className="m-0 max-w-[30ch] text-[14px] leading-[1.45] text-ink-soft">
+          {standing.percent !== null
+            ? `${round(standing.marked)}% marked so far. You have ${round(standing.earned)} of those ${round(standing.marked)} points.`
+            : 'Nothing marked yet. Press Edit to add a mark.'}
         </p>
         {standing.percent !== null && (
           <p className="m-0 flex-none font-mono text-[24px] font-semibold leading-[0.9] tabular-nums">
@@ -623,13 +624,13 @@ export default function GradeStanding({
               >
                 {row.label}
                 {isDropped && (
-                  <span className="ml-1.5 font-serif text-[12px] italic text-muted no-underline">
+                  <span className="ml-1.5 text-[12px] text-muted no-underline">
                     dropped
                   </span>
                 )}
                 {upcoming && !isDropped && (
-                  <span className="ml-1.5 font-serif italic text-warn">
-                    in {daysBetween(today, upcoming.dueDate as string)}d
+                  <span className="ml-1.5 font-serif text-warn">
+                    in {daysBetween(today, upcoming.dueDate as string)} days
                   </span>
                 )}
               </span>
@@ -663,22 +664,21 @@ export default function GradeStanding({
         const size = standing.rows.filter((row) => row.group === rule.group).length;
         if (size <= rule.keep) return null;
         return (
-          <p key={rule.group} className="m-0 mt-3 font-serif text-[13px] italic leading-[1.5] text-muted">
+          <p key={rule.group} className="m-0 mt-3 text-[13px] leading-[1.5] text-muted">
             {dropSentence(rule, standing.rows)}
           </p>
         );
       })}
 
       {standing.unmarked > 0 && (
-        <p className="m-0 mt-3 font-serif text-[13px] italic leading-[1.5] text-muted">
-          {round(standing.unmarked)}% of {course.code} has not happened yet.
+        <p className="m-0 mt-3 text-[13px] leading-[1.5] text-muted">
+          {round(standing.unmarked)}% of the grade is still to come.
         </p>
       )}
 
       {standing.basis === 'relative' && (
-        <p className="m-0 mt-1 font-serif text-[13px] italic leading-[1.5] text-muted">
-          {course.code} is marked against the class, so this is a position
-          rather than a grade.
+        <p className="m-0 mt-1 text-[13px] leading-[1.5] text-muted">
+          {course.code} is graded on a curve, so your final letter depends on the class.
         </p>
       )}
     </section>
@@ -687,8 +687,8 @@ export default function GradeStanding({
 
 function basisSentence(basis: 'absolute' | 'relative', code: string): string {
   return basis === 'relative'
-    ? `${code} is graded relatively, against the class.`
-    : `Read as a fixed scale. If ${code} is curved, tell Claude and it will send this again.`;
+    ? `${code} is graded on a curve.`
+    : `${code} is not graded on a curve. If that is wrong, tell Claude and it will send this again.`;
 }
 
 function dropSentence(rule: DropRule, rows: Assessment[]): string {

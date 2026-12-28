@@ -45,8 +45,8 @@ export default function StudyClock({
         role="img"
         aria-label={
           habits.peak
-            ? `Most of your hours land ${windowLabel(habits.peak.start)}.`
-            : 'When in the day your hours land.'
+            ? `You study most ${windowLabel(habits.peak.start)}.`
+            : 'The hours of the day you study.'
         }
       >
         <circle cx={C} cy={C} r={INNER - 2} fill="none" stroke="var(--line)" strokeWidth={1} />
@@ -115,21 +115,21 @@ export default function StudyClock({
         <circle cx={C} cy={C} r={2.5} fill="var(--warn)" />
       </svg>
 
-      <p className="m-0 mt-4 font-serif text-[12px] italic text-muted">
-        from <span className="font-mono not-italic text-[11px]">{habits.placedSittings}</span> timed{' '}
+      <p className="m-0 mt-4 text-[12px] text-muted">
+        From <span className="font-mono not-italic text-[11px]">{habits.placedSittings}</span> timed{' '}
         {habits.placedSittings === 1 ? 'session' : 'sessions'}
       </p>
 
       <div className="mt-3 text-center">
         {habits.peak ? (
-          <p className="m-0 font-serif text-[15px] leading-snug text-ink">
-            Most of your hours land {windowLabel(habits.peak.start)}.
+          <p className="m-0 text-[14px] leading-snug text-ink">
+            You study most {windowLabel(habits.peak.start)}.
           </p>
         ) : (
-            <p className="m-0 font-serif text-[12.5px] italic text-muted">
+            <p className="m-0 text-[12.5px] text-muted">
               {sittingsToGo > 0
-                ? `${sittingsToGo} more timed session${sittingsToGo === 1 ? '' : 's'} and this names your usual hours`
-                : 'a few more days of timed sessions and this names your usual hours'}
+                ? `Needs ${sittingsToGo} more timed session${sittingsToGo === 1 ? '' : 's'}.`
+                : 'Needs a few more days of timed sessions.'}
             </p>
         )}
       </div>

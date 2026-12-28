@@ -100,7 +100,7 @@ export function readLadders(
   return [
     {
       id: 'hours',
-      name: 'Hours in the term',
+      name: 'Hours studied',
       unit: 'hours logged',
       thresholds: [10, 25, 50, 100, 200],
       value: Math.floor(termHours),
@@ -116,7 +116,7 @@ export function readLadders(
     },
     {
       id: 'pages',
-      name: 'Pages bound',
+      name: 'Full pages',
       unit: 'pages across every course',
       thresholds: PAGES_BOUND_RUNGS,
       value: bound,
@@ -132,7 +132,7 @@ export function readLadders(
     },
     {
       id: 'sitting',
-      name: 'One sitting',
+      name: 'One session',
       unit: 'hours, longest session',
       thresholds: [1, 2, 3],
       value: Math.floor(longestHours),

@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '@/lib/use-dismiss';
+import { resolveTint } from '@/lib/utils';
 import type { CatalogSection } from '@/lib/catalog';
 
 interface Props {
@@ -93,7 +94,7 @@ export default function SectionPicker({
             ? undefined
             : // Unanswered, the field wears the course's own highlighter tint,
               // so it reads as the one thing on the sheet still waiting.
-              { background: accentTint, borderColor: accent }
+              { background: resolveTint(accent, accentTint), borderColor: accent }
         }
       >
         {selected ? (
@@ -165,7 +166,7 @@ export default function SectionPicker({
                       {primary}
                     </span>
                     {secondary && (
-                      <span className="mt-0.5 block truncate text-[11px] text-muted-soft">
+                      <span className="mt-0.5 block truncate text-[11px] text-muted">
                         {secondary}
                       </span>
                     )}

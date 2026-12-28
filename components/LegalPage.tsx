@@ -53,8 +53,8 @@ export default function LegalPage({
           <div className="mt-12">{children}</div>
 
           <DocPager />
-          <p className="mt-10 mb-0 font-serif text-[14px] italic text-muted">
-            Akada, made at LUMS with quiet hands.
+          <p className="mt-10 mb-0 font-serif text-[14px] text-muted">
+            Made by a student at LUMS.
           </p>
         </div>
       </main>

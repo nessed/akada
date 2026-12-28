@@ -130,6 +130,8 @@ export interface DataProvider {
   getSemesters(): Promise<Semester[]>;
   /** Creates a new semester and makes it active. Existing courses/tasks/sessions stay exactly where they were, they just stop being the default view. */
   createSemester(input: NewSemesterInput): Promise<Semester>;
+  /** Moves a semester's two ends. What is filed under it stays, dates outside them included. */
+  updateSemesterDates(id: string, startDate: string, endDate: string): Promise<Semester>;
   deleteSemester(id: string): Promise<void>;
   /** Read-only archive lookups for a specific (usually non-active) semester. */
   getCoursesForSemester(semesterId: string): Promise<Course[]>;

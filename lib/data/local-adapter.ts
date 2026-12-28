@@ -552,6 +552,15 @@ export class LocalAdapter implements DataProvider {
     return { ...created, isActive: true };
   }
 
+  async updateSemesterDates(id: string, startDate: string, endDate: string): Promise<Semester> {
+    const semesters = read<Semester[]>(KEYS.semesters, []);
+    const found = semesters.find((semester) => semester.id === id);
+    if (!found) throw new Error('Semester not found.');
+    const updated: Semester = { ...found, startDate, endDate };
+    write(KEYS.semesters, semesters.map((semester) => (semester.id === id ? updated : semester)));
+    return { ...updated, isActive: read<string | null>(KEYS.activeSemesterId, null) === id };
+  }
+
   async deleteSemester(id: string): Promise<void> {
     const semesters = read<Semester[]>(KEYS.semesters, []);
     if (!semesters.some((semester) => semester.id === id)) {

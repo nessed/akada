@@ -47,9 +47,9 @@ export default function WaitingForMail() {
         {pending ? <strong className="font-medium text-ink break-all">{pending.email}</strong> : 'the address you signed up with'}.
         Open it to finish setting up Akada.
       </p>
-      <p className="mx-auto mt-5 mb-0 max-w-[320px] font-serif text-[14px] italic leading-[1.6] text-muted">
-        The subject starts with &ldquo;Confirm&rdquo;. Look in spam if it is not there in a
-        minute.
+      <p className="mx-auto mt-5 mb-0 max-w-[320px] text-[14px] leading-[1.6] text-muted">
+        The subject starts with &ldquo;Confirm&rdquo;. If you do not see it, check your spam
+        folder.
       </p>
 
       {/* A plain load, not a Link: the router hands back the sign-up page it
@@ -65,25 +65,25 @@ export default function WaitingForMail() {
           type="button"
           onClick={resend}
           disabled={state !== 'idle'}
-          className="mt-3 min-h-[44px] bg-transparent px-3 font-serif text-[14px] italic text-muted underline decoration-line-strong underline-offset-4 disabled:no-underline"
+          className="mt-3 min-h-[44px] bg-transparent px-3 text-[14px] text-muted underline decoration-line-strong underline-offset-4 disabled:no-underline"
         >
           {state === 'sending' ? 'Sending…' : state === 'sent' ? 'Sent again' : 'Send it again'}
         </button>
       )}
       {state === 'sent' && (
-        <p role="status" className="mx-auto mt-1 mb-0 max-w-[320px] font-serif text-[13px] italic leading-[1.55] text-muted">
+        <p role="status" className="mx-auto mt-1 mb-0 max-w-[320px] text-[13px] leading-[1.55] text-muted">
           Still nothing? You may already have an account with this address. Try signing in, or
           use Forgot password there.
         </p>
       )}
       {problem && (
-        <p role="alert" className="mx-auto mt-1 mb-0 max-w-[320px] font-serif text-[13px] italic text-priority">
+        <p role="alert" className="mx-auto mt-1 mb-0 max-w-[320px] text-[13px] text-priority">
           {problem}
         </p>
       )}
       <Link
         href="/auth?mode=signup"
-        className="mt-2 py-2 font-serif text-[13px] italic text-muted transition-colors hover:text-ink"
+        className="mt-2 py-2 text-[13px] text-muted transition-colors hover:text-ink"
       >
         Wrong address? Start again
       </Link>

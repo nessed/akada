@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import HandNote from '@/components/notebook/HandNote';
 import { LONG_BREAK_LENGTHS, ROUND_COUNTS } from '@/lib/pomodoro';
 
 const COUNT_WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
@@ -84,25 +83,23 @@ export default function RoundsPicker({
                 )}
               </div>
 
-              <p className="eyebrow mt-3.5 mb-0">The long break</p>
+              <p className="eyebrow mt-3.5 mb-0">Long break</p>
               <div className="mt-1.5 flex items-stretch gap-1" role="radiogroup" aria-label="The long break">
                 {LONG_BREAK_LENGTHS.map((n) =>
                   choice(n, `${n}m`, n === longMinutes, () => onChange({ longBreakMinutes: n }), `${n} minute long break`),
                 )}
               </div>
 
-              <p className="eyebrow mt-3.5 mb-0">When a break is up</p>
-              <div className="mt-1.5 flex items-stretch gap-1" role="radiogroup" aria-label="When a break is up">
-                {choice('wait', 'The block waits', !autoStart, () => onChange({ autoStartBlocks: false }))}
-                {choice('run', 'It starts itself', autoStart, () => onChange({ autoStartBlocks: true }))}
+              <p className="eyebrow mt-3.5 mb-0">When a break ends</p>
+              <div className="mt-1.5 flex items-stretch gap-1" role="radiogroup" aria-label="When a break ends">
+                {choice('wait', 'Wait for me', !autoStart, () => onChange({ autoStartBlocks: false }))}
+                {choice('run', 'Start the next block', autoStart, () => onChange({ autoStartBlocks: true }))}
               </div>
             </>
           )}
 
-          <p className="mt-2.5 mb-0 text-right">
-            <HandNote size={16} rotate={-1.5} color="var(--muted)">
-              {on ? 'also on the timer, and when you start one' : 'a block rolls into its break, and back'}
-            </HandNote>
+          <p className="mt-2.5 mb-0 text-[12.5px] text-muted">
+            Study blocks and breaks take turns. You can also turn this on at the timer.
           </p>
         </div>
       )}
