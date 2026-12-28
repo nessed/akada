@@ -126,11 +126,12 @@ function Row({
         onClick={onToggle}
         aria-expanded={open}
         aria-label={`Week ${week.n}, from ${date}: ${formatHM(week.seconds)}, ${summary}`}
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto_20px] items-center gap-x-4 gap-y-2 bg-transparent py-3 text-left md:grid-cols-[88px_112px_minmax(0,1fr)_64px_minmax(0,120px)_20px]"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto_20px] items-center gap-x-2.5 gap-y-2 md:gap-x-4 bg-transparent py-3 text-left md:grid-cols-[88px_112px_minmax(0,1fr)_64px_minmax(0,120px)_20px]"
       >
         <span className="min-w-0">
-          <span className={`eyebrow ${week.run.inProgress ? 'text-ink' : ''}`}>Wk {week.n}</span>
-          <span className="ml-2 text-[13px] text-muted md:ml-0 md:block">{date}</span>
+          <span className={`eyebrow whitespace-nowrap ${week.run.inProgress ? 'text-ink' : ''}`}>Wk {week.n}</span>
+          <span className="ml-2 whitespace-nowrap text-[13px] text-muted md:ml-0 md:block">{date}</span>
+          {isBest && <span className="block text-[12px] text-muted md:hidden">Best week</span>}
         </span>
 
         {/* The days, as the run draws them. */}
@@ -161,7 +162,7 @@ function Row({
               <span className="font-mono text-[11px] tabular-nums text-muted md:hidden">+{week.marks}</span>
             )}
             {isBest && (
-              <span className="text-[12px] text-muted">Best week</span>
+              <span className="hidden text-[12px] text-muted md:inline">Best week</span>
             )}
           </span>
           <span aria-hidden className="mt-1 hidden h-[2px] w-full rounded-full bg-line-soft md:block">

@@ -12,7 +12,7 @@ export default function TaskQuizLine({ taskId }: { taskId: string }) {
   const linked = quizzes.filter((q) => q.taskId === taskId);
   if (!linked.length) return null;
   return (
-    <div className="mt-3 grid gap-2">
+    <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
       {linked.map((quiz) => {
         const last = quiz.attempts[quiz.attempts.length - 1];
         const href = `/notes/quiz?q=${encodeURIComponent(quiz.id)}`;

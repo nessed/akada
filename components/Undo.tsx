@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 import { useNotice } from './Notice';
-import { updateTaskOptimistic, useCourses, useTasks } from '@/lib/data-hooks';
+import { addTaskOptimistic, updateTaskOptimistic, useCourses, useTasks } from '@/lib/data-hooks';
 import type { Task } from '@/lib/data';
 import LogTimeSheet from './LogTimeSheet';
 
@@ -159,7 +159,7 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
           role="status"
           aria-live="polite"
         >
-          <div className="pointer-events-auto flex max-w-md items-center gap-3 rounded-[10px] border border-line bg-paper py-2 pl-3.5 pr-2 shadow-[0_8px_20px_rgba(57,48,36,.12)]">
+          <div className="pointer-events-auto flex min-w-0 max-w-md items-center gap-3 rounded-[10px] border border-line bg-paper py-2 pl-3.5 pr-2 shadow-[0_8px_20px_rgba(57,48,36,.12)]">
             <span className="min-w-0 truncate text-[13px] text-ink">{entry.label}</span>
             {entry.task && (
               <button
@@ -246,6 +246,46 @@ export function skippedUndo(task: Task): UndoEntry {
     label: `Skipped: ${task.title}`,
     restore: async () => {
       await updateTaskOptimistic(task.id, { completed: false, completedAt: null, completedVia: null });
+    },
+  };
+}
+
+/**
+ * The slip a delete leaves, for one task or a whole selection.
+ *
+ * A deleted row cannot come back with its old id, so undo writes the same
+ * task again, and all of it: what it is worth, its pages, its steps. An undo
+ * that quietly keeps some of a row is worse than one that refuses, because
+ * nothing says what went.
+ */
+export function deletedUndo(tasks: Task[]): UndoEntry {
+  return {
+    label: tasks.length === 1 ? `Deleted: ${tasks[0].title}` : `Deleted ${tasks.length} tasks`,
+    restore: async () => {
+      await Promise.all(
+        tasks.map(async (t) => {
+          const written = await addTaskOptimistic({
+            courseId: t.courseId,
+            title: t.title,
+            description: t.description,
+            subtasks: t.subtasks,
+            dueDate: t.dueDate,
+            priority: t.priority,
+            kind: t.kind,
+            weight: t.weight,
+            pages: t.pages,
+          });
+          // Adding a task always writes it open, so a finished one has its
+          // tick put back on the row that was actually written.
+          if (t.completed) {
+            await updateTaskOptimistic(written.id, {
+              completed: true,
+              completedAt: t.completedAt,
+              completedVia: t.completedVia ?? null,
+            });
+          }
+        }),
+      );
     },
   };
 }

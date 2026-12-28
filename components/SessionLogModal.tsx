@@ -394,7 +394,7 @@ export default function SessionLogModal({
               to take rather than typed out again. Marked the way the tags
               below are: a swipe of the course's highlighter once taken. */}
           {suggestions.length > 0 && (
-            <ul aria-label="From this session" className="mt-2 m-0 list-none space-y-0.5 p-0">
+            <ul aria-label="From this session" className="mt-2 m-0 list-none space-y-0.5 p-0 touch:mt-4 touch:space-y-4">
               {suggestions.map((line) => {
                 const taken = hasLine(line);
                 return (
@@ -421,7 +421,7 @@ export default function SessionLogModal({
             </ul>
           )}
 
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <div className="mt-3 flex flex-wrap gap-1.5 touch:gap-x-4 touch:gap-y-3.5">
             {REFLECTION_TAGS.map((tag) => {
               const active = new RegExp(`(^|\\s)#${tag}(\\s|$)`).test(note);
               return (

@@ -956,10 +956,146 @@ input[type='date']::-webkit-calendar-picker-indicator {
   padding-bottom: var(--keyboard, 0px);
   transition: padding-bottom 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-:root[data-keyboard] .sheet-lift > .relative {
-  max-height: calc(var(--visible, 100dvh) - 16px);
+/* Never taller than the screen, keyboard or not: a short phone, a phone on
+   its side and large text all make a sheet that would otherwise run off the
+   top, where nothing can bring it back. A panel hung off a field in here (the
+   calendar, a list) is fixed to the window for the same reason: see
+   lib/use-placed.ts. */
+.sheet-lift > .relative {
+  max-height: calc(100vh - 12px - env(safe-area-inset-top));
+  max-height: calc(100dvh - 12px - env(safe-area-inset-top));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+:root[data-keyboard] .sheet-lift > .relative {
+  max-height: calc(var(--visible, 100dvh) - 16px);
+}
+/* A field on the page itself, under a keyboard: whatever is brought into view
+   stops short of the keyboard as well as of the bottom bar. */
+:root[data-keyboard] {
+  scroll-padding-bottom: calc(var(--keyboard, 0px) + 72px);
+}
+
+/* The page holds still while a sheet is up. A finger that ran off the end of
+   a sheet, or started on the dimmed page, used to scroll the page behind it,
+   and closing the sheet left the reader somewhere else. Touch only: a mouse
+   has a scrollbar, and taking it away would shift the page sideways. */
+:root[data-input='touch']:has(.sheet-lift:not(.sheet-leaving), [data-holds-page]) {
+  overflow: hidden;
+}
+.sheet-lift > .scrim {
+  touch-action: none;
+}
+
+/* The timer's frame. Half the screen, as it always was, but on an upright
+   phone it gives way to the clock and its buttons, which have to be on the
+   screen without scrolling; on a phone turned on its side it takes the left
+   half of what is under the header. */
+.timer-frame {
+  height: min(50vh, 450px);
+}
+@media (max-width: 767px) {
+  .timer-frame {
+    height: clamp(150px, calc(100dvh - 430px), min(50dvh, 450px));
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .timer-frame {
+    height: calc(100dvh - 80px - env(safe-area-inset-bottom));
+  }
+}
+
+/* Small type lying over a drawing: a soft edge of paper round each letter, so
+   kelp behind it does not run into the words. */
+.ink-halo {
+  text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 8px var(--paper), 0 0 14px var(--paper);
+}
+
+/* The same over the open sea, where the ink is light: the first metres are
+   bright, and a cream word on them could not be read outdoors. */
+.ink-halo-night {
+  text-shadow: 0 0 2px #1a1915, 0 0 4px #1a1915, 0 0 10px #1a1915, 0 0 16px #1a1915;
+}
+.ink-halo-night button {
+  /* A browser clears it on a button of its own accord. */
+  text-shadow: inherit;
+}
+.ink-halo-night svg {
+  filter: drop-shadow(0 0 2px #1a1915) drop-shadow(0 0 5px #1a1915);
+}
+/* On the filled button the words are dark on cream already. */
+.ink-halo-night button.bg-primary {
+  text-shadow: none;
+}
+.ink-halo-night .bg-primary svg {
+  filter: none;
+}
+
+/* A finger needs 44px and most of the app is drawn for a cursor at 40 or
+   less. Two rules rather than a touch: class on two hundred controls.
+
+   A control given a height by its class (h-10, touch:h-10) grows to it, so
+   what is seen is what can be pressed. A control that is only its words, or
+   an underlined link, keeps its looks and takes a press 44px square around
+   them. What is packed tighter than that by design opts out with .tap-off:
+   a day in the year's grid, a grip beside a tick. Two words set closer than
+   a finger apart would take each other's presses, so they are spaced out
+   where they are, with touch:gap. --tap is the same figure for a grid that
+   lays its columns out by the control. */
+:root {
+  --tap: 40px;
+}
+:root[data-input='touch'] {
+  --tap: 44px;
+}
+:root[data-input='touch'] :is(button, a, summary, label):is(
+    [class~='h-7'],
+    [class~='h-8'],
+    [class~='h-9'],
+    [class~='h-10']
+  ) {
+  min-height: 44px;
+}
+:root[data-input='touch'] :is(button, a):is([class~='w-7'], [class~='w-8'], [class~='w-9'], [class~='w-10']) {
+  min-width: 44px;
+}
+:where(:root[data-input='touch'] :is(button, summary, a.hand-underline, a.tap):not(.tap-off, .scrim)) {
+  position: relative;
+}
+:root[data-input='touch'] :is(button, summary, a.hand-underline, a.tap):not(.tap-off, .scrim)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+:root[data-input='touch'] :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']), select):not(.tap-off) {
+  min-height: 44px;
+}
+/* The slider's line stays 4px; the press on it is a finger tall. */
+:root[data-input='touch'] input[type='range'].pl-range {
+  height: 44px;
+  margin-top: -20px;
+  margin-bottom: -20px;
+  border-radius: 0;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 4px no-repeat;
+}
+:root[data-input='touch'] input[type='range'].pl-volume {
+  height: 44px;
+  margin-block: -8px;
+}
+/* A task's title is cut off with an ellipsis, which would cut its press off
+   too, so its press belongs to the cell around it and fills the row. */
+:root[data-input='touch'] .task-open {
+  position: static;
+}
+:root[data-input='touch'] .task-open::after {
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
 }
 
 /* iOS zooms the page into any field set under 16px the moment it takes focus,
@@ -968,9 +1104,12 @@ input[type='date']::-webkit-calendar-picker-indicator {
    screen the fields set small come up to 16px. Only those, matched by their
    size class, so a title field set large keeps its size. */
 @media (pointer: coarse) {
-  :is(input, textarea):is(
+  :is(input, textarea, select):is(
+      .eyebrow,
       [class~='text-xs'],
       [class~='text-sm'],
+      [class~='text-[11px]'],
+      [class~='text-[12px]'],
       [class~='text-[13px]'],
       [class~='text-[14px]'],
       [class~='text-[15px]']
@@ -978,9 +1117,12 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 16px;
   }
 }
-:root[data-input='touch'] :is(input, textarea):is(
+:root[data-input='touch'] :is(input, textarea, select):is(
+    .eyebrow,
     [class~='text-xs'],
     [class~='text-sm'],
+    [class~='text-[11px]'],
+    [class~='text-[12px]'],
     [class~='text-[13px]'],
     [class~='text-[14px]'],
     [class~='text-[15px]']

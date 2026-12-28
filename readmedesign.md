@@ -141,7 +141,7 @@ Scales the desktop screens are built on: type 11 / 12 / 13 / 13.5 / 14 /
 17 / 20 / 28 / 36, plus half-steps at 9.5 / 10.5 / 11.5 where mono labels needed
 them back; space 4 / 8 / 12 / 16 / 24 / 32 / 48; radii 4 for marks, 10 for
 fields and buttons, 14 for the few things that still float (popovers,
-sheets). Hit targets are 40px and a task row is 48px.
+sheets). Hit targets are 40px, 44px under a finger, and a task row is 48px.
 
 ### Layout: the rail and the sheet
 The app is one design read at two widths.
@@ -285,9 +285,10 @@ Things a phone reader meets that a desktop one does not:
   the tablet section below). Study does the same with its own `.keys` rules.
 - **Fields are 16px on touch.** iOS zooms into any field under 16px on focus
   and stays zoomed. Pinch-zoom is allowed, so the viewport is not the fix:
-  `globals.css` lifts inputs and textareas set at `text-xs`, `text-sm` or
-  13 to 15px up to 16px under `(pointer: coarse)`. A field set larger keeps
-  its size.
+  `globals.css` lifts inputs, textareas and selects set at `text-xs`,
+  `text-sm`, `.eyebrow` or 11 to 15px up to 16px under `(pointer: coarse)`,
+  and `notes.css` does it for the search and the editor. A field set larger
+  keeps its size.
 - **New task names its course.** The sheet on Today opens on the first course
   and, with more than one, shows the term's courses as a row of chips to move
   it, the same chips as the Tasks filter.
@@ -326,10 +327,18 @@ knows a finger is on it.
   does not keep a hover tint that reads as picked. A new `:hover` rule in
   plain CSS takes the same prefix. Hover done in script checks
   `pointerType === 'mouse'`; the rail's name tips do too.
-- **Targets grow to a finger.** Under touch, rail rows go from 40px to 44px,
-  and the handful of 28 to 36px buttons (date picker arrows, a session's
-  delete, the grade dash, Undo, recall and weak-point actions, the notes row
-  tools) come up to 40px with `touch:h-10` and its kin.
+- **Targets grow to a finger.** Under touch nothing pressed is under 44px, and
+  two rules in `globals.css` see to it, so a control does not carry a class for
+  it. A button given `h-7` to `h-10` grows to 44px where it stands. A button or
+  a `.hand-underline` link that is only its words keeps its looks and takes a
+  press 44px square around them; a plain link asks for the same with `.tap`.
+  Because that press reaches past the words, two of them need the room between
+  them: space them out with `touch:gap`, never closer than a finger. What is
+  packed tighter by design (a day in the year's grid, a week's bar, an hour in
+  the day's strip, a grip beside a tick) says `.tap-off` and keeps its own
+  edges, or a press would open its neighbour. A grid that lays a column out by
+  a button uses `var(--tap)`, 40px under a mouse and 44px under a finger. Notes
+  keeps its own sizes at the foot of `notes.css`.
 - **The strip swipes.** From 768 to 1024 a swipe right across the rail lays
   the full rail over the page, a swipe left puts it away; the rail and its
   course list are `touch-pan-y` so the browser leaves a sideways swipe to
@@ -340,6 +349,14 @@ knows a finger is on it.
   from the visual viewport into `--keyboard`, and every bottom sheet carries
   `.sheet-lift`, which takes that as padding and holds the panel to what is
   still visible, so the field and the button under it stay on screen.
+- **A sheet fits the screen, and the page behind it holds still.** With no
+  keyboard up, `.sheet-lift` still holds its panel to the screen's height less
+  12px and the notch, and the panel scrolls inside that: a small phone, a phone
+  on its side and large text all make a sheet that would run off the top. The
+  calendar and the course list hang out of their fields, which a scrolling
+  panel would cut off, so in a sheet they are fixed to the window
+  (`lib/use-placed.ts`). Under a finger the page cannot scroll while a sheet or
+  the start popover (`data-holds-page`) is open.
 - **Focus mode comes back on a tap.** A cursor brings the bar back by
   moving; a finger does it with a tap on the page that lands on nothing
   else.
@@ -882,7 +899,16 @@ All four are options on `StudyFan` (`leaves`, on by default; `sketch` and
 The block frame is a page from the notebook: `line-soft` rules every 32px, a
 `line` margin 64px in, a folded corner, and one warm shadow under the sheet.
 The course code at its head is a short course-colour rule with the code in
-`ink-soft` beside it; a pastel is never the text itself.
+`ink-soft` beside it; a pastel is never the text itself. The words over the
+drawing wear `.ink-halo`, a soft edge of paper round each letter. On the open
+screen, where the ink is light and the first metres of sea are bright, the
+header and the clock wear `.ink-halo-night`, the same edge in night paper.
+
+**The clock and its buttons are on the screen without scrolling.** The frame
+is `min(50vh, 450px)`, and on an upright phone it gives way (`.timer-frame`)
+until Pause, Break and Finish fit under it. On a phone turned on its side
+(`turned:` in Tailwind, landscape and under 500px high) the frame takes the
+left half and the clock with its buttons the right.
 
 The geometry is in `lib/fan.ts` and is deterministic per seed, so a session
 that is paused, reloaded or restored comes back as the same shape.
@@ -1822,8 +1848,10 @@ only ever grows, it never runs backwards, and none of it touches progress.
   the timer's header, drawn only in the deep, in the soft ink and not the faint one so it can be found
   on either paper, with a dot in the course colour while anything plays. One
   click plays or stops the tank (that first click is the gesture the browser
-  wants, so there is never a second one in the way). Press and hold, or right
-  click, or ArrowDown, opens a small paper card under the button: a switch for the tank, and
+  wants, so there is never a second one in the way). Under a finger a tap
+  plays it and opens the card at once, since nothing tells a finger to hold;
+  another tap closes the card. With a mouse, press and hold, right click, or
+  ArrowDown opens it, a small paper card under the button: a switch for the tank, and
   under it a volume line, a pencil rule that fills with ink as it
   rises, a round paper knob, and the level as mono digits. The line is
   `.pl-volume` in `globals.css`; it takes the card's ink, track and knob as
@@ -2098,7 +2126,8 @@ nothing else does.
 - **The eyebrow says so.** `CODE · Break`, in the same 10px uppercase the
   open-mode screen uses for `CODE · Open`. That line is the whole announcement.
 - **The two swap slots take the break's version.** The header, empty while a
-  block runs, carries the break's `5m / 10m / 15m`, and `NextMarkLine` under
+  block runs, carries the break's `5m / 10m / 15m` (on an upright phone they
+  sit over the break's buttons, since the header has no room), and `NextMarkLine` under
   the controls becomes the sitting's chain. The header used to carry a
   `Block / Open` switch as well; that choice is made once, in the start
   popover (25 / 45 / 60 / Untimed), and the controls under the clock are
@@ -2718,7 +2747,7 @@ The exceptions are deliberate: a **dashed outline** for "there is more you
 could add here", and the timer's single filled action.
 
 ### The task row, and the way into a task
-A task row is 48px (56px on a phone, where it has a second line) and carries the ticked box, the title, the marks and the
+A task row is 48px (at least 56px on a phone, where the title may take two lines and the course sits under it) and carries the ticked box, the title, the marks and the
 due date. The **title is the way in** — a full-bleed button behind the row
 would swallow the timer and the menu beside it — so it is the one thing on
 the row that opens the task's reading view, where the description and the
@@ -2791,8 +2820,10 @@ so neither is drawn on a touch screen, where there are no keys to name.
 ### Undo
 One slip, app wide (`components/Undo.tsx`, mounted in the root layout). A
 tick on any task row, on Today, Tasks or a course page, leaves "Done: <title>"
-with an Undo on it for eight seconds, and so does every bulk move and the
-open-ended date on Tasks. `Z` or `⌘Z` takes it from the keyboard, from any
+with an Undo on it for eight seconds, and so does every bulk move, the
+open-ended date on Tasks, and every delete of a task: "Deleted: <title>". A
+swipe can delete the wrong row, and the swipe is never the only way: the
+task's sheet carries **Delete** beside Mark done and Skip it. `Z` or `⌘Z` takes it from the keyboard, from any
 screen, but only while the slip is up, so the key is never bound to nothing.
 A tick's slip also carries **Log time**, and `Enter` reaches it from the
 keyboard while the slip is up: it opens `LogTimeSheet` on that task's course

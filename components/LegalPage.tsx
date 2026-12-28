@@ -30,11 +30,11 @@ export default function LegalPage({
         <span aria-hidden className="margin-rule left-3 sm:left-5 lg:left-12" />
 
         <div className="flex items-center justify-between pl-8 pr-5 pt-6 sm:pl-14 lg:hidden">
-          <Link href="/" className="inline-flex items-center gap-2.5 text-ink">
+          <Link href="/" className="tap inline-flex items-center gap-2.5 text-ink">
             <AkadaMark size={22} />
             <span className="font-serif text-[19px] font-medium tracking-[-0.01em]">Akada</span>
           </Link>
-          <Link href="/dashboard" className="px-2 py-2 text-[14px] text-ink-soft hover:text-ink">
+          <Link href="/dashboard" className="tap px-2 py-2 text-[14px] text-ink-soft hover:text-ink">
             Open Akada
           </Link>
         </div>

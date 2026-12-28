@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Course, Task } from '@/lib/data';
 import { HABIT_MIN_BLOCKS, roughMinutes, settled } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
 import { useTimerState } from '@/lib/timer-context';
 import { LENGTHS, nearestLength, readLastLength, writeLastLength } from '@/lib/timer-length';
+import { placeCalendar } from '@/lib/place-calendar';
 import { usePreferences } from '@/lib/preferences';
 import HandCheck from '@/components/notebook/HandCheck';
 
@@ -114,24 +115,27 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
   }, [target, usualMinutes]);
 
   /* Placed against the anchor's box and then pulled back inside the viewport,
-     because a play mark near the right edge would otherwise open off screen. */
-  useEffect(() => {
-    if (!target?.anchor) {
+     because a play mark near the right edge would otherwise open off screen.
+     Its height is measured rather than guessed: it was taken for 300 and is
+     nearer 380, which put the Start button under the foot of a small phone. */
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!target?.anchor || !panel) {
       setPos(null);
       return;
     }
-    const rect = target.anchor.getBoundingClientRect();
+    const field = target.anchor.getBoundingClientRect();
     // Never wider than the screen less its two 12px margins: at 320 a fixed
     // 360 ran the lengths and the start button off the right edge.
     const width = Math.min(360, window.innerWidth - 24);
     const left = Math.min(
-      Math.max(12, rect.right - width),
+      Math.max(12, field.right - width),
       Math.max(12, window.innerWidth - width - 12),
     );
-    const below = rect.bottom + 8;
-    const top = below + 300 > window.innerHeight ? Math.max(12, rect.top - 308) : below;
+    const top = placeCalendar({ field, height: panel.offsetHeight, top: 0, bottom: window.innerHeight });
     setPos({ top, left });
-  }, [target]);
+    // Turning the pomodoro on, or a longer line of words, makes it taller.
+  }, [target, minutes, pomodoro, usualMinutes]);
 
   useEffect(() => {
     if (!target) return;
@@ -161,7 +165,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, minutes, onClose]);
 
-  if (!target || !pos) return null;
+  if (!target?.anchor) return null;
 
   const { task, course } = target;
   /* The length the caller sized, when it is not one of the fixed three: one
@@ -186,8 +190,9 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
       ref={panelRef}
       role="dialog"
       aria-label="Start timer"
-      className={`fixed ${raised ? 'z-[85]' : 'z-50'} w-[min(360px,calc(100vw-24px))] animate-fade-in rounded-[14px] border border-line bg-paper p-5 shadow-[0_8px_20px_rgba(57,48,36,.12)]`}
-      style={{ top: pos.top, left: pos.left }}
+      data-holds-page
+      className={`fixed ${raised ? 'z-[85]' : 'z-50'} w-[min(360px,calc(100vw-24px))] max-h-[calc(100dvh-16px)] animate-fade-in overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-paper p-5 shadow-[0_8px_20px_rgba(57,48,36,.12)]`}
+      style={pos ?? { top: 0, left: 0, visibility: 'hidden' }}
     >
       <p className="eyebrow m-0">Start timer</p>
 

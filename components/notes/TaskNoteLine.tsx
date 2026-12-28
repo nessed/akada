@@ -17,7 +17,7 @@ export default function TaskNoteLine({ taskId }: { taskId: string }) {
   const linked = notes.filter((n) => n.taskId === taskId);
   if (!linked.length) return null;
   return (
-    <div className="mt-4 grid gap-2">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2">
       {linked.map((note) => {
         const minutes = minutesForNote(note, wordCount(note.markdown), pace);
         const done = readProgress(note.id);
@@ -40,11 +40,11 @@ export default function TaskNoteLine({ taskId }: { taskId: string }) {
                     : 'finished'
                   : `about ${minutes} min`}
             </span>
-            <span className="flex gap-3 font-sans text-[12.5px]">
-              <Link href={href} className="text-ink-soft hover:text-ink">
+            <span className="flex gap-3 font-sans touch:gap-5 text-[12.5px]">
+              <Link href={href} className="tap text-ink-soft hover:text-ink">
                 {started ? 'Resume' : 'Read'}
               </Link>
-              <Link href={`${href}&focus=1&from=saved`} className="text-ink-soft hover:text-ink">
+              <Link href={`${href}&focus=1&from=saved`} className="tap text-ink-soft hover:text-ink">
                 Focus
               </Link>
             </span>

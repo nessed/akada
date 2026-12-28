@@ -229,19 +229,19 @@ export default function CoursesEditor({
           onChange={(e) => update(i, { code: e.target.value.toUpperCase() })}
           placeholder="CODE"
           aria-label="Course code"
-          className="eyebrow w-[84px] border-0 border-b border-line bg-transparent px-0.5 py-1 !text-ink outline-none"
+          className="eyebrow w-[84px] touch:w-[96px] border-0 border-b border-line bg-transparent px-0.5 py-1 !text-ink outline-none"
         />
         <input
           value={c.name}
           onChange={(e) => update(i, { name: e.target.value })}
           placeholder="Course name"
           aria-label="Course name"
-          className="flex-1 border-0 border-b border-line bg-transparent px-0.5 py-1 font-serif text-[15px] font-medium text-ink outline-none"
+          className="min-w-0 flex-1 border-0 border-b border-line bg-transparent px-0.5 py-1 font-serif text-[15px] font-medium text-ink outline-none"
         />
       </div>
 
-      <div className="mt-4 flex items-center gap-3">
-        <div className="flex flex-1 flex-wrap gap-2">
+      <div className="mt-4 flex items-center gap-3 touch:flex-wrap touch:justify-end">
+        <div className="flex flex-1 flex-wrap gap-2 touch:basis-full touch:gap-x-1 touch:gap-y-0">
           {PASTEL_PALETTE.map((p) => {
             const sel = c.color === p.value;
             return (
@@ -251,10 +251,14 @@ export default function CoursesEditor({
                 onClick={() => update(i, { color: p.value, tint: p.tint })}
                 aria-label={p.name}
                 aria-pressed={sel}
-                className="flex h-[18px] w-[18px] items-center justify-center rounded-full"
-                style={{ background: p.value }}
+                className="flex h-[18px] w-[18px] items-center justify-center bg-transparent p-0 touch:h-11 touch:w-11"
               >
-                {sel && <HandCheck size={11} color="var(--paper)" strokeWidth={2} />}
+                <span
+                  className="flex h-[18px] w-[18px] items-center justify-center rounded-full touch:h-6 touch:w-6"
+                  style={{ background: p.value }}
+                >
+                  {sel && <HandCheck size={11} color="var(--paper)" strokeWidth={2} />}
+                </span>
               </button>
             );
           })}
@@ -263,7 +267,7 @@ export default function CoursesEditor({
           type="button"
           onClick={() => remove(i)}
           disabled={drafts.length === 1}
-          className="text-[11px] text-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-[11px] text-muted touch:h-11 touch:px-2 touch:text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
         >
           Remove
         </button>

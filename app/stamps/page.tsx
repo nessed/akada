@@ -403,7 +403,7 @@ function SinceLastLooked({
         <h2 className="m-0 font-serif text-[18px] font-medium">Since your last visit</h2>
         <span className="text-[12.5px] text-muted">{ago(news.since)}</span>
       </div>
-      <ul className="m-0 mt-2 grid list-none gap-x-10 p-0 md:grid-cols-2">
+      <ul className="m-0 mt-2 grid grid-cols-[minmax(0,1fr)] list-none gap-x-10 p-0 md:grid-cols-2">
         {rows.map((row) => (
           <li
             key={row.key}

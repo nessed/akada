@@ -310,7 +310,7 @@ export default function SavePictureSheet({ open, onClose, initial = 'moment', mo
             {subjects.length > 1 && (
               <fieldset className="m-0 border-0 p-0">
                 <legend className="eyebrow mb-1.5 p-0">What</legend>
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 touch:gap-y-4 touch:py-2">
                   {subjects.map((s) => (
                     <button
                       key={s.id}
@@ -329,7 +329,7 @@ export default function SavePictureSheet({ open, onClose, initial = 'moment', mo
             {showPaper && (
               <fieldset className="m-0 border-0 p-0">
                 <legend className="eyebrow mb-1.5 p-0">Paper</legend>
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 touch:gap-y-4 touch:py-2">
                   {(['cream', 'night'] as const).map((p) => (
                     <button
                       key={p}
@@ -347,7 +347,7 @@ export default function SavePictureSheet({ open, onClose, initial = 'moment', mo
             )}
             <fieldset className="m-0 border-0 p-0">
               <legend className="eyebrow mb-1.5 p-0">Size</legend>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 touch:gap-y-4 touch:py-2">
                 {sizes.map((s) => (
                   <button
                     key={s.id}

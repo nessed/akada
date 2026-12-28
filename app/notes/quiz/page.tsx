@@ -37,7 +37,7 @@ function QuizScreen() {
   return (
     <PageShell wide>
       <div className="notes quiz">
-        <Link href="/notes" className="back"><Icon name="back" size={14} />Study</Link>
+        <Link href="/notes" className="back tap"><Icon name="back" size={14} />Study</Link>
         {!available ? (
           <p className="standfirst">Quizzes are not working right now. Please try again later.</p>
         ) : !loaded ? null : !quiz ? (
@@ -301,7 +301,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
               <li key={i} className="quiz-q quiz-written" data-state={state}>
                 <p className="quiz-prompt">
                   <span className="quiz-n">{i + 1}</span>
-                  <span>
+                  <span className="quiz-prompt-text">
                     <QuizText text={q.prompt} />
                     <span className="quiz-marks">{q.marks ?? 1} {(q.marks ?? 1) === 1 ? 'mark' : 'marks'}</span>
                   </span>
@@ -341,7 +341,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
             <li key={i} className="quiz-q" data-state={marked ? (flagged ? 'unclear' : right ? 'got' : 'miss') : undefined} data-unclear={flagged || undefined}>
               <p className="quiz-prompt">
                 <span className="quiz-n">{i + 1}</span>
-                <QuizText text={q.prompt} />
+                <span className="quiz-prompt-text"><QuizText text={q.prompt} /></span>
               </p>
               <div className="quiz-options" role="radiogroup" aria-label={`Question ${i + 1}`}>
                 {q.options.map((option, k) => {

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
 import { useNotice } from '@/components/Notice';
-import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
+import { deletedUndo, finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import SelectField from '@/components/SelectField';
 import HandCheck from '@/components/notebook/HandCheck';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
@@ -531,44 +531,7 @@ function TasksPageContent() {
     setSelected(new Set());
     try {
       await Promise.all(batch.map((t) => deleteTaskOptimistic(t.id)));
-      offerUndo({
-        label: `Deleted ${batch.length} ${batch.length === 1 ? 'task' : 'tasks'}`,
-        restore: async () => {
-          // A deleted row cannot come back with its old id, so undo writes
-          // the same task again rather than pretending nothing happened.
-          //
-          // Everything else about it does come back. This used to send six
-          // fields and drop the three that say what the task is: an exam
-          // worth 30% returned as a plain task worth nothing, and a reading
-          // lost its page count. An undo that quietly keeps some of a row is
-          // worse than one that refuses, because nothing says what went.
-          await Promise.all(
-            batch.map(async (t) => {
-              const written = await addTaskOptimistic({
-                courseId: t.courseId,
-                title: t.title,
-                description: t.description,
-                subtasks: t.subtasks,
-                dueDate: t.dueDate,
-                priority: t.priority,
-                kind: t.kind,
-                weight: t.weight,
-                pages: t.pages,
-              });
-              // A finished task comes back finished. Adding a task always
-              // writes it open, so the tick is put back on the row that was
-              // actually written.
-              if (t.completed) {
-                await updateTaskOptimistic(written.id, {
-                  completed: true,
-                  completedAt: t.completedAt,
-                  completedVia: t.completedVia ?? null,
-                });
-              }
-            }),
-          );
-        },
-      });
+      offerUndo(deletedUndo(batch));
     } catch (error) {
       console.error('Failed to delete tasks:', error);
       notify('Some of those are still here.');
@@ -630,9 +593,11 @@ function TasksPageContent() {
     }
   }
 
-  async function deleteTask(id: string) {
+  /** Undoable: a swipe on the wrong row deletes it. */
+  async function deleteTask(task: Task) {
     try {
-      await deleteTaskOptimistic(id);
+      await deleteTaskOptimistic(task.id);
+      offerUndo(deletedUndo([task]));
     } catch (error) {
       console.error('Failed to delete task:', error);
       notify('That task is still here. It did not delete.');
@@ -772,11 +737,17 @@ function TasksPageContent() {
     draftKind.reset();
   }
 
+  /** A form that opens past the foot of a small screen comes up to be seen. */
+  const bringDraftIn = useCallback((form: HTMLDivElement | null) => {
+    form?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
   /** The inline draft, wherever it was asked for. */
   function renderDraft(courseId: string) {
     return (
       <div
-        className="animate-fade-in rounded-[10px] bg-paper px-3 py-2.5"
+        ref={bringDraftIn}
+        className="scroll-mb-4 animate-fade-in rounded-[10px] bg-paper px-3 py-2.5"
         style={{ border: `1px solid ${courses.find((c) => c.id === courseId)?.color ?? 'var(--line)'}` }}
       >
         <input
@@ -797,7 +768,7 @@ function TasksPageContent() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <SelectField
-            className="w-[180px]"
+            className="min-w-[180px] flex-1 md:w-[180px] md:flex-none"
             ariaLabel="Course"
             value={courseId}
             onChange={setAddingFor}
@@ -813,6 +784,7 @@ function TasksPageContent() {
             placeholder="Due"
             compact
             clearLabel="Open ended"
+            label="due date"
             className="w-[132px]"
           />
           <button
@@ -830,21 +802,23 @@ function TasksPageContent() {
               !! High
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => setAddingFor(null)}
-            className="ml-auto bg-transparent px-1 text-[13px] text-muted hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={savingTask}
-            onClick={() => commitDraft(courseId)}
-            className="hand-underline bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-40"
-          >
-            {savingTask ? 'Adding' : 'Add'}
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAddingFor(null)}
+              className="h-9 rounded-[10px] bg-transparent px-3 text-[13px] text-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingTask}
+              onClick={() => commitDraft(courseId)}
+              className="h-9 rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast disabled:opacity-40"
+            >
+              {savingTask ? 'Adding' : 'Add'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1135,7 +1109,7 @@ function TasksPageContent() {
                       onReschedule={snoozeTask}
                       onOpenEnded={openEndTask}
                       onSkip={skipTask}
-                      onDelete={(t) => deleteTask(t.id)}
+                      onDelete={deleteTask}
                     />
                   ))}
                   {addingFor && addingAt === group.key ? (
@@ -1291,6 +1265,7 @@ function TasksPageContent() {
                 onChange={setEditDue}
                 placeholder="Due date"
                 clearLabel="Open ended"
+                label="due date"
               />
             </div>
 
@@ -1527,7 +1502,7 @@ function TasksPageContent() {
                 <button
                   type="button"
                   onClick={() => copyBeforeReading(viewingTask)}
-                                    className="hand-underline mt-3 bg-transparent px-0.5 font-serif text-[13px] text-ink"
+                                    className="hand-underline mt-3 touch:my-3 bg-transparent px-0.5 font-serif text-[13px] text-ink"
                 >
                   Questions before you read
                 </button>
@@ -1659,11 +1634,11 @@ function TasksPageContent() {
                     : ''}
               </p>
 
-              {/* The three things a task can become. Done is the work done;
+              {/* The things a task can become. Done is the work done;
                   Skip takes it off the list without claiming it was, so
                   nothing that counts finished work ever counts it; a finished
                   or skipped task can be put back. */}
-              <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-serif text-[13.5px]">
+              <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-serif text-[13.5px] touch:mt-6 touch:gap-y-6">
                 {viewingTask.completed ? (
                   <button
                     type="button"
@@ -1701,6 +1676,18 @@ function TasksPageContent() {
                     </button>
                   </>
                 )}
+                {/* On a phone a delete was only a swipe on the row, which
+                    nothing on screen says. It can be undone like the rest. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void deleteTask(viewingTask);
+                    setViewingTask(null);
+                  }}
+                  className="hand-underline ml-auto bg-transparent px-0.5 text-warn"
+                >
+                  Delete
+                </button>
               </p>
 
               <div className="mt-5 flex gap-2.5">

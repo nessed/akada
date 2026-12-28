@@ -206,7 +206,7 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
         >
           <span className="min-w-0">
             <span className="eyebrow block truncate text-ink-soft md:pr-14">{course.code}</span>
-            <span className="mt-1.5 line-clamp-4 hyphens-auto break-words font-serif text-[15px] font-medium leading-[1.2] tracking-[-0.01em] text-ink md:text-[17px] xl:text-[15px]">
+            <span className="mt-1.5 line-clamp-4 hyphens-auto break-words font-serif text-[14px] font-medium leading-[1.2] tracking-[-0.015em] text-ink min-[390px]:text-[15px] md:text-[17px] xl:text-[15px]">
               {course.name}
             </span>
           </span>

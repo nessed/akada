@@ -139,7 +139,7 @@ export default function LogTimeSheet({
         </p>
 
         <p className="eyebrow m-0 mt-6">How long</p>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-2 touch:mt-0 touch:gap-x-1.5 touch:gap-y-0">
           {LENGTHS.map((value) => {
             const chosen = !typed.trim() && minutes === value;
             return (
@@ -151,11 +151,13 @@ export default function LogTimeSheet({
                   setTyped('');
                 }}
                 aria-pressed={chosen}
-                className={`tnum bg-transparent px-0.5 font-mono text-[13px] ${
-                  chosen ? 'hand-underline text-ink' : 'text-muted hover:text-ink'
+                className={`tnum bg-transparent px-0.5 font-mono text-[13px] touch:h-11 touch:min-w-[44px] ${
+                  chosen ? 'text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
-                {value < 60 ? `${value}m` : `${Math.floor(value / 60)}h${value % 60 ? ` ${value % 60}m` : ''}`}
+                <span className={chosen ? 'hand-underline' : ''}>
+                  {value < 60 ? `${value}m` : `${Math.floor(value / 60)}h${value % 60 ? ` ${value % 60}m` : ''}`}
+                </span>
               </button>
             );
           })}
@@ -175,7 +177,7 @@ export default function LogTimeSheet({
 
         <p className="eyebrow m-0 mt-6">On</p>
         <div className="mt-2">
-          <DatePicker value={date} onChange={(value) => setDate(value || isoDate())} allowClear={false} />
+          <DatePicker value={date} onChange={(value) => setDate(value || isoDate())} allowClear={false} label="study day" />
         </div>
 
         {choices.length > 0 && (

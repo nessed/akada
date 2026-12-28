@@ -426,7 +426,7 @@ export default function StatsPage() {
       {courses.length > 1 && (
         <div className="mb-[var(--density-gap)] flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
           <span className="text-[13px] text-muted">Show</span>
-          <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
+          <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1 touch:gap-y-4">
             <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} label="All courses" />
             {courses.map((c) => (
               <FilterChip
@@ -443,7 +443,7 @@ export default function StatsPage() {
 
       {/* The chase: another week, the next round number, and the hours of
           the day it all lands in. */}
-      <div className="mb-[var(--density-gap)] grid gap-[var(--density-gap)] md:grid-cols-2 xl:grid-cols-3">
+      <div className="mb-[var(--density-gap)] grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)] md:grid-cols-2 xl:grid-cols-3">
         <ChaseCard title={`This week and ${pace.name}`}>
           <PaceRace
             pace={pace}
@@ -487,7 +487,7 @@ export default function StatsPage() {
             </div>
           </div>
 
-          <div key={`${span}-${filter}`} className="grid gap-[var(--density-gap)] md:grid-cols-2">
+          <div key={`${span}-${filter}`} className="grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)] md:grid-cols-2">
             <div className="deckle border border-line bg-paper px-[var(--density-gutter)] py-5 md:col-span-2">
               <SpanFigures
                 now={spanNow}
@@ -809,63 +809,70 @@ function SessionEntry({
             }}
           />
         </EntryMargin>
-        <div className="min-w-0 flex-1">
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <p className="eyebrow m-0 !text-ink-soft">
             {course?.code || 'Session'}
           </p>
-          <p className="mt-0.5 mb-0 font-serif text-[15px] font-medium text-ink">
-            {course?.name || 'Study session'}
-          </p>
-          {session.note && (
-            <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-ink-soft">
-              {session.note}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {/* A practice paper's score, when the sitting had one: quieter
-              than the hours, since the hours are what this list is. */}
-          {session.score != null && session.scoreOutOf != null && (
-            <span
-              className="mr-1 font-mono text-[12px] text-muted tabular-nums"
-              aria-label={`scored ${session.score} out of ${session.scoreOutOf}`}
-            >
-              {scoreFace(session.score, session.scoreOutOf)}
+          {/* Figures first, then the name and the note, then the two small
+              buttons: on a phone the figures share the code's line, so the
+              words keep the row's width. */}
+          <div className="flex shrink-0 items-center gap-1.5 md:row-span-2 md:h-7 md:self-start">
+            {/* A practice paper's score, when the sitting had one: quieter
+                than the hours, since the hours are what this list is. */}
+            {session.score != null && session.scoreOutOf != null && (
+              <span
+                className="mr-1 font-mono text-[12px] text-muted tabular-nums"
+                aria-label={`scored ${session.score} out of ${session.scoreOutOf}`}
+              >
+                {scoreFace(session.score, session.scoreOutOf)}
+              </span>
+            )}
+            <span className="font-mono text-[13px] font-semibold text-ink tabular-nums">
+              {formatHM(clampSessionSeconds(session.durationSeconds))}
             </span>
-          )}
-          <span className="font-mono text-[13px] font-semibold text-ink tabular-nums">
-            {formatHM(clampSessionSeconds(session.durationSeconds))}
-          </span>
-          {onPicture && (
+          </div>
+          <div className="min-w-0 md:col-start-1">
+            <p className="mt-0.5 mb-0 font-serif text-[15px] font-medium text-ink">
+              {course?.name || 'Study session'}
+            </p>
+            {session.note && (
+              <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-ink-soft">
+                {session.note}
+              </p>
+            )}
+          </div>
+          <div className="-my-2 flex shrink-0 items-start md:my-0 md:col-start-3 md:row-start-1 md:row-span-2 md:gap-1.5 md:self-start">
+            {onPicture && (
+              <button
+                type="button"
+                onClick={onPicture}
+                aria-label="Save the picture of this session"
+                title="Keep the picture"
+                className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
+              >
+                <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="4" y="3.5" width="16" height="17" rx="2" />
+                  <path d="M4 15.5l4.5-4 3.5 3 3-2.5 5 4.5" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
-              onClick={onPicture}
-              aria-label="Save the picture of this session"
-              title="Keep the picture"
-              className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
+              onClick={() => onDelete(session.id)}
+              aria-label="Delete session"
+              className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-priority"
             >
-              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="4" y="3.5" width="16" height="17" rx="2" />
-                <path d="M4 15.5l4.5-4 3.5 3 3-2.5 5 4.5" />
+              <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </svg>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onDelete(session.id)}
-            aria-label="Delete session"
-            className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-priority"
-          >
-            <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          </div>
         </div>
       </>
     </SwipeRow>

@@ -622,6 +622,10 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .quiz-list { margin: 0; padding: 0; list-style: none; }
 .notes .quiz-q { padding: 26px 0; border-top: 1px solid var(--line-soft); }
 .notes .quiz-prompt { display: flex; gap: 14px; margin: 0 0 14px; font: 17px/1.55 var(--font-serif); color: var(--ink); }
+/* One child beside the number, however many spans of maths the question has:
+   loose in the flex row each span became a column of its own. */
+.notes .quiz-prompt-text { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.notes .quiz-prompt-text .katex-display { overflow-x: auto; overflow-y: hidden; }
 .notes .quiz-n { flex: none; min-width: 20px; padding-top: 3px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .notes .quiz-q[data-state='got'] .quiz-n { color: var(--sage); }
 .notes .quiz-q[data-state='miss'] .quiz-n { color: var(--peach); }
@@ -717,3 +721,38 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 /* The highlighter's marks, painted by the browser under the ink. */
 .notes ::highlight(akada-pen),
 .notes ::highlight(akada-pen-live) { background-color: var(--highlight-yellow); color: inherit; }
+
+/* A finger's sizes. The chips, tabs and tools above are drawn for a cursor;
+   on touch each takes 44px and the gap that keeps a press on the one meant. */
+:root[data-input='touch'] .notes :is(.btn, .mark, .choice, .tab, .insert, .nf-leave, .nf-tool, .nf-clock, .study-actions .btn) { height: 44px; }
+:root[data-input='touch'] .notes :is(.btn-icon, .nf-tool, .mark, .tab, .choice) { min-width: 44px; }
+:root[data-input='touch'] .notes :is(.shelf-row .row-tool) { width: 44px; height: 44px; }
+:root[data-input='touch'] .notes :is(.marks, .choice-row, .tabs, .inserts) { gap: 8px; }
+:root[data-input='touch'] .notes .study-row { min-height: 48px; }
+:root[data-input='touch'] .notes .search input { height: 44px; }
+:root[data-input='touch'] .notes .toc-link { padding: 11px 0; }
+:root[data-input='touch'] .notes .toc-link.level-3 { padding-left: 14px; }
+:root[data-input='touch'] .notes .quiz-options { gap: 8px; }
+:root[data-input='touch'] .notes .quiz-option { min-height: 44px; }
+:root[data-input='touch'] .notes .quiz-flag { margin-top: 18px; }
+:root[data-input='touch'] .notes .nf-size .nf-tool { min-width: 40px; }
+/* The parts to insert are one line that slides, or they fill a small screen
+   before the note has a word in it. */
+@media (max-width: 767px) {
+  :root[data-input='touch'] .notes .inserts { flex-wrap: nowrap; overflow-x: auto; margin-inline: -22px; padding-inline: 22px; scrollbar-width: none; }
+  :root[data-input='touch'] .notes .insert { flex: none; }
+}
+:root[data-input='touch'] .notes .btn-icon { width: 44px; }
+/* Eight tools over a note keep to one line on a phone, sharing its width. */
+@media (max-width: 767px) {
+  :root[data-input='touch'] .notes .page-head .actions > :is(.btn-icon, div:has(> .btn-icon)) { min-width: 0; width: auto; flex: 1 1 36px; }
+  :root[data-input='touch'] .notes .page-head .actions > div > .btn-icon { min-width: 0; width: 100%; }
+}
+/* Under 16px an iPhone zooms the page into a field and leaves it there. */
+:root[data-input='touch'] .notes :is(input, textarea) { font-size: 16px; }
+/* On a phone the save pair sits above the bottom bar, and the note went on
+   showing in the strip between the two. Paper fills it. */
+@media (max-width: 767px) {
+  .notes .editor-foot::after { content: ''; position: absolute; inset: 100% -22px auto; height: calc(96px + env(safe-area-inset-bottom)); background: var(--bg); pointer-events: none; }
+  .notes .nf-left { padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 92%, transparent); }
+}

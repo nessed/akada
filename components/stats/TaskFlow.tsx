@@ -77,7 +77,7 @@ export default function TaskFlow({ flow, accent }: { flow: Flow; accent: string 
       {flow.overdue > 0 && (
         <Link
           href="/tasks"
-          className="mt-2 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
+          className="tap mt-2 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           Open the list →
         </Link>

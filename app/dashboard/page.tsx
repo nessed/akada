@@ -1014,6 +1014,7 @@ function DashboardPageContent() {
                 onChange={setNewTaskDue}
                 placeholder="Due date"
                 clearLabel="Open ended"
+                label="due date"
                 className="flex-1"
               />
               <button

@@ -258,6 +258,7 @@ function SemesterDatesForm({ semester, onDone }: { semester: Semester; onDone: (
             value={startDate}
             allowClear={false}
             placeholder="First day"
+            label="first day"
             onChange={(next) => {
               setStartDate(next);
               setError('');
@@ -270,6 +271,7 @@ function SemesterDatesForm({ semester, onDone }: { semester: Semester; onDone: (
             value={endDate}
             allowClear={false}
             placeholder="Last day"
+            label="last day"
             onChange={(next) => {
               setEndDate(next);
               setError('');
@@ -413,7 +415,7 @@ function StartSemesterForm({
             Choose a semester
           </p>
         </div>
-        <div className="mt-2.5 grid gap-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
           {presets.map((preset) => {
             const selected = selectedPreset === preset.label;
             const suggested = preset.label === suggestedPreset.label;
@@ -481,6 +483,7 @@ function StartSemesterForm({
                 value={startDate}
                 allowClear={false}
                 placeholder="Start"
+                label="first day"
                 onChange={(next) => {
                   setStartDate(next);
                   setSelectedPreset('');
@@ -495,6 +498,7 @@ function StartSemesterForm({
                 value={endDate}
                 allowClear={false}
                 placeholder="End"
+                label="last day"
                 onChange={(next) => {
                   setEndDate(next);
                   setSelectedPreset('');

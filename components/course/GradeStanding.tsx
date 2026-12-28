@@ -311,7 +311,7 @@ export default function GradeStanding({
         <button
           type="button"
           onClick={() => setRows((current) => [...current, blankRow(current.length)])}
-          className="mt-2 bg-transparent p-0 text-[13px] text-muted transition-colors hover:text-ink"
+          className="mt-2 bg-transparent p-0 text-[13px] touch:mt-5 text-muted transition-colors hover:text-ink"
         >
           + another piece…
         </button>
@@ -390,7 +390,7 @@ export default function GradeStanding({
         <button
           type="button"
           onClick={addDrop}
-          className="mt-3 block bg-transparent p-0 text-[13px] text-muted transition-colors hover:text-ink"
+          className="mt-3 block bg-transparent p-0 text-[13px] touch:mt-7 text-muted transition-colors hover:text-ink"
         >
           + ignore the lowest scores…
         </button>
@@ -527,7 +527,7 @@ export default function GradeStanding({
         <button
           type="button"
           onClick={open}
-          className="mt-3 w-full bg-transparent p-0 text-[13px] text-muted transition-colors hover:text-ink"
+          className="mt-3 w-full bg-transparent p-0 text-[13px] touch:mt-6 text-muted transition-colors hover:text-ink"
         >
           Type it in yourself
         </button>
@@ -550,7 +550,7 @@ export default function GradeStanding({
           <button
             type="button"
             onClick={open}
-            className="h-10 flex-1 rounded-[10px] border border-line-strong text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
+            className="h-10 rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint md:flex-1"
           >
             Type it in
           </button>

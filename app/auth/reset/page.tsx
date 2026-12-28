@@ -98,7 +98,7 @@ export default function ResetPasswordPage() {
           </p>
           <Link
             href="/auth"
-            className="mt-8 inline-block text-[13px] text-muted underline underline-offset-4 decoration-line-strong"
+            className="tap mt-8 inline-block text-[13px] text-muted underline underline-offset-4 decoration-line-strong"
           >
             Back to sign in
           </Link>

@@ -22,7 +22,7 @@ import HourStrokes from '@/components/HourStrokes';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import Stamp from '@/components/notebook/Stamp';
 import { useNotice } from '@/components/Notice';
-import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
+import { deletedUndo, finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import CourseSessionLog from '@/components/course/CourseSessionLog';
 import LogTimeSheet from '@/components/LogTimeSheet';
 import CourseGoal from '@/components/course/CourseGoal';
@@ -167,7 +167,7 @@ export default function CoursePage() {
         onOpen={openTask}
         onOpenEnded={openEndTask}
         onSkip={skipTask}
-        onDelete={(t) => removeTask(t.id)}
+        onDelete={removeTask}
         ground="page"
       />
     );
@@ -253,9 +253,10 @@ export default function CoursePage() {
     }
   }
 
-  async function removeTask(id: string) {
+  async function removeTask(task: Task) {
     try {
-      await deleteTaskOptimistic(id);
+      await deleteTaskOptimistic(task.id);
+      offer(deletedUndo([task]));
     } catch (error) {
       console.error('Failed to delete task:', error);
       notify('That task is still here. It did not delete.');
@@ -377,11 +378,11 @@ export default function CoursePage() {
           <Marginalia courseId={course.id} className="mt-2.5" />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={handleStartSession}
-            className="flex h-11 items-center gap-2.5 rounded-[10px] bg-primary px-5 text-[14px] font-medium text-primary-contrast transition-opacity hover:opacity-90"
+            className="flex h-11 items-center justify-center gap-2.5 rounded-[10px] bg-primary px-5 text-[14px] max-md:flex-1 max-md:px-2 font-medium text-primary-contrast transition-opacity hover:opacity-90"
           >
             <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
               <path d="M7 5l12 7-12 7V5z" />
@@ -395,7 +396,7 @@ export default function CoursePage() {
               setDraftTitle('');
               setDraftDue('');
             }}
-            className="h-11 rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
+            className="h-11 rounded-[10px] border border-line-strong px-3 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint md:px-4"
           >
             Add task
           </button>
@@ -404,7 +405,7 @@ export default function CoursePage() {
           <button
             type="button"
             onClick={() => setLoggingTime(true)}
-            className="h-11 rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
+            className="h-11 rounded-[10px] border border-line-strong px-3 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint md:px-4"
           >
             Log time
           </button>
@@ -492,7 +493,7 @@ export default function CoursePage() {
 
       <div aria-hidden className="fold mt-8" />
 
-      <div className="mt-9 grid items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
         <div className="flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
           {/* Tasks. This course's list, and only this course's, so the rows
               drop the course column they would otherwise all repeat. */}
@@ -572,7 +573,7 @@ export default function CoursePage() {
                       onToggle={toggleTask}
                       onStartTimer={(t, el) => setStartTarget({ task: t, course, anchor: el })}
                       onOpen={openTask}
-                      onDelete={(t) => removeTask(t.id)}
+                      onDelete={removeTask}
                       ground="page"
                     />
                   </div>
@@ -607,13 +608,14 @@ export default function CoursePage() {
                       placeholder="Due"
                       compact
                       clearLabel="Open ended"
+                      label="due date"
                       className="w-[132px]"
                     />
                     <button
                       type="button"
                       disabled={saving}
                       onClick={commitDraft}
-                      className="hand-underline ml-auto bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-40"
+                      className="ml-auto h-9 rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast disabled:opacity-40"
                     >
                       {saving ? 'Adding' : 'Add'}
                     </button>
@@ -636,7 +638,7 @@ export default function CoursePage() {
 
             <Link
               href={`/tasks?course=${encodeURIComponent(course.id)}`}
-              className="mt-4 inline-block text-[13px] text-muted no-underline transition-colors hover:text-ink"
+              className="tap mt-4 inline-block text-[13px] text-muted no-underline transition-colors hover:text-ink"
             >
               See all tasks →
             </Link>
@@ -696,7 +698,7 @@ export default function CoursePage() {
             {log.length > 6 && (
               <Link
                 href="/stats"
-                className="mt-2 inline-block text-[13px] text-muted no-underline hover:text-ink"
+                className="tap mt-2 inline-block text-[13px] text-muted no-underline hover:text-ink"
               >
                 All {log.length} on Stats →
               </Link>

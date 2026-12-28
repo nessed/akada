@@ -568,8 +568,8 @@ export default function TimerPage() {
      still the daylight ink and the switch read as dark on dark. */
   const night = !isBlock;
   const ink = night ? '#EFE9DC' : 'var(--ink)';
-  const inkSoft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const inkFaint = night ? '#9C9484' : 'var(--muted)';
+  const inkSoft = night ? '#D8D0C0' : 'var(--ink-soft)';
+  const inkFaint = night ? '#B8B0A0' : 'var(--muted)';
   const hoverBg = night ? '#24211C' : 'var(--bg-tint)';
 
   const modeButton = (label: string, on: boolean, go: () => void) => (
@@ -607,7 +607,7 @@ export default function TimerPage() {
      middle of a break is meaningless; the length of the break is the one
      thing worth reaching for, so it takes the place rather than joining it. */
   const breakSwitch = (
-    <div className="flex gap-1">
+    <div className="flex justify-center gap-1">
       {BREAK_LENGTHS.map((n) =>
         modeButton(`${n}m`, breakTarget === n * 60, () => setBreakLength(n * 60)),
       )}
@@ -626,7 +626,7 @@ export default function TimerPage() {
       role="switch"
       aria-checked={pomodoroOn}
       title={pomodoroOn ? 'Pomodoro is on: blocks and breaks start by themselves' : 'Turn the pomodoro on'}
-      className="flex h-10 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.97]"
+      className="flex h-10 items-center gap-2 rounded-[10px] px-2 text-[13px] font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.97] md:px-3"
       style={{ color: pomodoroOn ? ink : inkSoft }}
       onPointerEnter={(e) => {
         if (e.pointerType !== 'mouse') return;
@@ -645,7 +645,8 @@ export default function TimerPage() {
       </span>
       <span>Pomodoro</span>
       {round ? (
-        <span className="font-mono text-[11px] tabular-nums" style={{ color: inkFaint }}>
+        // A phone's header has no room for it, and the frame says it already.
+        <span className="hidden font-mono text-[11px] tabular-nums md:inline" style={{ color: inkFaint }}>
           {round.round}/{round.of}
         </span>
       ) : null}
@@ -681,6 +682,9 @@ export default function TimerPage() {
 
   const restControls = (
     <div className="flex flex-wrap items-center justify-center gap-2">
+      {/* The header has no room for these on an upright phone, and a thumb
+          reaches them here. */}
+      <div className="w-full md:hidden turned:hidden">{breakSwitch}</div>
       <button
         type="button"
         onClick={endBreak}
@@ -799,7 +803,7 @@ export default function TimerPage() {
     ) : null;
 
   const header = (
-    <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),16px)] md:pt-5">
+    <div className="flex items-center justify-between pl-[max(env(safe-area-inset-left),12px)] pr-[max(env(safe-area-inset-right),12px)] pt-[max(env(safe-area-inset-top),12px)] md:px-5 md:pt-5 turned:pl-[max(env(safe-area-inset-left),12px)] turned:pr-[max(env(safe-area-inset-right),12px)] turned:pt-2">
       <button
         type="button"
         onClick={() => router.push('/dashboard')}
@@ -819,8 +823,12 @@ export default function TimerPage() {
           key={resting ? 'switch-rest' : 'switch-focus'}
           className={`flex items-center gap-1 animate-settle ${live ? '' : 'pointer-events-none'}`}
         >
-          {resting ? breakSwitch : null}
-          {resting ? <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} /> : null}
+          {resting ? (
+            <div className="hidden items-center gap-1 md:flex turned:flex">
+              {breakSwitch}
+              <span aria-hidden className="mx-1 h-4 w-px" style={{ background: night ? '#4A4438' : 'var(--line)' }} />
+            </div>
+          ) : null}
           {pomodoroSwitch}
         </div>
       ) : (
@@ -978,11 +986,11 @@ export default function TimerPage() {
             hand that reaches into it lands on a branch rather than on a sheet
             of glass laid over one. */}
         <div className="pointer-events-none relative flex min-h-[100dvh] flex-col">
-          <div className="pointer-events-auto">{immersive ? exitChip : header}</div>
+          <div className="ink-halo-night pointer-events-auto">{immersive ? exitChip : header}</div>
           <div className="flex-1" />
           <div
             ref={chromeRef}
-            className="pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
+            className="ink-halo-night pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
           >
             <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle">
               <p className="eyebrow m-0 mb-2" style={{ color }}>
@@ -1102,13 +1110,12 @@ export default function TimerPage() {
     <div className="flex min-h-[100dvh] flex-col bg-bg">
       {immersive ? exitChip : header}
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-8 px-5 pb-10">
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 pb-[max(env(safe-area-inset-bottom),24px)] md:gap-8 md:pb-10 turned:flex-row turned:gap-6 turned:pb-3 turned:pl-[max(env(safe-area-inset-left),20px)] turned:pr-[max(env(safe-area-inset-right),20px)]">
         {/* The frame. The fan is scaled so it exactly fills this box at the
             target, which is what makes "touched the top" mean "done". */}
         <div
-          className="deckle relative w-full max-w-[800px] overflow-hidden border border-line bg-paper"
+          className="timer-frame deckle relative w-full max-w-[800px] overflow-hidden border border-line bg-paper turned:w-1/2"
           style={{
-            height: 'min(50vh, 450px)',
             /* A page from the notebook: faint rules, a margin, and the one
                warm shadow a sheet lying on the desk would throw. */
             backgroundImage:
@@ -1129,7 +1136,7 @@ export default function TimerPage() {
               code beside it in ink-soft. */}
           <span className="absolute left-5 top-4 z-10 flex items-center gap-2">
             <span aria-hidden className="block h-[3px] w-4 rounded-sm" style={{ background: color }} />
-            <span className="eyebrow text-ink-soft">
+            <span className="ink-halo eyebrow text-ink-soft">
               {code}
               {resting
                 ? round?.long
@@ -1140,7 +1147,7 @@ export default function TimerPage() {
                   : ''}
             </span>
           </span>
-          <span className="absolute right-9 top-4 z-10 font-mono text-[10.5px] tracking-[0.06em] text-muted">
+          <span className="ink-halo absolute right-9 top-4 z-10 font-mono text-[10.5px] tracking-[0.06em] text-muted">
             {hhmm(stretchStartedAt)} to {hhmm(stretchEndsAt)}
           </span>
           {/* The course's open page, in the margin of the frame. It reads the
@@ -1212,9 +1219,11 @@ export default function TimerPage() {
           )}
         </div>
 
+        {/* Under the frame, or beside it on a phone turned on its side. */}
+        <div className="contents turned:flex turned:w-1/2 turned:flex-col turned:items-center turned:gap-4">
         <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle text-center">
           <p
-            className={`m-0 font-mono text-[64px] font-medium leading-none tracking-[-0.035em] tabular-nums md:text-[88px] ${
+            className={`m-0 font-mono text-[64px] font-medium leading-none tracking-[-0.035em] tabular-nums md:text-[88px] turned:text-[52px] ${
               breakOver ? 'text-warn' : ''
             }`}
             style={{ ...clockEase, opacity: pausedFocus ? 0.5 : 1 }}
@@ -1277,6 +1286,7 @@ export default function TimerPage() {
             ? 'Space back · F finish · R reset · Esc back'
             : `Space ${isPaused ? (heldFresh ? 'start' : 'resume') : 'pause'} · B ${breakFromPause ? 'count as break' : 'break'} · F finish · R reset · Esc back`}
         </p>
+        </div>
       </div>
 
       {confirmSheets}

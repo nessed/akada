@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useDismiss } from '@/lib/use-dismiss';
+import { usePlaced } from '@/lib/use-placed';
 
 export interface SelectOption {
   value: string;
@@ -43,6 +44,10 @@ export default function SelectField({
 
   useDismiss(rootRef, open, setOpen);
 
+  const listRef = useRef<HTMLUListElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const placed = usePlaced(open, rootRef, listRef, close, true);
+
   return (
     <div ref={rootRef} className={`relative ${className}`}>
       <button
@@ -51,7 +56,7 @@ export default function SelectField({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
-        className="flex w-full items-center gap-2 rounded-[10px] border border-line bg-bg-tint px-3 py-2.5 text-left outline-none transition-colors hover:border-line-strong focus:border-line-strong"
+        className="flex w-full items-center gap-2 rounded-[10px] border border-line bg-bg-tint px-3 py-2.5 touch:min-h-[44px] text-left outline-none transition-colors hover:border-line-strong focus:border-line-strong"
       >
         {selected?.tag && (
           <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">
@@ -87,9 +92,11 @@ export default function SelectField({
 
       {open && (
         <ul
+          ref={listRef}
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 bottom-[calc(100%+6px)] z-[90] m-0 max-h-[min(15rem,38vh)] list-none overflow-y-auto overscroll-contain rounded-[12px] border border-line bg-paper p-0 shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-fade-in"
+          style={placed}
+          className="absolute z-[90] m-0 max-h-[min(15rem,38vh)] list-none overflow-y-auto overscroll-contain rounded-[12px] border border-line bg-paper p-0 shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-fade-in"
         >
           {options.map((option) => {
             const isSelected = option.value === value;
@@ -103,7 +110,7 @@ export default function SelectField({
                     onChange(option.value);
                     setOpen(false);
                   }}
-                  className="flex w-full items-baseline gap-2 border-b border-line px-4 py-2.5 text-left transition-colors last:border-b-0"
+                  className="flex w-full items-baseline gap-2 border-b border-line px-4 py-2.5 touch:py-3 text-left transition-colors last:border-b-0"
                   style={{ background: isSelected ? 'var(--bg-tint)' : 'transparent' }}
                 >
                   {option.tag && (
