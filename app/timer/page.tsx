@@ -35,7 +35,8 @@ import NextMarkLine from '@/components/progression/NextMarkLine';
 import TallyMarks from '@/components/progression/TallyMarks';
 import { MARKS_PER_PAGE } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
-import { useCourses, useTasks } from '@/lib/data-hooks';
+import { useTasks } from '@/lib/data-hooks';
+import { useSittingCourse } from '@/lib/use-sitting-course';
 import { clockFace, formatHM } from '@/lib/utils';
 import { hasEarlierBlock, stretchFace } from '@/lib/timer-face';
 import { readRound } from '@/lib/pomodoro';
@@ -137,7 +138,6 @@ export default function TimerPage() {
   /* Finish and Discard both end the sitting, so both ask first. */
   const [asking, setAsking] = useState<'finish' | 'discard' | null>(null);
 
-  const { courses } = useCourses();
   const { tasks } = useTasks();
   const { notify } = useNotice();
   const aquarium = useAquariumSound();
@@ -237,10 +237,7 @@ export default function TimerPage() {
     [setAquariumScene, tank.fizz, tank.roar, tank.rumble, tank.clicks, tank.rain],
   );
 
-  const course = useMemo(
-    () => (timerCourseId ? courses.find((c) => c.id === timerCourseId) ?? null : null),
-    [courses, timerCourseId],
-  );
+  const { course, gone } = useSittingCourse(timerCourseId);
   const task = useMemo(
     () => (timerTaskId ? tasks.find((t) => t.id === timerTaskId) ?? null : null),
     [tasks, timerTaskId],
@@ -306,13 +303,13 @@ export default function TimerPage() {
       router.replace('/dashboard');
       return;
     }
-    if (timerCourseId && courses.length > 0 && !course) {
+    if (gone) {
       announceEnded('The timer was for a course that no longer exists, so it was cleared.');
       cancel();
       clearPendingLog();
       router.replace('/dashboard');
     }
-  }, [cancel, clearPendingLog, course, courses.length, hydrated, liveActive, pendingLog, router, timerCourseId]);
+  }, [cancel, clearPendingLog, gone, hydrated, liveActive, pendingLog, router]);
 
   const isPaused = active?.isPaused ?? false;
 

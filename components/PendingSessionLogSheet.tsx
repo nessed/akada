@@ -6,9 +6,9 @@ import dynamic from 'next/dynamic';
 import {
   addSessionOptimistic,
   updateTaskOptimistic,
-  useCourses,
   useNotes,
   useQuizzes,
+  useSessions,
   useTasks,
 } from '@/lib/data-hooks';
 import { loadQuizDraft } from '@/lib/quiz/draft';
@@ -16,6 +16,7 @@ import { sittingSuggestions, sittingWindow } from '@/lib/session-suggestions';
 import { settled } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
 import { useTimerState } from '@/lib/timer-context';
+import { useSittingCourse } from '@/lib/use-sitting-course';
 import { keepLine } from '@/lib/recall/actions';
 import { formatHM, isoDate } from '@/lib/utils';
 import { LONG_SITTING_SECONDS } from '@/lib/timer-idle';
@@ -51,7 +52,8 @@ export default function PendingSessionLogSheet() {
   const { active, pendingLog, clearPendingLog } = useTimerState();
   const { notify } = useNotice();
   const goalLineFor = useGoalLine();
-  const { courses, isLoading: coursesLoading } = useCourses();
+  const { course, gone, otherTerm } = useSittingCourse(pendingLog?.courseId ?? null);
+  const { revalidate: readSessions } = useSessions();
   const { tasks } = useTasks();
   // Notes and quizzes only feed the suggestions on a sitting's sheet, and
   // this sheet is on every screen. They load while a sitting runs, so they
@@ -98,14 +100,6 @@ export default function PendingSessionLogSheet() {
       : pendingLog
         ? { durationSeconds: pendingLog.durationSeconds, breakSeconds: pendingLog.breakSeconds, segments: pendingLog.segments }
         : null;
-
-  const course = useMemo(
-    () =>
-      pendingLog
-        ? courses.find((item) => item.id === pendingLog.courseId) ?? null
-        : null,
-    [courses, pendingLog],
-  );
 
   const task = useMemo(
     () =>
@@ -163,11 +157,11 @@ export default function PendingSessionLogSheet() {
   }, []);
 
   useEffect(() => {
-    if (pendingLog && !coursesLoading && courses.length > 0 && !course) {
+    if (pendingLog && gone) {
       announceEnded('That sitting was for a course that no longer exists, so it was cleared.');
       clearPendingLog();
     }
-  }, [clearPendingLog, course, courses.length, coursesLoading, pendingLog]);
+  }, [clearPendingLog, gone, pendingLog]);
 
   async function handleSave(
     note: string,
@@ -204,7 +198,9 @@ export default function PendingSessionLogSheet() {
         ...(practice ? { score: practice.score, scoreOutOf: practice.outOf } : {}),
         ...(pendingLog.sittingId ? { sittingId: pendingLog.sittingId } : {}),
       });
-      const goal = goalLineFor(saved);
+      // It is on last term's record, not in the list this term's screens read.
+      if (otherTerm) void readSessions();
+      const goal = otherTerm ? null : goalLineFor(saved);
       if (goal) notify(`${formatHM(durationSeconds)} logged. ${goal}`);
       // A score the database had nowhere to put: the sitting is saved and the
       // score is not, which is said once rather than left to vanish from the

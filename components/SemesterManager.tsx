@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { Course, Semester } from '@/lib/data';
 import { db } from '@/lib/data';
 import { useSemesters, createSemesterOptimistic, deleteSemesterOptimistic } from '@/lib/data-hooks';
+import { useTimerState } from '@/lib/timer-context';
 import { formatHM, isoDate, totalSeconds } from '@/lib/utils';
 import { nextTerm, termRange, upcomingTerms, type Term } from '@/lib/terms';
 import { cleanText, isIsoDate } from '@/lib/planner-safety';
@@ -14,6 +15,18 @@ import DatePicker from './DatePicker';
 import BackButton from './BackButton';
 import HandCheck from './notebook/HandCheck';
 import { SettingGroup, SettingRow } from './settings/SettingsPrimitives';
+
+/**
+ * A session on the clock, or waiting to be saved, belongs to a course in this
+ * term. Changing terms takes that course off the list underneath it, so the
+ * session is dealt with first, as when deleting its course.
+ */
+function useSessionInTheWay(): string | null {
+  const { active, pendingLog } = useTimerState();
+  if (active) return 'A session is still running. Finish it or discard it first.';
+  if (pendingLog) return 'You have a session to save. Save it or discard it first.';
+  return null;
+}
 
 /**
  * Settings → Term. The active semester is what Dashboard, Tasks and
@@ -32,6 +45,7 @@ export default function SemesterManager() {
   // The semester waiting on its typed confirmation.
   const [pendingDelete, setPendingDelete] = useState<Semester | null>(null);
   const [error, setError] = useState('');
+  const sessionInTheWay = useSessionInTheWay();
 
   // Today's "Start Spring 2027" lands on the form it names, not a row above it.
   useEffect(() => {
@@ -41,6 +55,11 @@ export default function SemesterManager() {
   const active = semesters.find((s) => s.isActive) ?? null;
   const past = semesters.filter((s) => !s.isActive);
   const transitionNeedsCare = semesterNeedsStartConfirmation(active);
+
+  function askToDelete(semester: Semester) {
+    setError(sessionInTheWay ?? '');
+    if (!sessionInTheWay) setPendingDelete(semester);
+  }
 
   async function deleteSemester(semester: Semester) {
     setError('');
@@ -56,16 +75,42 @@ export default function SemesterManager() {
     }
   }
 
+  // Drawn on the archive page as well, which has a delete of its own.
+  const confirmDelete = (
+    <ConfirmSheet
+      open={pendingDelete !== null}
+      title={pendingDelete ? `Delete ${pendingDelete.label}?` : ''}
+      body="Its courses, tasks and study sessions go with it."
+      confirmLabel="Delete"
+      requirePhrase="delete this semester"
+      busy={deletingId !== null}
+      onCancel={() => setPendingDelete(null)}
+      onConfirm={() => {
+        if (pendingDelete) deleteSemester(pendingDelete);
+      }}
+    />
+  );
+  const problem = error && (
+    <p role="alert" className="mt-3 text-[13px] text-priority font-serif italic">{error}</p>
+  );
+
   if (viewingId) {
     const semester = semesters.find((s) => s.id === viewingId);
     if (semester) {
       return (
-        <SemesterArchive
-          semester={semester}
-          onBack={() => setViewingId(null)}
-          onDelete={() => setPendingDelete(semester)}
-          deleting={deletingId === semester.id}
-        />
+        <>
+          {confirmDelete}
+          <SemesterArchive
+            semester={semester}
+            onBack={() => {
+              setError('');
+              setViewingId(null);
+            }}
+            onDelete={() => askToDelete(semester)}
+            deleting={deletingId === semester.id}
+          />
+          {problem}
+        </>
       );
     }
   }
@@ -82,18 +127,7 @@ export default function SemesterManager() {
 
   return (
     <div className="animate-fade-in">
-      <ConfirmSheet
-        open={pendingDelete !== null}
-        title={pendingDelete ? `Delete ${pendingDelete.label}?` : ''}
-        body="Its courses, tasks and study sessions go with it."
-        confirmLabel="Delete"
-        requirePhrase="delete this semester"
-        busy={deletingId !== null}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) deleteSemester(pendingDelete);
-        }}
-      />
+      {confirmDelete}
 
       {/* The same eyebrow-and-ruled-sheet rhythm as every other section of
           Settings. It used to be a filled button, a red-bordered delete
@@ -153,13 +187,13 @@ export default function SemesterManager() {
             sub="Its courses, tasks and sessions go with it"
             tone="warn"
             onClick={() => {
-              if (deletingId !== active.id) setPendingDelete(active);
+              if (deletingId !== active.id) askToDelete(active);
             }}
           />
         </SettingGroup>
       )}
 
-      {error && <p role="alert" className="mt-3 text-[13px] text-priority font-serif italic">{error}</p>}
+      {problem}
     </div>
   );
 }
@@ -183,6 +217,7 @@ function StartSemesterForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [confirmingStart, setConfirmingStart] = useState(false);
+  const sessionInTheWay = useSessionInTheWay();
 
   const datesValid =
     !addDates ||
@@ -211,7 +246,8 @@ function StartSemesterForm({
   }
 
   function start() {
-    setError('');
+    setError(sessionInTheWay ?? '');
+    if (sessionInTheWay) return;
     if (!cleanText(label, 60)) {
       setError('Give this semester a name.');
       return;
