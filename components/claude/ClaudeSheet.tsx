@@ -215,7 +215,7 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
           <>
             <div className="app-scroll -mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-2">
               <ConnectBrief />
-              <p className="m-0 mt-2 font-serif text-[13px] italic text-muted">Made by a student at LUMS.</p>
+              <p className="m-0 mt-2 text-[13px] text-muted">Made by a student at LUMS.</p>
               {help && (
                 <div
                   ref={helpRef}

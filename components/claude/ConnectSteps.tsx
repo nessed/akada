@@ -43,7 +43,7 @@ export function ConnectBrief() {
         </div>
       )}
 
-      <p className="eyebrow !mb-1.5 !mt-3.5 !font-sans !text-[10px] !leading-[1.5] !text-ink-soft">
+      <p className="eyebrow !mb-1.5 !mt-3.5 !font-sans !text-[12px] !leading-[1.5] !text-ink-soft">
         What to press there, in order
       </p>
       <ol className="!m-0 flex list-none flex-wrap gap-x-4 gap-y-1 !p-0">
