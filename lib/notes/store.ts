@@ -1,4 +1,5 @@
 import type { StudyNote, StudyNoteInput } from '../data';
+import { daysBetween, isoDate, logicalDateOf } from '../utils';
 import { sampleMarkdown } from './sample';
 
 export type Note = { id: string; title: string; markdown: string; updatedAt: number; createdAt?: number };
@@ -143,7 +144,8 @@ export function dateLabel(timestamp: number) {
 }
 
 export function relativeLabel(timestamp: number) {
-  const days = Math.floor((Date.now() - timestamp) / 86_400_000);
+  // The student's days, not stretches of 24 hours: 11pm last night is yesterday.
+  const days = daysBetween(logicalDateOf(new Date(timestamp)), isoDate());
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days}d ago`;

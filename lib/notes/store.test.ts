@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, mock, test } from 'node:test';
 import type { StudyNote } from '../data';
-import { dropDraft, keepDraft, noteToPutBack, readDraft } from './store';
+import { dropDraft, keepDraft, noteToPutBack, readDraft, relativeLabel } from './store';
 
 const store = new Map<string, string>();
 Object.assign(globalThis, {
@@ -41,4 +41,16 @@ test('undoing a delete puts back the task link and the timed reads', () => {
   const { updatedAt, ...rest } = gone;
   assert.ok(updatedAt);
   assert.deepEqual(noteToPutBack(gone), rest);
+});
+
+test('a note from 11pm last night is from yesterday', () => {
+  const at = (day: number, hour: number) => new Date(2026, 9, day, hour).getTime();
+  mock.timers.enable({ apis: ['Date'], now: at(6, 9) });
+  try {
+    assert.equal(relativeLabel(at(6, 8)), 'Today');
+    assert.equal(relativeLabel(at(5, 23)), 'Yesterday');
+    assert.equal(relativeLabel(at(4, 10)), '2d ago');
+  } finally {
+    mock.timers.reset();
+  }
 });
