@@ -157,7 +157,7 @@ function CourseLine({ course, drawn = false }: { course: Course; drawn?: boolean
   return (
     <div className="mt-4 flex items-center gap-2.5">
       <span aria-hidden className={`course-rule ${drawn ? 'rule-draw' : ''}`} style={{ ['--c' as string]: course.color }} />
-      <span className="eyebrow text-ink-soft">{course.code}</span>
+      <span className="eyebrow shrink-0 whitespace-nowrap text-ink-soft">{course.code}</span>
       <span className="min-w-0 truncate text-[13.5px] text-muted">{course.name}</span>
     </div>
   );

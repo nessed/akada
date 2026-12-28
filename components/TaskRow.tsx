@@ -198,14 +198,15 @@ export default function TaskRow({
   const color = course?.color ?? 'var(--muted)';
   const mark = kindMark(task);
   const steps = stepCount(task);
-  // A phone's second line. The course is left out on a screen about one course.
+  // A phone's second line, under a title that may take two of its own. The
+  // course is left out on a screen about one course.
   const underCourse = !hideCourse && Boolean(course);
   const under = underCourse || Boolean(mark);
 
   const row = (
     <div
       data-task-row={task.id}
-      className={`group relative grid ${under ? 'h-14 md:h-12' : 'h-12'} items-center gap-x-2 border-b border-line-soft pl-1 pr-2 text-ink transition-[background-color,opacity] duration-300 last:border-b-0 md:gap-x-0 ${
+      className={`group relative grid ${under ? 'min-h-14' : 'min-h-12'} items-center py-1.5 md:h-12 md:min-h-0 md:py-0 gap-x-2 border-b border-line-soft pl-1 pr-2 text-ink transition-[background-color,opacity] duration-300 last:border-b-0 md:gap-x-0 ${
         selected ? 'bg-bg-tint' : ground === 'page' ? 'bg-bg hover:bg-bg-tint' : 'bg-paper hover:bg-paper-2'
       } ${done ? 'opacity-50' : ''} ${
         hideDue
@@ -213,8 +214,8 @@ export default function TaskRow({
             ? 'grid-cols-[var(--tap)_minmax(0,1fr)_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
             : 'grid-cols-[var(--tap)_minmax(0,1fr)_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
           : hideCourse
-            ? 'grid-cols-[var(--tap)_minmax(0,1fr)_74px_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
-            : 'grid-cols-[var(--tap)_minmax(0,1fr)_74px_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
+            ? 'grid-cols-[var(--tap)_minmax(0,1fr)_auto_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
+            : 'grid-cols-[var(--tap)_minmax(0,1fr)_auto_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
       }`}
       style={{
         boxShadow: focused ? 'inset 0 0 0 1.5px var(--ink)' : undefined,
@@ -279,7 +280,7 @@ export default function TaskRow({
         <button
           type="button"
           onClick={() => onOpen?.(task)}
-          className={`min-w-0 flex-1 truncate bg-transparent text-left text-[14px] leading-[1.3] ${
+          className={`line-clamp-2 min-w-0 flex-1 bg-transparent text-left text-[14px] leading-[1.3] md:line-clamp-none md:truncate ${
             onOpen ? 'task-open cursor-pointer' : ''
           }`}
           title={task.title}
@@ -346,7 +347,7 @@ export default function TaskRow({
         <span aria-hidden className="hidden md:block" />
       ) : (
         <span
-          className={`tnum ${task.completed || !due ? 'text-[12px]' : 'font-mono text-[11.5px]'} ${
+          className={`tnum w-fit whitespace-nowrap ${task.completed || !due ? 'text-[12px]' : 'font-mono text-[11.5px]'} ${
           due?.category === 'overdue' && task.kind !== 'exam'
             ? 'text-warn'
             : due?.category === 'today'

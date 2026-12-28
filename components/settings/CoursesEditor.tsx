@@ -236,7 +236,7 @@ export default function CoursesEditor({
           onChange={(e) => update(i, { name: e.target.value })}
           placeholder="Course name"
           aria-label="Course name"
-          className="flex-1 border-0 border-b border-line bg-transparent px-0.5 py-1 font-serif text-[15px] font-medium text-ink outline-none"
+          className="min-w-0 flex-1 border-0 border-b border-line bg-transparent px-0.5 py-1 font-serif text-[15px] font-medium text-ink outline-none"
         />
       </div>
 

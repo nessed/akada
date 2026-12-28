@@ -159,7 +159,7 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
           role="status"
           aria-live="polite"
         >
-          <div className="pointer-events-auto flex max-w-md items-center gap-3 rounded-[10px] border border-line bg-paper py-2 pl-3.5 pr-2 shadow-[0_8px_20px_rgba(57,48,36,.12)]">
+          <div className="pointer-events-auto flex min-w-0 max-w-md items-center gap-3 rounded-[10px] border border-line bg-paper py-2 pl-3.5 pr-2 shadow-[0_8px_20px_rgba(57,48,36,.12)]">
             <span className="min-w-0 truncate text-[13px] text-ink">{entry.label}</span>
             {entry.task && (
               <button

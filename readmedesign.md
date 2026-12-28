@@ -2742,7 +2742,7 @@ The exceptions are deliberate: a **dashed outline** for "there is more you
 could add here", and the timer's single filled action.
 
 ### The task row, and the way into a task
-A task row is 48px (56px on a phone, where it has a second line) and carries the ticked box, the title, the marks and the
+A task row is 48px (at least 56px on a phone, where the title may take two lines and the course sits under it) and carries the ticked box, the title, the marks and the
 due date. The **title is the way in** — a full-bleed button behind the row
 would swallow the timer and the menu beside it — so it is the one thing on
 the row that opens the task's reading view, where the description and the
