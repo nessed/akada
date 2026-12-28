@@ -9,7 +9,7 @@ import PageShell from '@/components/PageShell';
 import { useNotice } from '@/components/Notice';
 import SwipeRow from '@/components/SwipeRow';
 import PageLoading from '@/components/PageLoading';
-import SavePicture from '@/components/LazySavePicture';
+import SavePicture from '@/components/SavePicture';
 import Heatmap from '@/components/Heatmap';
 import GradeWeighting from '@/components/term/GradeWeighting';
 import type { Course, Session, Task } from '@/lib/data';

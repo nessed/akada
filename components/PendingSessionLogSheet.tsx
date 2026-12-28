@@ -23,7 +23,7 @@ import { useGoalLine } from '@/lib/use-goal-line';
 import { useNotice } from './Notice';
 import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
 import SessionLogModal from './SessionLogModal';
-import SavePicture, { loadSavePicture } from './LazySavePicture';
+import SavePicture, { loadSavePicture } from './SavePicture';
 import { usePreferences } from '@/lib/preferences';
 import { courseKey, oceanKeyFromSegments } from '@/lib/ocean/key';
 

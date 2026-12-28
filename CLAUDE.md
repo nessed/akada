@@ -118,7 +118,8 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **The Sound menu** (speaker button in the timer's header, only in the deep, click plays the tank, hold opens
   its volume) is `components/SoundMenu.tsx`. **Save a picture** (the
   timer's picture button, the finish sheet's link, the mark on a sitting in
-  Stats) is `components/SavePicture.tsx`. "This moment" is
+  Stats) is `components/SavePicture.tsx`, which fetches the sheet itself
+  (`components/SavePictureSheet.tsx`) only when wanted. "This moment" is
   `lib/wallpaper.ts`; any canvas that should be in it registers a layer
   there. "The whole sitting" is `lib/ocean/picture/`. Both go out through
   `lib/print/` (strip rendering, the streaming PNG, the print frame and
