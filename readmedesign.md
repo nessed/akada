@@ -900,7 +900,9 @@ The block frame is a page from the notebook: `line-soft` rules every 32px, a
 `line` margin 64px in, a folded corner, and one warm shadow under the sheet.
 The course code at its head is a short course-colour rule with the code in
 `ink-soft` beside it; a pastel is never the text itself. The words over the
-drawing wear `.ink-halo`, a soft edge of paper round each letter.
+drawing wear `.ink-halo`, a soft edge of paper round each letter. On the open
+screen, where the ink is light and the first metres of sea are bright, the
+header and the clock wear `.ink-halo-night`, the same edge in night paper.
 
 **The clock and its buttons are on the screen without scrolling.** The frame
 is `min(50vh, 450px)`, and on an upright phone it gives way (`.timer-frame`)

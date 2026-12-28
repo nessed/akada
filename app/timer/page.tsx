@@ -568,8 +568,8 @@ export default function TimerPage() {
      still the daylight ink and the switch read as dark on dark. */
   const night = !isBlock;
   const ink = night ? '#EFE9DC' : 'var(--ink)';
-  const inkSoft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const inkFaint = night ? '#9C9484' : 'var(--muted)';
+  const inkSoft = night ? '#D8D0C0' : 'var(--ink-soft)';
+  const inkFaint = night ? '#B8B0A0' : 'var(--muted)';
   const hoverBg = night ? '#24211C' : 'var(--bg-tint)';
 
   const modeButton = (label: string, on: boolean, go: () => void) => (
@@ -986,11 +986,11 @@ export default function TimerPage() {
             hand that reaches into it lands on a branch rather than on a sheet
             of glass laid over one. */}
         <div className="pointer-events-none relative flex min-h-[100dvh] flex-col">
-          <div className="pointer-events-auto">{immersive ? exitChip : header}</div>
+          <div className="ink-halo-night pointer-events-auto">{immersive ? exitChip : header}</div>
           <div className="flex-1" />
           <div
             ref={chromeRef}
-            className="pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
+            className="ink-halo-night pointer-events-auto flex flex-col gap-6 px-6 pb-[max(env(safe-area-inset-bottom),32px)] md:flex-row md:items-end md:justify-between md:px-12 md:pb-10"
           >
             <div key={resting ? 'face-rest' : 'face-focus'} className="animate-settle">
               <p className="eyebrow m-0 mb-2" style={{ color }}>

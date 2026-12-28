@@ -1011,6 +1011,26 @@ input[type='date']::-webkit-calendar-picker-indicator {
   text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 8px var(--paper), 0 0 14px var(--paper);
 }
 
+/* The same over the open sea, where the ink is light: the first metres are
+   bright, and a cream word on them could not be read outdoors. */
+.ink-halo-night {
+  text-shadow: 0 0 2px #1a1915, 0 0 4px #1a1915, 0 0 10px #1a1915, 0 0 16px #1a1915;
+}
+.ink-halo-night button {
+  /* A browser clears it on a button of its own accord. */
+  text-shadow: inherit;
+}
+.ink-halo-night svg {
+  filter: drop-shadow(0 0 2px #1a1915) drop-shadow(0 0 5px #1a1915);
+}
+/* On the filled button the words are dark on cream already. */
+.ink-halo-night button.bg-primary {
+  text-shadow: none;
+}
+.ink-halo-night .bg-primary svg {
+  filter: none;
+}
+
 /* A finger needs 44px and most of the app is drawn for a cursor at 40 or
    less. Two rules rather than a touch: class on two hundred controls.
 
