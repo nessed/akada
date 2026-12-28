@@ -31,9 +31,10 @@ import { looksLikeReading, readingPrompt, recallOfTask, type RecallItem } from '
 import { beforeReadingPrompt } from '@/lib/recall/prompt';
 import { daysAgoWords, whenWords } from '@/lib/recall/words';
 import { isOverdue, isPastExam } from '@/lib/derive';
-import { addDays, formatRelativeDate, isoDate, resolveTint } from '@/lib/utils';
+import { addDays, formatRelativeDate, isoDate, logicalDateOf, resolveTint } from '@/lib/utils';
 import { cleanTaskTitle } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
+import { useToday } from '@/lib/use-up-next';
 import {
   isSignedOut,
   useOnboardingComplete,
@@ -256,11 +257,11 @@ function TasksPageContent() {
     onboardingLoading || onboarded === false || coursesLoading || tasksLoading;
 
   /* Every filter reads off the same day boundaries, so they are worked out
-     once rather than three times with three chances to disagree. */
-  const bounds = useMemo(() => {
-    const today = isoDate();
-    return { today, weekEnd: addDays(today, 7) };
-  }, []);
+     once rather than three times with three chances to disagree. Worked out
+     again when the day turns, or a tab left open overnight kept yesterday as
+     today, and "To today" moved work to yesterday. */
+  const today = useToday();
+  const bounds = useMemo(() => ({ today, weekEnd: addDays(today, 7) }), [today]);
 
   const matchesFilter = useMemo(
     () => (t: Task, f: Filter) => {
@@ -674,10 +675,17 @@ function TasksPageContent() {
   }
 
   async function saveSubtasks(task: Task, subtasks: NonNullable<Task['subtasks']>) {
+    // The open sheet moves first, as in reorderSubtasks: the next step is
+    // built from the list it shows, so one added while this was still saving
+    // was written without this one in it.
+    setViewingTask((viewing) => (viewing?.id === task.id ? { ...viewing, subtasks } : viewing));
     try {
       await updateTaskOptimistic(task.id, { subtasks });
-      setViewingTask((current) => current?.id === task.id ? { ...current, subtasks } : current);
     } catch {
+      // Unless a later step is showing by now: that one was written with this in it.
+      setViewingTask((viewing) =>
+        viewing?.id === task.id && viewing.subtasks === subtasks ? { ...viewing, subtasks: task.subtasks } : viewing,
+      );
       notify('That subtask change did not save.');
     }
   }
@@ -1643,10 +1651,10 @@ function TasksPageContent() {
               </div>
 
               <p className="mb-0 mt-7 text-[12.5px] text-muted">
-                  Added {formatRelativeDate(isoDate(new Date(viewingTask.createdAt)))}
+                  Added {formatRelativeDate(logicalDateOf(new Date(viewingTask.createdAt)))}
                   {viewingTask.completedAt
                     ? ` · ${viewingTask.completedVia === 'skip' ? 'skipped' : 'finished'} ${formatRelativeDate(
-                        isoDate(new Date(viewingTask.completedAt)),
+                        logicalDateOf(new Date(viewingTask.completedAt)),
                       )}`
                     : ''}
               </p>

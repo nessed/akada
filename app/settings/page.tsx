@@ -114,7 +114,8 @@ export default function SettingsPage() {
   const [email, setEmail] = useState('');
   const claudeSince = useClaudeConnected(section === 'claude');
   const claude = useClaudeSheet();
-  const timerRunning = Boolean(useTimerState().active);
+  const { active, clearTimerState } = useTimerState();
+  const timerRunning = Boolean(active);
 
   useEffect(() => {
     if (settings) {
@@ -249,7 +250,14 @@ export default function SettingsPage() {
         onCancel={() => setConfirming(null)}
         onConfirm={async () => {
           setConfirming(null);
-          await resetAllData();
+          try {
+            await resetAllData();
+          } catch (error) {
+            console.error('Failed to reset the planner:', error);
+            notify('The planner did not reset. Check your connection and try again.');
+            return;
+          }
+          clearTimerState();
           router.replace('/onboarding');
         }}
       />
@@ -262,7 +270,14 @@ export default function SettingsPage() {
         onCancel={() => setConfirming(null)}
         onConfirm={async () => {
           setConfirming(null);
-          await deleteAccountAndData();
+          try {
+            await deleteAccountAndData();
+          } catch (error) {
+            console.error('Failed to delete the account:', error);
+            notify('Your account was not deleted. Check your connection and try again.');
+            return;
+          }
+          clearTimerState();
           clearClientSessionState();
           window.location.replace('/auth');
         }}

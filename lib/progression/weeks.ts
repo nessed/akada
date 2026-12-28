@@ -1,4 +1,5 @@
 import type { Task } from '../data';
+import { logicalDateOf } from '../utils';
 import { MARKS_PER_PAGE } from './constants';
 import type { DayCredit } from './credit';
 import { marksFor } from './pages';
@@ -59,7 +60,7 @@ export function readWeekLedger(ledger: DayCredit[], weeks: RunWeek[], tasks: Tas
   const done = new Map<string, number>();
   for (const t of tasks) {
     if (!t.completed || !t.completedAt || t.completedVia === 'skip') continue;
-    const iso = t.completedAt.slice(0, 10);
+    const iso = logicalDateOf(new Date(t.completedAt));
     done.set(iso, (done.get(iso) ?? 0) + 1);
   }
 

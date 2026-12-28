@@ -154,3 +154,15 @@ test('twenty minutes puts a course on the week, and every course has to have it'
   assert.deepEqual(at(19), []);
   assert.ok(at(20).includes('MATH is on this week'));
 });
+
+test('a day that already counts through its pages is not asked for twenty minutes', () => {
+  const chapter: Task = {
+    id: 'ch', courseId: 'math', title: 'Chapter 3', dueDate: null, priority: 'normal', kind: 'reading', pages: 12,
+    completed: true, completedAt: `${THU}T15:00:00.000Z`, createdAt: '2026-09-01T00:00:00.000Z',
+  };
+  const kinds = (minutes: number, tasks: Task[]) =>
+    readProgression([MATH], [{ ...logged('math', THU, minutes), taskId: 'ch' }], tasks, THU)
+      .nextMark.candidates.map((c) => c.kind);
+  assert.ok(kinds(5, []).includes('day-threshold'));
+  assert.equal(kinds(5, [chapter]).includes('day-threshold'), false);
+});

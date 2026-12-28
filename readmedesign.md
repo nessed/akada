@@ -820,9 +820,18 @@ into view, and every timer action. The rules are in `lib/timer-idle.ts`:
   and the moment the target was reached.
 - **An untimed session** with no input for **60 minutes** is held, cut at the
   last input.
-- Held is never discarded. The log sheet opens pre-trimmed: "You went quiet
-  at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m** beside
-  it, and the reverse link once the full time is chosen.
+- Held is never discarded. **A block's** log sheet opens pre-trimmed: "You went
+  quiet at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m**
+  beside it, and the reverse link once the full time is chosen.
+- **An untimed session's sheet asks.** With no target there is no telling a
+  laptop left open from an hour with a textbook and the phone face down, so
+  it shows both lengths as two rows, each with what choosing it says ("1h 30m,
+  I studied the whole time, on paper or in a book" and "20m, I stopped at
+  9:42"), and ticks neither. There is no headline figure and Save (and Enter)
+  waits until one is chosen. The same when the page was closed or the 18 hour
+  limit stopped it. The rule is `lengthToLog`.
+- The choice is kept with the waiting session on the device, so another tab, a
+  reload or another screen does not undo it.
 - **Under a minute is not asked about later.** A sitting that short is
   dropped when the timer closes it by itself, and its log sheet is let go an
   hour after it ended if nobody answered (`isForgottenLog`). Pressing Finish
@@ -2224,7 +2233,11 @@ tell it by.
   a running clock is taken over held at its last word, since the hours it
   sat shut are not known to be study. Only the holding device logs, and the
   database keeps one session per timer sitting (`sessions.sitting_id`) for
-  the rare case where both end up stopping it.
+  the rare case where both end up stopping it. The second one saved is told
+  what is there ("Already logged: 1h 50m") and asked: **Keep it**, the main
+  button, or **Replace it** with the length and note on this sheet. The
+  longer one is never taken for them, since a laptop that slept through the
+  session often holds the wrong length.
 
 ### One word for each thing
 The app says **session** (never "sitting" or "journal"), **task**,
@@ -2785,7 +2798,7 @@ A tick's slip also carries **Log time**, and `Enter` reaches it from the
 keyboard while the slip is up: it opens `LogTimeSheet` on that task's course
 with the task already chosen, since a tick is when the time is still
 remembered. It is bound ahead of the Tasks list's own Enter so one press does
-one thing. A new change replaces the slip rather than stacking, and undo only ever takes
+one thing. On the slip's own buttons Enter presses the button. A new change replaces the slip rather than stacking, and undo only ever takes
 back the change the slip names. A tick is one tap on a phone and a list that
 hides finished work takes the row away as it lands, so without this a stray
 tick was a task gone with nothing to say where.
@@ -2888,7 +2901,9 @@ Discard has no such choice: it ends the sitting outright. The timer screen's key
 where a reader looks for the keys. `B` takes a break; on a held block it
 counts the pause as the break (see "The pause"), and on a break it does
 nothing, since ending one is `P`'s. It used to be the timer screen's own
-key. The rest of this section describes `P` and `K`.
+key. `R` and `K` each ask a question, so neither opens one over a sheet
+that is already up, and while one is up the timer's own keys wait too. The
+rest of this section describes `P` and `K`.
 
 A sitting is started from a row on Today or Tasks and the reader then goes
 back to their book. The timer's own keys (Space, F) only exist on the
@@ -3178,6 +3193,8 @@ tapping the link again picks the clock back up from that point. Time running
 low is a warm shift on the digits themselves (the paper tone's peach), never
 a flashing or shaking indicator: the app has no alarmist ones. Running out
 hands the paper in exactly as **Finish quiz** would, whatever is filled in.
+A paper with nothing filled in is not handed in: it was only looked at, so
+the timer goes back to off, and the next visit opens it fresh.
 A quiz the assistant sent with no time on it shows no timer at all, and nothing changes.
 
 A written question has no options. It carries its marks after the prompt and takes its answer on ruled lines (a borderless textarea over the
@@ -3371,7 +3388,7 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
     tick where its weekly goal, scaled to the stretch, falls ("goal 5h 51m"). Every rule is on one scale, so the longest is the course that got
     the most. Beside it the last eight weeks as small bars with the goal as
     a dash, whole weeks on goal ("5/7", the week being lived never counted
-    as a miss), sessions and the usual one, and when it was last studied ("last studied 9 days ago" in `warn` past a week). The figure, right, carries its own
+    as a miss, nor any week after the term's last day), sessions and the usual one, and when it was last studied ("last studied 9 days ago" in `warn` past a week). The figure, right, carries its own
     change. Hours against hours: nothing on it is a percentage. Each row is
     a link to the course.
   - **When in the week** (`WeekRhythm`): a row per weekday, a column per
@@ -3394,6 +3411,9 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
   week's goal as a dashed line, with weeks still to come as dashed empty
   slots so the chart says where in the term today is. This week's number
   is on the highlighter. Over it, "a usual week 6h 38m · on goal 3 of 5".
+  Once the term is over the chart stops at its last week, or at the last one
+  with something logged in it; a week of the break is neither a miss nor part
+  of what is usual.
   **A tap opens the week** underneath: its seven days as small stacked bars,
   each course's hours on a rule against a tick at its goal ("2h 52m / 4h"),
   and days, sittings, tasks finished and how far over or under a usual week

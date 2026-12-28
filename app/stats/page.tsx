@@ -20,6 +20,7 @@ import {
   resolveTint,
   totalSeconds,
   seasonLabel,
+  logicalDateOf,
 } from '@/lib/utils';
 import { usePreferences } from '@/lib/preferences';
 import { clampSessionSeconds, isLoggableDuration, scoreFace } from '@/lib/session-safety';
@@ -33,6 +34,7 @@ import {
 } from '@/lib/stats-reading';
 import {
   daysIn,
+  mondayOf,
   readLengths,
   readRhythm,
   readSpan,
@@ -169,7 +171,7 @@ export default function StatsPage() {
     for (const task of lensTasks) {
       const course = courses.find((item) => item.id === task.courseId);
       if (task.createdAt) {
-        file(task.createdAt.slice(0, 10), {
+        file(logicalDateOf(new Date(task.createdAt)), {
           kind: 'task-added',
           id: `task-${task.id}`,
           at: task.createdAt,
@@ -178,7 +180,7 @@ export default function StatsPage() {
         });
       }
       if (task.completed && task.completedAt) {
-        file(task.completedAt.slice(0, 10), {
+        file(logicalDateOf(new Date(task.completedAt)), {
           kind: 'task-done',
           id: `done-${task.id}`,
           at: task.completedAt,
@@ -309,8 +311,8 @@ export default function StatsPage() {
     [lensSessions, lensTasks, windows],
   );
   const standings = useMemo(
-    () => readStandings(lensCourses, sessions, windows, today, termStart),
-    [lensCourses, sessions, windows, today, termStart],
+    () => readStandings(lensCourses, sessions, windows, today, termStart, semester?.endDate ?? null),
+    [lensCourses, sessions, windows, today, termStart, semester?.endDate],
   );
   const rhythm = useMemo(
     () => readRhythm(lensSessions, windows.now, prefs.dayEndingHour),
@@ -539,7 +541,7 @@ export default function StatsPage() {
         <Heatmap
           sessions={lensSessions}
           accent={accent}
-          weeks={Math.min(26, Math.max(13, termWeeks.filter((w) => !w.future).length))}
+          weeks={Math.min(26, Math.max(13, Math.ceil(daysIn({ from: mondayOf(termStart ?? today), to: today }) / 7)))}
           hideWeekends={prefs.hideWeekends}
         />
       </section>

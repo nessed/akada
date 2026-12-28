@@ -1,7 +1,7 @@
 import type { Course, Session, Task } from './data';
 import { clampSessionSeconds, isLoggableDuration } from './session-safety';
 import { isOverdue } from './derive';
-import { isoDate, startOfWeek } from './utils';
+import { isoDate, logicalDateOf, startOfWeek } from './utils';
 import { DAY_ENDING_HOUR_MAX } from './student-day';
 
 /**
@@ -168,8 +168,8 @@ export function readSpan(sessions: Session[], tasks: Task[], window: Window): Sp
   let tasksAdded = 0;
   let tasksSkipped = 0;
   for (const t of tasks) {
-    if (t.createdAt && inWindow(t.createdAt.slice(0, 10), window)) tasksAdded += 1;
-    if (t.completed && t.completedAt && inWindow(t.completedAt.slice(0, 10), window)) {
+    if (t.createdAt && inWindow(logicalDateOf(new Date(t.createdAt)), window)) tasksAdded += 1;
+    if (t.completed && t.completedAt && inWindow(logicalDateOf(new Date(t.completedAt)), window)) {
       if (t.completedVia === 'skip') tasksSkipped += 1;
       else tasksDone += 1;
     }
@@ -213,6 +213,8 @@ export interface TermWeek {
   tasksDone: number;
   current: boolean;
   future: boolean;
+  /** After the term's last week. Nothing was asked of it, so it is never a miss. */
+  after: boolean;
 }
 
 /** More weeks than this and the oldest fall off the front of the chart. */
@@ -222,7 +224,9 @@ export const TERM_WEEKS_MAX = 20;
  * Every week of the term, the ones still to come included, so a chart of
  * them says where in the term today is as well as what the weeks held. A
  * term with no end date shows up to this week; one longer than the chart
- * keeps the most recent weeks.
+ * keeps the most recent weeks. A term that is over stops at its last week, or
+ * the last one with anything logged in it: the weeks of the break after it
+ * are not empty weeks of the term.
  */
 export function readTermWeeks(
   sessions: Session[],
@@ -233,7 +237,15 @@ export function readTermWeeks(
 ): TermWeek[] {
   const thisMonday = mondayOf(today);
   const firstMonday = termStart ? mondayOf(termStart <= today ? termStart : today) : thisMonday;
-  const lastMonday = termEnd && termEnd > today ? mondayOf(termEnd) : thisMonday;
+  const endMonday = termEnd ? mondayOf(termEnd) : null;
+  let lastMonday = termEnd && termEnd > today ? mondayOf(termEnd) : thisMonday;
+  if (endMonday && endMonday < thisMonday) {
+    lastMonday = endMonday > firstMonday ? endMonday : firstMonday;
+    for (const s of logged(sessions)) {
+      const monday = mondayOf(s.date);
+      if (monday > lastMonday && monday <= thisMonday) lastMonday = monday;
+    }
+  }
 
   const weeks: TermWeek[] = [];
   const index = new Map<string, TermWeek>();
@@ -250,6 +262,7 @@ export function readTermWeeks(
       tasksDone: 0,
       current: monday === thisMonday,
       future: monday > thisMonday,
+      after: endMonday !== null && monday > endMonday,
     };
     weeks.push(week);
     index.set(monday, week);
@@ -270,7 +283,7 @@ export function readTermWeeks(
 
   for (const t of tasks) {
     if (!t.completed || !t.completedAt || t.completedVia === 'skip') continue;
-    const week = index.get(mondayOf(t.completedAt.slice(0, 10)));
+    const week = index.get(mondayOf(logicalDateOf(new Date(t.completedAt))));
     if (week) week.tasksDone += 1;
   }
 
@@ -308,11 +321,13 @@ export function readStandings(
   windows: SpanWindows,
   today: string,
   termStart: string | null,
+  termEnd: string | null = null,
 ): CourseStanding[] {
   const rows = logged(sessions);
   const goalTotal = courses.reduce((a, c) => a + Math.max(0, c.weeklyGoalHours || 0), 0);
   const thisMonday = mondayOf(today);
   const firstMonday = termStart ? mondayOf(termStart) : null;
+  const endMonday = termEnd ? mondayOf(termEnd) : null;
   const weekStarts = Array.from({ length: STANDING_WEEKS }, (_, i) =>
     shiftIso(thisMonday, -7 * (STANDING_WEEKS - 1 - i)),
   );
@@ -340,15 +355,16 @@ export function readStandings(
     }
 
     // Whole weeks only, and only ones inside the term: the week in progress
-    // has not had its chance yet, and a week before the course existed was
-    // never one it could meet.
+    // has not had its chance yet, and a week before the course existed, or
+    // after the term ended, was never one it could meet.
     const goal = Math.max(0, course.weeklyGoalHours || 0) * 3600;
     let weeksOnGoal = 0;
     let weeksCounted = 0;
-    const created = course.createdAt ? mondayOf(course.createdAt.slice(0, 10)) : null;
+    const created = course.createdAt ? mondayOf(logicalDateOf(new Date(course.createdAt))) : null;
     weekStarts.forEach((monday, i) => {
       if (monday === thisMonday) return;
       if (firstMonday && monday < firstMonday) return;
+      if (endMonday && monday > endMonday) return;
       if (created && monday < created) return;
       weeksCounted += 1;
       if (goal > 0 && weekly[i] >= goal) weeksOnGoal += 1;
@@ -552,12 +568,12 @@ export function readTaskFlow(tasks: Task[], sessions: Session[], today: string):
   const soon = shiftIso(today, 7);
   for (const t of tasks) {
     if (t.createdAt) {
-      const w = at.get(mondayOf(t.createdAt.slice(0, 10)));
+      const w = at.get(mondayOf(logicalDateOf(new Date(t.createdAt))));
       if (w) w.added += 1;
     }
     if (t.completed) {
       if (t.completedVia === 'skip' || !t.completedAt) continue;
-      const w = at.get(mondayOf(t.completedAt.slice(0, 10)));
+      const w = at.get(mondayOf(logicalDateOf(new Date(t.completedAt))));
       if (w) w.done += 1;
       const spent = timeOn.get(t.id) ?? 0;
       if (spent > 0) perTask.push(spent);

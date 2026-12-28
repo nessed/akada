@@ -8,6 +8,7 @@ import {
   readStandings,
   readTaskFlow,
   readTermWeeks,
+  shiftIso,
   spanWindows,
 } from './stats-lens';
 import { paceChoices, readPace } from './stats-reading';
@@ -92,6 +93,24 @@ test('standings weigh courses against their goals, and the week in progress is n
   assert.equal(math.weeksCounted, 3);
   assert.equal(econ.weeksOnGoal, 0);
   assert.equal(math.weekly.at(-1), 3600);
+});
+
+test('the break after a term is not a run of missed goals', () => {
+  const [START, END] = ['2026-08-31', '2026-12-18'];
+  const mondays = Array.from({ length: 16 }, (_, i) => shiftIso(START, i * 7));
+  const fall = mondays.map((day) => sat(day, day, 60));
+  const today = '2027-01-08';
+
+  const [math] = readStandings([course('math', 1)], fall, spanWindows('week', today, START), today, START, END);
+  assert.equal(math.weeksCounted, 5);
+  assert.equal(math.weeksOnGoal, 5);
+
+  const weeks = readTermWeeks(fall, [], START, END, today);
+  assert.deepEqual([weeks.length, weeks[0].start, weeks.at(-1)!.start], [16, START, '2026-12-14']);
+
+  // An hour in the break is drawn, and still not asked for.
+  const later = readTermWeeks([...fall, sat('break', '2026-12-29', 30)], [], START, END, today);
+  assert.deepEqual(later.slice(-2).map((w) => [w.start, w.after]), [['2026-12-21', true], ['2026-12-28', true]]);
 });
 
 test('a timed block is spread across the hours it ran through', () => {

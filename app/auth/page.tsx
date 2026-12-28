@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { db } from '@/lib/data';
 import { readPendingSignUp, rememberSignUp } from '@/lib/pending-signup';
+import { safeNextPath } from '@/lib/safe-next-path';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import {
   MIN_PASSWORD_LENGTH,
@@ -110,14 +111,7 @@ export default function AuthPage() {
       const supabase = createClient();
 
       if (isSignUp) {
-        const requestedNext = new URLSearchParams(window.location.search).get('next');
-        const safeNext =
-          requestedNext &&
-          requestedNext.startsWith('/') &&
-          !requestedNext.startsWith('//') &&
-          !requestedNext.startsWith('/\\')
-            ? requestedNext
-            : null;
+        const safeNext = safeNextPath(new URLSearchParams(window.location.search).get('next'));
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -170,14 +164,7 @@ export default function AuthPage() {
     } catch {
       onboarded = false;
     }
-    const requestedNext = new URLSearchParams(window.location.search).get('next');
-    const safeNext =
-      requestedNext &&
-      requestedNext.startsWith('/') &&
-      !requestedNext.startsWith('//') &&
-      !requestedNext.startsWith('/\\')
-        ? requestedNext
-        : null;
+    const safeNext = safeNextPath(new URLSearchParams(window.location.search).get('next'));
     router.replace(safeNext ?? (onboarded ? '/dashboard' : '/onboarding'));
   }
 

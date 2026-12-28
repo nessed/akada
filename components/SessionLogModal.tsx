@@ -22,7 +22,11 @@ interface Props {
   course: Course | null;
   /** The task the session was against, when it was against one. */
   task?: Task | null;
-  /** Focus time. The headline figure, and the only one that gets logged. */
+  /**
+   * Focus time. The headline figure, and the only one that gets logged. Zero
+   * while the reader has still to choose it in `notice`: no figure is drawn
+   * and Save waits.
+   */
   durationSeconds: number;
   /** Rest taken during the sitting, reported beside the hours, never in them. */
   breakSeconds?: number;
@@ -234,14 +238,16 @@ export default function SessionLogModal({
           <div className="mt-1.5 text-[13.5px] leading-[1.5] text-ink-soft">{notice}</div>
         )}
 
-        <div className="mt-3.5 flex items-baseline gap-3">
-          <span className="font-mono font-semibold tabular-nums text-[52px] leading-[0.95] tracking-[-0.03em] text-ink">
-            {hoursPart > 0 && `${hoursPart}:`}
-            {minutesPart}
-            <span className="text-muted">:{secondsPart}</span>
-          </span>
-          <span className="text-[13px] text-muted">focused</span>
-        </div>
+        {safeSeconds > 0 && (
+          <div className="mt-3.5 flex items-baseline gap-3">
+            <span className="font-mono font-semibold tabular-nums text-[52px] leading-[0.95] tracking-[-0.03em] text-ink">
+              {hoursPart > 0 && `${hoursPart}:`}
+              {minutesPart}
+              <span className="text-muted">:{secondsPart}</span>
+            </span>
+            <span className="text-[13px] text-muted">focused</span>
+          </div>
+        )}
 
         {/* Rest, reported and never added in. The hours a course is credited
             with are the hours that were worked; what the afternoon cost in

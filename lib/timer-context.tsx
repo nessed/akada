@@ -35,7 +35,7 @@ import {
 } from './pomodoro';
 import { playSound } from './sounds';
 import { logSessionFollowed } from './progression/log';
-import { idleTripped, quietPoint } from './timer-idle';
+import { idleTripped, quietPoint, type LoggedLength } from './timer-idle';
 import { announceEnded, endedMessage } from './timer-ended';
 import { isoDate } from './utils';
 
@@ -141,8 +141,8 @@ interface PendingTimerLog {
   recoveryReason?: 'idle' | 'away' | 'max' | 'break' | 'pause';
   /**
    * The same sitting cut at the moment it went quiet, when that was a while
-   * before it stopped: offered on the log sheet as the length to log, and
-   * the default when the idle rule is what closed it.
+   * before it stopped: the other length the log sheet can save it at. Which
+   * one it opens on is `lengthToLog` in lib/timer-idle.ts.
    */
   quiet?: {
     at: number;
@@ -150,6 +150,8 @@ interface PendingTimerLog {
     breakSeconds: number;
     segments: SessionSegment[];
   };
+  /** Which of the two the reader chose, kept here so it outlives the sheet and the tab. */
+  length?: LoggedLength;
   /** The sitting's id, so the database keeps one session for it however many sheets save it. */
   sittingId?: string;
 }
@@ -215,6 +217,8 @@ interface TimerContextValue {
    */
   restartBlock: () => void;
   clearPendingLog: () => void;
+  /** Which length of a sitting that went quiet to log. */
+  chooseLength: (length: LoggedLength) => void;
   clearTimerState: () => void;
   stop: () => PendingTimerLog | null;
   /**
@@ -697,6 +701,7 @@ function sanitizePendingLog(value: unknown): PendingTimerLog | null {
         ? log.recoveryReason
         : undefined,
     quiet: sanitizeQuiet(log.quiet, durationSeconds),
+    ...(log.length === 'full' || log.length === 'quiet' ? { length: log.length } : {}),
     ...(typeof log.sittingId === 'string' && log.sittingId.trim() ? { sittingId: log.sittingId } : {}),
   };
 }
@@ -1088,7 +1093,10 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (current) {
         // Refreshes and accidental closes should preserve the timer. A later
         // hydrate decides whether the absence was short enough to keep running.
-        saveActive({ ...current, lastSeenAt: Date.now() });
+        // Only while it is still stored: signing out wipes the device and then
+        // leaves the page, and writing it back here handed a running clock to
+        // whoever signed in next.
+        saveActiveIfCurrent({ ...current, lastSeenAt: Date.now() });
       }
     };
 
@@ -1769,6 +1777,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     return result;
   }, [recoverStaleRunningTimer]);
 
+  const chooseLength = useCallback((length: LoggedLength) => {
+    if (!pendingLogRef.current) return;
+    const next = { ...pendingLogRef.current, length };
+    pendingLogRef.current = next;
+    setPendingLog(next);
+    savePendingLog(next);
+  }, []);
+
   const clearPendingLog = useCallback(() => {
     pendingLogRef.current = null;
     setPendingLog(null);
@@ -1857,6 +1873,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       cancel,
       restartBlock,
       clearPendingLog,
+      chooseLength,
       clearTimerState,
       stop,
       adopt,
@@ -1881,6 +1898,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       cancel,
       restartBlock,
       clearPendingLog,
+      chooseLength,
       clearTimerState,
       stop,
       adopt,

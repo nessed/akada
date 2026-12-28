@@ -228,3 +228,23 @@ test('a database without a named column is read whole, as before', async () => {
   assert.equal((await adapter.getNotes()).notes[0].markdown, 'first');
   assert.equal(f.reads.at(-1)?.columns, '*');
 });
+
+test('a session another device logged first is not reported as saved', async () => {
+  const there = { id: 's0', created_at: '2026-09-22T20:00:00Z', course_id: 'pol', task_id: null, date: '2026-09-22', duration_seconds: 6600, note: 'on the phone' };
+  // The unique index on sitting_id refuses the insert; the row can be read.
+  const b: Record<string, unknown> = {
+    single: async () => ({ data: null, error: { code: '23505', message: 'duplicate key' } }),
+    maybeSingle: async () => ({ data: there, error: null }),
+  };
+  for (const step of ['insert', 'select', 'eq']) b[step] = () => b;
+  const adapter = await adapterWith({ from: () => b });
+  const { AlreadyLoggedError } = await import('./already-logged');
+
+  await assert.rejects(
+    adapter.addSession(sitting({ sittingId: 'x', durationSeconds: 9000, note: 'on the laptop' })),
+    (error) => error instanceof AlreadyLoggedError && error.session.id === 's0' && error.session.durationSeconds === 6600,
+  );
+  // The same save arriving twice is only a retry.
+  const again = await adapter.addSession(sitting({ sittingId: 'x', durationSeconds: 6600, note: 'on the phone' }));
+  assert.equal(again.id, 's0');
+});

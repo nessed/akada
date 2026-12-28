@@ -9,7 +9,7 @@ import {
 } from './constants';
 import type { DayCredit } from './credit';
 import type { CoursePages } from './pages';
-import type { RunWeek } from './runs';
+import { qualifies, type RunWeek } from './runs';
 
 /**
  * Next Mark.
@@ -247,7 +247,9 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
     }
   }
 
-  const todayShort = DAY_QUALIFY_SECONDS - (todayEntry?.rawTotal ?? 0);
+  // Nothing short on a day that already counts, which pages can do without
+  // twenty minutes behind them.
+  const todayShort = qualifies(todayEntry) ? 0 : DAY_QUALIFY_SECONDS - (todayEntry?.rawTotal ?? 0);
 
   // The week. When today is the day that would make this week count, that is
   // the thing to name, because it is the only candidate here that moves the

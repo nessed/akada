@@ -39,7 +39,10 @@ export function loadQuizDraft(quizId: string, questionCount: number): QuizDraft 
       ? Math.floor(raw.timerPausedRemaining as number)
       : null;
     const draft = { picks, written, unclear, timerEndsAt, timerPausedRemaining };
-    return isEmpty(draft) ? null : draft;
+    // Opened, never answered, and its time ran out while nobody was here: a
+    // quiz looked at, not one sat. It opens fresh rather than being handed in.
+    const lapsed = timerEndsAt !== null && Date.parse(timerEndsAt) <= Date.now() && !hasAnswers(draft);
+    return lapsed || isEmpty(draft) ? null : draft;
   } catch {
     return null;
   }
@@ -64,6 +67,10 @@ export function clearQuizDraft(quizId: string): void {
   }
 }
 
+function hasAnswers(d: QuizDraft) {
+  return d.picks.some((p) => p >= 0) || Object.values(d.written).some((t) => t.trim()) || d.unclear.length > 0;
+}
+
 function isEmpty(d: QuizDraft) {
-  return d.picks.every((p) => p < 0) && !Object.values(d.written).some((t) => t.trim()) && !d.unclear.length && !d.timerEndsAt && d.timerPausedRemaining == null;
+  return !hasAnswers(d) && !d.timerEndsAt && d.timerPausedRemaining == null;
 }

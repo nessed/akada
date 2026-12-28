@@ -1,3 +1,5 @@
+import type { StudyNote, StudyNoteInput } from '../data';
+import { daysBetween, isoDate, logicalDateOf } from '../utils';
 import { sampleMarkdown } from './sample';
 
 export type Note = { id: string; title: string; markdown: string; updatedAt: number; createdAt?: number };
@@ -9,7 +11,6 @@ export type Note = { id: string; title: string; markdown: string; updatedAt: num
 export const DOCS_KEY = 'akada.notes.v1';
 export const scrollKey = (id: string) => `akada.notes.scroll.${id}`;
 export const checksKey = (id: string) => `akada.notes.checks.${id}`;
-export const draftKey = 'akada.notes.draft.v1';
 export const READER_KEY = 'akada.notes.reader.v1';
 /** How far through a note the reader got, 0 to 1, for the shelf's "4m left". */
 export const progressKey = (id: string) => `akada.notes.progress.${id}`;
@@ -63,6 +64,40 @@ export function removeStore(key: string) {
   }
 }
 
+/** Every note used to share this one slot, so opening a second one emptied it. */
+const OLD_DRAFT_KEY = 'akada.notes.draft.v1';
+const draftKey = (target: string) => `akada.notes.draft.v1.${target}`;
+
+/** The unsaved text left in a note's editor. `target` is the note's id, or 'new'. */
+export function readDraft(target: string): string | null {
+  try {
+    const old = JSON.parse(readStore(OLD_DRAFT_KEY) || 'null');
+    removeStore(OLD_DRAFT_KEY);
+    if (typeof old?.target === 'string' && typeof old.text === 'string') keepDraft(old.target, old.text);
+  } catch {
+    /* Not a draft. */
+  }
+  const text = readStore(draftKey(target));
+  return text?.trim() ? text : null;
+}
+export const keepDraft = (target: string, text: string) => writeStore(draftKey(target), text);
+export const dropDraft = (target: string) => removeStore(draftKey(target));
+
+/** What puts a deleted note back as it was, its task and its timed reads included. */
+export function noteToPutBack(gone: StudyNote): StudyNoteInput {
+  return {
+    id: gone.id,
+    title: gone.title,
+    markdown: gone.markdown,
+    courseId: gone.courseId,
+    checks: gone.checks,
+    source: gone.source,
+    createdAt: gone.createdAt,
+    taskId: gone.taskId ?? undefined,
+    reads: gone.reads.length ? gone.reads : undefined,
+  };
+}
+
 export function titleFromMarkdown(markdown: string) {
   const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.replace(/[*_`~]/g, '').trim();
   return title || `Untitled · ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
@@ -109,7 +144,8 @@ export function dateLabel(timestamp: number) {
 }
 
 export function relativeLabel(timestamp: number) {
-  const days = Math.floor((Date.now() - timestamp) / 86_400_000);
+  // The student's days, not stretches of 24 hours: 11pm last night is yesterday.
+  const days = daysBetween(logicalDateOf(new Date(timestamp)), isoDate());
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days}d ago`;

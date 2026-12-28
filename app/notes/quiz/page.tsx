@@ -137,11 +137,19 @@ function Sitting({ quiz }: { quiz: Quiz }) {
   }, [showTimer, timerOn, timerEndsAt]);
 
   useEffect(() => {
-    if (showTimer && timerOn && timerEndsAt != null && remaining <= 0 && !autoSubmitted.current) {
+    if (!showTimer || !timerOn || timerEndsAt == null || remaining > 0) return;
+    // Time up on a blank paper is a quiz that was only looked at, and handing
+    // it in put a 0 in the history. The timer goes back to off, unspent.
+    if (answered === 0) {
+      setTimerEndsAt(null);
+      setTimerOn(false);
+      return;
+    }
+    if (!autoSubmitted.current) {
       autoSubmitted.current = true;
       handIn();
     }
-    // handIn closes over the latest picks/written/unclear; it's rebound every render.
+    // handIn and answered close over the latest picks/written/unclear; it's rebound every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showTimer, timerOn, timerEndsAt, remaining]);
 

@@ -34,7 +34,8 @@ import NextMarkLine from '@/components/progression/NextMarkLine';
 import TallyMarks from '@/components/progression/TallyMarks';
 import { MARKS_PER_PAGE } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
-import { useCourses, useTasks } from '@/lib/data-hooks';
+import { useTasks } from '@/lib/data-hooks';
+import { useSittingCourse } from '@/lib/use-sitting-course';
 import { clockFace, formatHM } from '@/lib/utils';
 import { hasEarlierBlock, stretchFace } from '@/lib/timer-face';
 import { readRound } from '@/lib/pomodoro';
@@ -136,7 +137,6 @@ export default function TimerPage() {
   /* Finish and Discard both end the sitting, so both ask first. */
   const [asking, setAsking] = useState<'finish' | 'discard' | null>(null);
 
-  const { courses } = useCourses();
   const { tasks } = useTasks();
   const { notify } = useNotice();
   const aquarium = useAquariumSound();
@@ -236,10 +236,7 @@ export default function TimerPage() {
     [setAquariumScene, tank.fizz, tank.roar, tank.rumble, tank.clicks, tank.rain],
   );
 
-  const course = useMemo(
-    () => (timerCourseId ? courses.find((c) => c.id === timerCourseId) ?? null : null),
-    [courses, timerCourseId],
-  );
+  const { course, gone } = useSittingCourse(timerCourseId);
   const task = useMemo(
     () => (timerTaskId ? tasks.find((t) => t.id === timerTaskId) ?? null : null),
     [tasks, timerTaskId],
@@ -305,13 +302,13 @@ export default function TimerPage() {
       router.replace('/dashboard');
       return;
     }
-    if (timerCourseId && courses.length > 0 && !course) {
+    if (gone) {
       announceEnded('That course was deleted, so the timer was cleared.');
       cancel();
       clearPendingLog();
       router.replace('/dashboard');
     }
-  }, [cancel, clearPendingLog, course, courses.length, hydrated, liveActive, pendingLog, router, timerCourseId]);
+  }, [cancel, clearPendingLog, gone, hydrated, liveActive, pendingLog, router]);
 
   const isPaused = active?.isPaused ?? false;
 
@@ -350,15 +347,18 @@ export default function TimerPage() {
   const showTotal = active != null && hasEarlierBlock(active.segments);
 
   /* Space pauses, F finishes, Escape goes back. Typed into a field they mean
-     what the field means, so the handler stands down for one. B is not here:
+     what the field means, so the handler stands down for one, and for any
+     sheet in front of the timer (the K and R questions among them). Space on
+     a button reached with the keyboard presses that button. B is not here:
      it takes a break from every screen, so it lives in TimerHotkeys. */
   useEffect(() => {
     if (!liveActive) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (asking) return;
+      if (asking || document.querySelector('[aria-modal="true"]')) return;
       if (e.key === ' ') {
+        if (el?.closest('button, a, summary')?.matches(':focus-visible')) return;
         e.preventDefault();
         // On a break the one thing Space can mean is ending it. Pausing a
         // break is a control nobody reaches for and it reads as stopping. The

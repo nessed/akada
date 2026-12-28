@@ -86,6 +86,9 @@ export default function TimerHotkeys() {
         event.preventDefault();
         blinkPage();
         startBreak();
+      } else if ((key === 'k' || key === 'r') && document.querySelector('[aria-modal="true"]')) {
+        // Both ask a question, and never on top of a sheet already asking one.
+        return;
       } else if (key === 'k') {
         // Ends the sitting, so it asks first.
         event.preventDefault();

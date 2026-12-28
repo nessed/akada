@@ -1,5 +1,6 @@
 import type { Course, Session, Task } from '../data';
 import { clampSessionSeconds, isLoggableDuration } from '../session-safety';
+import { logicalDateOf } from '../utils';
 import {
   COURSE_TAPER,
   DAY_TAPER,
@@ -64,8 +65,16 @@ function add(map: Map<string, number>, key: string, value: number) {
  * Returned oldest day first, with only days that carry something. Days with
  * nothing on them are absent rather than zero, because every consumer walks
  * the calendar itself and a sparse map is cheaper than a term of blanks.
+ *
+ * `dayOf` files a tick on the student's day. The default reads this device's
+ * clock, so a server passes the student's own (lib/student-day.ts).
  */
-export function readCredit(courses: Course[], sessions: Session[], tasks: Task[]): DayCredit[] {
+export function readCredit(
+  courses: Course[],
+  sessions: Session[],
+  tasks: Task[],
+  dayOf: (instant: Date) => string = logicalDateOf,
+): DayCredit[] {
   const known = new Set(courses.map((c) => c.id));
   const days = new Map<string, DayCredit>();
 
@@ -110,7 +119,7 @@ export function readCredit(courses: Course[], sessions: Session[], tasks: Task[]
     if (!known.has(task.courseId)) continue;
     // Skipped is off the list without being done: no tick, no pages.
     if (task.completedVia === 'skip') continue;
-    const iso = task.completedAt.slice(0, 10);
+    const iso = dayOf(new Date(task.completedAt));
     const entry = day(iso);
     add(entry.ticksByCourse, task.courseId, 1);
     entry.pages += task.pages || 0;

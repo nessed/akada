@@ -59,6 +59,9 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
   const { notify } = useNotice();
   const [entry, setEntry] = useState<UndoEntry | null>(null);
   const entryRef = useRef<UndoEntry | null>(null);
+  /* Where the focus was when the slip went up: the tick itself, usually. */
+  const offeredFrom = useRef<Element | null>(null);
+  const slipRef = useRef<HTMLDivElement>(null);
   /* The task being logged against. Kept after the sheet closes so it can
      lower on its way out rather than vanish. */
   const [logging, setLogging] = useState<Task | null>(null);
@@ -66,6 +69,7 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
 
   const offer = useCallback((next: UndoEntry) => {
     entryRef.current = next;
+    offeredFrom.current = document.activeElement;
     setEntry(next);
   }, []);
 
@@ -102,7 +106,9 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
 
   // Enter, only while a tick's slip is up. Bound in the capture phase so the
   // Tasks list, which opens the row under the cursor on Enter, does not
-  // answer the same press.
+  // answer the same press. On any other button or link, Enter presses that:
+  // on the slip's own Undo it used to open Log time instead. The tick that
+  // put the slip up is the exception, since the focus is still on it.
   useEffect(() => {
     if (!entry?.task) return;
     function onKey(event: KeyboardEvent) {
@@ -110,6 +116,12 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
       if (event.altKey || event.shiftKey || event.metaKey || event.ctrlKey || event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable=true]')) return;
+      const control = target?.closest('button, a, summary');
+      if (control && control !== offeredFrom.current) {
+        // On the slip itself, the page's own Enter must not answer either.
+        if (slipRef.current?.contains(control)) event.stopImmediatePropagation();
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       logTime();
@@ -141,6 +153,7 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
       {children}
       {entry && (
         <div
+          ref={slipRef}
           // Clear of the bottom nav and the Tasks bulk bar on a phone.
           className="pointer-events-none fixed inset-x-0 bottom-[calc(160px+env(safe-area-inset-bottom))] z-40 flex animate-fade-in justify-center px-4 md:bottom-[calc(6rem+env(safe-area-inset-bottom))]"
           role="status"

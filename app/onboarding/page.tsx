@@ -13,8 +13,6 @@ import DatePicker from '@/components/DatePicker';
 import CourseSearchInput from '@/components/CourseSearchInput';
 import { useNotice } from '@/components/Notice';
 import {
-  addCourseOptimistic,
-  createSemesterOptimistic,
   markOnboardingComplete,
   updateUserSettingsOptimistic,
   useSemesters,
@@ -40,6 +38,7 @@ import { outlinePrompt } from '@/lib/claude-asks';
 import { SETUP_TIME } from '@/lib/claude-page';
 import { isoDate, PASTEL_PALETTE, resolveTint, seasonLabel } from '@/lib/utils';
 import { termRange, upcomingTerms } from '@/lib/terms';
+import { writeTermAndCourses } from '@/lib/setup-write';
 import { clearSetupDraft, readSetupDraft, saveSetupDraft, type DraftCourse } from '@/lib/setup-draft';
 
 type Step = 'welcome' | 'courses' | 'term' | 'deadlines';
@@ -210,35 +209,20 @@ function OnboardingContent() {
       if (!newSemesterMode && displayName) {
         await updateUserSettingsOptimistic({ displayName: cleanDisplayName(displayName) });
       }
-      // The semester has to exist and be active *before* any course is
-      // added, every course attaches to whichever semester is currently
-      // active, so adding them first would silently create a nameless
-      // placeholder semester and then strand the courses there when this
-      // one activates right after.
-      if (!newSemesterMode) {
-        await createSemesterOptimistic({
-          // The term they tapped carries its own name. Working it out from
-          // the start date called a Fall term that opens on Aug 31 "Summer".
-          label:
-            upcomingTerms(isoDate()).find((sem) => sem.start === start && sem.end === end)?.label ??
-            seasonLabel(new Date(start + 'T00:00:00')),
-          startDate: start,
-          endDate: end,
-        });
-      }
-      for (const c of list) {
-        await addCourseOptimistic({
-          code: c.code,
-          name: c.name,
-          credits: c.credits,
-          section: c.section,
-          instructor: c.instructor,
-          meetingTime: c.meetingTime,
-          color: c.color,
-          tint: c.tint,
-          weeklyGoalHours: clampWeeklyGoalHours(c.weeklyGoalHours),
-        });
-      }
+      await writeTermAndCourses(
+        newSemesterMode
+          ? null
+          : {
+              // The term they tapped carries its own name. Working it out from
+              // the start date called a Fall term that opens on Aug 31 "Summer".
+              label:
+                upcomingTerms(isoDate()).find((sem) => sem.start === start && sem.end === end)?.label ??
+                seasonLabel(new Date(start + 'T00:00:00')),
+              startDate: start,
+              endDate: end,
+            },
+        list.map((c) => ({ ...c, weeklyGoalHours: clampWeeklyGoalHours(c.weeklyGoalHours) })),
+      );
       await markOnboardingComplete();
       setWritten(true);
       clearSetupDraft();

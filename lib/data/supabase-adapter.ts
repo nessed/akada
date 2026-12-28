@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NOT_SIGNED_IN, type DataProvider } from './data-provider';
 import { sortCourses } from './course-order';
+import { AlreadyLoggedError } from './already-logged';
 import { claimDeviceStorage } from '@/lib/session-cleanup';
 import type {
   Course,
@@ -933,8 +934,10 @@ export class SupabaseAdapter implements DataProvider {
       ({ data, error } = await insert(practice ? { ...plain, score: practice.score, score_out_of: practice.outOf } : plain));
       if (error && practice && (isMissingColumn(error) || error.code === '23514')) ({ data, error } = await insert(plain));
     }
-    // Already logged: the same sitting saved from another device's sheet.
-    // That row is the record, and handing it back closes this sheet as saved.
+    // Already logged. The same words and the same length are this save
+    // arriving twice, from a try whose answer never came back, and that is
+    // saved. Anything else was logged from another device's sheet, and which
+    // one stands is for the reader to say.
     if (error && error.code === '23505' && sittingId) {
       const { data: existing } = await this.supabase
         .from('sessions')
@@ -942,7 +945,15 @@ export class SupabaseAdapter implements DataProvider {
         .eq('user_id', uid)
         .eq('sitting_id', sittingId)
         .maybeSingle();
-      if (existing) return rowToSession(existing as SessionRow);
+      if (existing) {
+        const logged = rowToSession(existing as SessionRow);
+        const same =
+          logged.durationSeconds === row.duration_seconds &&
+          (logged.note ?? '') === (row.note ?? '') &&
+          (!practice || logged.score === practice.score);
+        if (same) return logged;
+        throw new AlreadyLoggedError(logged);
+      }
     }
     if (error) throw error;
     const session = rowToSession(data as SessionRow);
@@ -1722,17 +1733,21 @@ export class SupabaseAdapter implements DataProvider {
 
   async resetAll(): Promise<void> {
     const uid = await this.userId();
-    // Delete in FK-safe order. recall_items would go with its courses anyway;
-    // it is named so a project without the table simply skips it.
-    await this.supabase.from('recall_items').delete().eq('user_id', uid);
-    await this.supabase.from('weak_points').delete().eq('user_id', uid);
-    await this.supabase.from('quizzes').delete().eq('user_id', uid);
-    await this.supabase.from('notes').delete().eq('user_id', uid);
-    await this.supabase.from('sessions').delete().eq('user_id', uid);
-    await this.supabase.from('tasks').delete().eq('user_id', uid);
-    await this.supabase.from('courses').delete().eq('user_id', uid);
-    await this.supabase.from('semesters').delete().eq('user_id', uid);
-    await this.supabase.from('user_settings').delete().eq('user_id', uid);
+    // Delete in FK-safe order, stopping at the first that fails: reported as
+    // done with rows still there, the planner looked empty and then refilled.
+    // The settings row goes last, so a reset that stopped can be run again.
+    // A project without one of the later tables simply skips it.
+    for (const table of [
+      'recall_items', 'weak_points', 'quizzes', 'notes',
+      'sessions', 'tasks', 'courses', 'semesters', 'user_settings',
+    ]) {
+      const { error } = await this.supabase.from(table).delete().eq('user_id', uid);
+      if (error && !isMissingRecall(error)) throw error;
+    }
+    // The time zone went with the settings row, so it has to be sent again.
+    try {
+      window.localStorage.removeItem(CLOCK_KEY);
+    } catch { /* private mode: it was never remembered */ }
     // The remembered semester id now names a row that is gone. The next read
     // re-reads, finds nothing, and the self-healing path makes a fresh term.
     this.forgetSemester();
