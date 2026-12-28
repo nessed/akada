@@ -62,7 +62,10 @@ const securityHeaders = [
   },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // The site's name and never the page, even to ourselves: a request made from
+  // /courses/<id> would otherwise carry that address, the count of opened
+  // screens included.
+  { key: 'Referrer-Policy', value: 'strict-origin' },
   {
     key: 'Permissions-Policy',
     value: [

@@ -13,6 +13,7 @@ import TimerHotkeys from '@/components/TimerHotkeys';
 import TimerEndedNotice from '@/components/TimerEndedNotice';
 import PaperDoodle from '@/components/notebook/PaperDoodle';
 import TapSounds from '@/components/TapSounds';
+import ScreenCount from '@/components/ScreenCount';
 import { SITE_URL } from '@/lib/site-url';
 import './globals.css';
 
@@ -184,6 +185,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </SWRRoot>
         <PaperDoodle />
         <TapSounds />
+        <ScreenCount />
       </body>
     </html>
   );

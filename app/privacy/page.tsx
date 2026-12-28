@@ -53,13 +53,28 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Counting which screens are opened">
+        <p>
+          Akada counts how often each screen is opened, to see which parts of the app
+          people use. When you open a screen, its name is sent to Vercel, which hosts the
+          site: &ldquo;Stats&rdquo;, or &ldquo;a course page&rdquo;. It never says which
+          course, note or quiz, or what is in it, and it is not linked to your account.
+          Nothing is counted on the sign-in pages or while you connect Claude.
+        </p>
+        <p>
+          Vercel adds the time, your country, region and city, and the kind of device and
+          browser. It uses no cookie. To tell one visitor from two, it makes a
+          code from the request, and throws the code away after 24 hours.
+        </p>
+      </Section>
+
       <Section title="Why it is stored">
         <p>
           The planner content and your account exist because you asked for a planner:
           without them there is no service to provide. Crash logs and server logs exist
-          so the app can be kept working and abuse can be stopped. There is no
-          advertising, no tracking across other sites, and no analytics product of any
-          kind.
+          so the app can be kept working and abuse can be stopped. The count of opened
+          screens exists so unused parts can be removed and used ones made better. There is
+          no advertising and no tracking across other sites.
         </p>
       </Section>
 
@@ -71,8 +86,9 @@ export default function PrivacyPage() {
           chose, none of it needs a consent banner, and you will not see one.
         </p>
         <p>
-          No third-party scripts run on the site. Fonts are served from Akada&rsquo;s own
-          domain, not fetched from anyone else.
+          One script on the site is not written by Akada: Vercel&rsquo;s, which does the
+          counting above. It and the fonts are served from Akada&rsquo;s own domain, not
+          fetched from anyone else.
         </p>
       </Section>
 
@@ -80,7 +96,7 @@ export default function PrivacyPage() {
         <p>
           Three companies process data on Akada&rsquo;s behalf: <strong>Supabase</strong>,
           which holds the database and runs sign-in, <strong>Vercel</strong>, which
-          hosts the site, and <strong>Resend</strong>, which delivers the sign-up and
+          hosts the site and counts opened screens, and <strong>Resend</strong>, which delivers the sign-up and
           password emails and so receives your email address. All three keep server
           logs. None uses your data for anything of their own. Nobody else receives it, unless you connect an assistant yourself,
           as below.

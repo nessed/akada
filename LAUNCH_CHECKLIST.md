@@ -336,6 +336,11 @@ log as lines tagged `akada.client-error`. Set up an alert or a Log Drain on
 that string and you will hear about production errors before your users tell
 you.
 
+To count which screens are opened: in the Vercel dashboard open **Analytics**
+in the sidebar, pick this project and click **Enable**, then redeploy. Until
+then the app asks for a script that is not there and carries on. Only the
+screen's name is sent (`lib/screen-name.ts`).
+
 If you want proper error tracking with grouping, release tracking and email
 alerts, install Sentry after launch:
 `npx @sentry/wizard@latest -i nextjs`. I did not do it here because it adds a

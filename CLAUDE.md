@@ -137,6 +137,11 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **How a reader usually studies** (block and session lengths, the hours
   they study in, their reading pace) is `lib/progression/habits.ts`, read in
   components through `useHabits` (`lib/use-habits.ts`).
+- **The count of opened screens** (Vercel Web Analytics, page views only) is
+  `components/ScreenCount.tsx`. It sends a screen's name and nothing else, and
+  the names are the list in `lib/screen-name.ts`: a new page goes on that list
+  or in its test's list of pages that are never counted. `/privacy` says what
+  is sent, so change both together.
 - **The deep's pen** (one ink, pressure lines, hatching, stipple, watercolour
   fills) is `lib/ocean/pen.ts`. Anything new drawn in the sea uses it.
 - **Fish forms** (which kind of fish: jack, disc, hatchet, grenadier…) are
