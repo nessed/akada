@@ -206,12 +206,12 @@ All under **Authentication** in the sidebar.
 
 **Authentication → URL Configuration**
 
-- **Site URL:** `https://akada.app` (no trailing slash)
+- **Site URL:** `https://www.akada.study` (no trailing slash)
 - **Redirect URLs**, add every one of these:
 
   ```
-  https://akada.app/**
-  https://<your-vercel-project>.vercel.app/**
+  https://www.akada.study/**
+  https://akada.vercel.app/**
   http://localhost:3000/**
   ```
 
@@ -233,11 +233,10 @@ with confirmations off, `signUp` returns a live session and the old code
 stranded the user on a "check your email" screen forever. It now routes them
 straight to `/onboarding`.
 
-> ⚠️ **The built-in email sender is capped at ~2 to 4 messages per hour** and is
-> explicitly not for production. If you expect more than a trickle of sign-ups
-> on day one, set up custom SMTP (**Authentication → Emails → SMTP Settings**)
-> with Resend, Postmark or SendGrid. Otherwise your third user of the hour
-> silently gets no confirmation email.
+> **Supabase's built-in sender only delivers to members of your Supabase
+> organisation**, 2 messages an hour. With confirmations on, nobody else can
+> sign up until custom SMTP is set (**Authentication → Emails → SMTP
+> Settings**). The templates to paste are in `supabase/templates/`.
 
 ### 2.3 Password policy
 
@@ -276,15 +275,10 @@ is a code change plus this toggle, not a toggle alone.
 
 **Authentication → Emails → Templates → Confirm signup**
 
-The default says "Supabase". Replace the subject and body with something that
-says Akada, e.g.:
-
-- **Subject:** `Confirm your Akada account`
-- **Body:** keep `{{ .ConfirmationURL }}` exactly as-is, everything else is
-  yours.
-
-Do the same for **Reset password**, which now has a real destination
-(`/auth/reset`) rather than the dead "coming soon" button it used to hit.
+Paste `supabase/templates/confirm-signup.html` into **Confirm sign up** and
+`supabase/templates/reset-password.html` into **Reset password**. Each file's
+first line names its subject. The reset one links to `/auth/callback` with a
+token hash, so it opens in whichever browser the mail app uses.
 
 ---
 
@@ -396,7 +390,7 @@ Ordered by how likely they are to bite you.
 |---|---|---|
 | 1 | **High** | **Nothing in this checklist has been run, and no auth or database behaviour was verified against a live Supabase project.** Credentials arrived but my sandbox's egress policy blocks all network access to your Supabase host (see §0). The auth matrix and production smoke test in my report are marked NOT RUN, not passed. Sections 1.3 and 4 are the substitute and you have to actually do them. |
 | 2 | **High** | **Supabase free tier has no backups.** See 1.5. |
-| 3 | Medium | **The built-in email sender caps at ~2 to 4/hour.** A launch-day rush means most sign-ups get no confirmation email, with no error shown. Custom SMTP (2.2) is the fix. |
+| 3 | **High** | **The built-in email sender only reaches your own Supabase team.** No student can sign up until custom SMTP is set (2.2). |
 | 4 | Medium | **The onboarding gate is client-side.** A signed-in but un-onboarded user typing `/dashboard` sees a skeleton for a fraction of a second before being redirected. No data leaks. RLS covers that, and they have no data yet, but it is a visible flash. Enforcing it in `proxy.ts` would mean a database round-trip on every single navigation, which is a bad trade on hobby-tier. |
 | 5 | Medium | **CSP keeps `'unsafe-inline'` for scripts.** Next inlines its hydration payload; the strict nonce alternative forces every currently-static page to render dynamically. The CSP still blocks attacker-hosted scripts, framing, plugins, base-tag hijacking and off-origin form posts. Tighten post-launch if you want it. |
 | 6 | Low | **Back-button after sign-out may show a cached screen.** Authenticated responses are now `no-store` and sign-out does a hard navigation, but browser bfcache can still restore a rendered page from memory. Any actual interaction re-fetches and bounces to `/auth`. Verify it yourself in step 4. |

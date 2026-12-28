@@ -10,9 +10,16 @@ approves it as a Community connector. It is then listed by pressing
 Rules: <https://claude.com/docs/connectors/building/submission>, read December
 2026.
 
+## Before submitting
+
+The address below shows as Akada's own in the app only once
+`NEXT_PUBLIC_SITE_URL` in Vercel is `https://www.akada.study` and the site has
+been redeployed. Supabase's redirect URLs must list it first, or sign-up and
+password reset from it go astray.
+
 ## Answers for the form
 
-**Connection.** `https://akada.vercel.app/api/mcp`
+**Connection.** `https://www.akada.study/api/mcp`
 
 **Name.** Akada
 
@@ -31,15 +38,15 @@ With Akada connected, Claude can:
 - Quiz you from memory on what you have studied, send a written quiz to Akada, mark it, and keep a list of what you mixed up.
 - Save study notes.
 
-You need a free Akada account with your courses in it, from akada.vercel.app. It takes a few minutes. Course lists with sections are built in for LUMS, and any other course can be typed in.
+You need a free Akada account with your courses in it, from www.akada.study. It takes a few minutes. Course lists with sections are built in for LUMS, and any other course can be typed in.
 
 Claude sees only your own planner. Tools that delete are marked as such, so Claude can ask first.
 
 **Categories.** Education, Productivity (or the nearest offered).
 
-**Documentation.** `https://akada.vercel.app/docs`
+**Documentation.** `https://www.akada.study/docs`
 
-**Privacy policy.** `https://akada.vercel.app/privacy`
+**Privacy policy.** `https://www.akada.study/privacy`
 
 **Support contact.** The address in `lib/contact.ts`.
 
@@ -69,7 +76,11 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 
 ## Worth settling first
 
-- **The domain.** Students connect to the address above. If Akada moves off
-  `akada.vercel.app`, keep that address answering, or everyone reconnects.
+- **The address.** Submit `https://www.akada.study/api/mcp`, with the `www`.
+  The bare domain redirects, and a client may not follow a redirect on a POST
+  or keep its token across one. `https://akada.vercel.app/api/mcp` keeps
+  answering for people who connected there (`originFor` in
+  `app/api/mcp/_shared.ts`), so never redirect `/api/mcp` or `/.well-known/`
+  on either.
 - **Verified review** is Anthropic's choice, not something this form asks for.
   If it comes, a reviewer emails for a test account.
