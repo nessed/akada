@@ -60,7 +60,7 @@ export default function SelectField({
         )}
         <span
           className={`min-w-0 flex-1 truncate text-xs ${
-            selected ? 'text-ink-soft' : 'text-muted-soft'
+            selected ? 'text-ink-soft' : 'text-muted'
           }`}
         >
           {selected ? selected.label : placeholder}

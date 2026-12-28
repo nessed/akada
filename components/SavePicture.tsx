@@ -159,7 +159,7 @@ export default function SavePicture({ open, onClose, initial = 'moment', momentR
       let supersample = 2;
       let background: string;
       if (subject === 'sitting') {
-        if (!sitting) throw new Error('No sitting');
+        if (!sitting) throw new Error('No session');
         const shape = pictureShape({ width: rect.w, height: rect.h }, framed ? null : screenShape());
         const pic = planPicture(
           { ...sitting, ground: paper === 'night' ? 'night' : 'paper' },
@@ -261,7 +261,7 @@ export default function SavePicture({ open, onClose, initial = 'moment', momentR
 
   const subjects: { id: PictureSubject; label: string }[] = [
     ...(hasMoment ? [{ id: 'moment' as const, label: 'This moment' }] : []),
-    ...(sitting ? [{ id: 'sitting' as const, label: 'The whole sitting' }] : []),
+    ...(sitting ? [{ id: 'sitting' as const, label: 'The whole session' }] : []),
   ];
   const sizes: { id: SizeId; label: string }[] = [
     { id: 'screen', label: 'This screen' },
@@ -294,15 +294,15 @@ export default function SavePicture({ open, onClose, initial = 'moment', momentR
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Keep the picture"
+        aria-label="Save a picture"
         className="relative w-full md:mx-auto md:max-w-xl rounded-t-3xl bg-bg px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up"
       >
         <div className="mx-auto mb-[18px] h-1 w-9 rounded-full bg-line-strong" />
-        <h3 className="mb-1.5 mt-0 font-serif text-[22px] font-medium tracking-[-0.01em]">Keep the picture</h3>
-        <p className="mb-0 mt-0 font-serif text-[13px] italic leading-[1.5] text-muted">
+        <h3 className="mb-1.5 mt-0 font-serif text-[22px] font-medium tracking-[-0.01em]">Save a picture</h3>
+        <p className="mb-0 mt-0 text-[13px] leading-[1.5] text-muted">
           {subject === 'sitting'
-            ? 'the sitting from its first minute, painted as one piece of sea.'
-            : 'the water as it is now, without the clock on it.'}
+            ? 'Your whole session as one long picture.'
+            : 'The sea as it looks now, without the timer.'}
         </p>
 
         <div className="mt-5 flex items-start gap-5">
@@ -365,7 +365,7 @@ export default function SavePicture({ open, onClose, initial = 'moment', momentR
                 <span className="font-mono tabular-nums text-[11px]">
                   {out.width} × {out.height}
                 </span>
-                <span className="font-serif italic">
+                <span className="font-serif">
                   {framed ? ` at ${PRINT_DPI} dpi, on a margin` : ', edge to edge'}
                 </span>
               </p>
@@ -403,13 +403,13 @@ export default function SavePicture({ open, onClose, initial = 'moment', momentR
 
         <div className="mt-5 min-h-[26px]" aria-live="polite">
           {developing && (
-            <p className="m-0 font-hand text-[19px] leading-none text-muted animate-settle">letting it develop…</p>
+            <p className="m-0 font-hand text-[19px] leading-none text-muted animate-settle">Making the picture…</p>
           )}
           {phase.at === 'ready' && (
-            <p className="m-0 font-hand text-[19px] leading-none text-muted animate-settle">it’s dry.</p>
+            <p className="m-0 font-hand text-[19px] leading-none text-muted animate-settle">Ready.</p>
           )}
           {phase.at === 'failed' && (
-            <p className="m-0 font-serif text-[13px] italic text-muted animate-settle">It didn’t draw just now. Try once more, or a smaller size.</p>
+            <p className="m-0 text-[13px] text-muted animate-settle">The picture did not work. Try again, or choose a smaller size.</p>
           )}
         </div>
 

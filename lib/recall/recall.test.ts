@@ -621,7 +621,7 @@ test('a reading only ticked waits unless its other copy was worked', () => {
 
 test('the card asks a question that says when and what to give back', () => {
   const q = recallQuestion({ source: 'reading', prompt: 'Mankiw Ch 2', origin: day(-2) }, TODAY);
-  assert.equal(`${q.lead}${q.thing}${q.tail}`, 'You finished Mankiw Ch 2 two days ago. Without opening it, what was the argument?');
+  assert.equal(`${q.lead}${q.thing}${q.tail}`, 'You finished Mankiw Ch 2 two days ago. Without looking, what was it about?');
   const y = recallQuestion({ source: 'step', prompt: 'integrate by parts', origin: day(-1) }, TODAY);
   assert.match(`${y.lead}${y.thing}${y.tail}`, /^You finished integrate by parts yesterday\. /);
   assert.deepEqual(VERDICT_WORDS, { clear: 'Got it', hazy: 'Roughly', gone: 'Blank' });

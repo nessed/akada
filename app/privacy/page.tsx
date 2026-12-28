@@ -156,8 +156,8 @@ export default function PrivacyPage() {
             <strong>Correct it</strong>: every field is editable in the app.
           </li>
           <li>
-            <strong>Delete it</strong>: Settings has both &ldquo;Reset data&rdquo;, which
-            empties the planner and keeps the account, and &ldquo;Delete account&rdquo;,
+            <strong>Delete it</strong>: Settings has both &ldquo;Reset the planner&rdquo;, which
+            empties the planner and keeps the account, and &ldquo;Delete your account&rdquo;,
             which removes the account and everything attached to it.
           </li>
         </ul>
@@ -180,7 +180,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <p className="mt-10 mb-0 font-serif text-[13px] italic text-muted">
+      <p className="mt-10 mb-0 text-[13px] text-muted">
         <Link className="hand-underline" href="/terms">
           Terms
         </Link>{' '}

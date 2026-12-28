@@ -93,14 +93,14 @@ export default function Heatmap({ sessions, accent, weeks = 13, hideWeekends }: 
         <div className="inline-grid" style={{ gridTemplateColumns: `18px repeat(${weeks}, ${CELL}px)`, columnGap: GAP }}>
           <span />
           {Array.from({ length: weeks }).map((_, w) => (
-            <span key={w} className="h-4 whitespace-nowrap font-serif text-[10.5px] italic leading-none text-muted">
+            <span key={w} className="h-4 whitespace-nowrap text-[10.5px] leading-none text-muted">
               {monthAt(w)}
             </span>
           ))}
 
           <span className="flex flex-col" style={{ gap: GAP }} aria-hidden>
             {Array.from({ length: 7 }).map((_, d) => (
-              <span key={d} className="eyebrow text-[8.5px] leading-[14px] text-muted-soft" style={{ height: CELL }}>
+              <span key={d} className="eyebrow text-[10.5px] leading-[14px] text-muted" style={{ height: CELL }}>
                 {hideWeekends && d >= 5 ? '' : ROW_LABELS[d] ?? ''}
               </span>
             ))}
@@ -140,7 +140,7 @@ export default function Heatmap({ sessions, accent, weeks = 13, hideWeekends }: 
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="m-0 min-h-[16px] font-serif text-[12.5px] italic text-muted">
+        <p className="m-0 min-h-[16px] text-[12.5px] text-muted">
           {reading ? (
             <span className="animate-fade-in">
               {new Date(reading.iso + 'T12:00:00').toLocaleDateString(undefined, {
@@ -159,7 +159,7 @@ export default function Heatmap({ sessions, accent, weeks = 13, hideWeekends }: 
             </>
           )}
         </p>
-        <span className="flex items-center gap-1.5 font-serif text-[11px] italic text-muted-soft" aria-hidden>
+        <span className="flex items-center gap-1.5 text-[11px] text-muted" aria-hidden>
           less
           {[0, 0.25, 0.5, 0.75, 1].map((l) => (
             <span

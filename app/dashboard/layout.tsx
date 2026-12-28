@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Dashboard',
-  description: 'Today at a glance: what is due, what is logged, what is quiet.',
+  title: 'Today',
+  description: 'What to study today.',
   robots: { index: false, follow: false },
 };
 

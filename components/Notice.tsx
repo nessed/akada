@@ -67,7 +67,7 @@ export default function NoticeProvider({ children }: { children: React.ReactNode
           <button
             type="button"
             onClick={() => setMessage(null)}
-            className="pointer-events-auto max-w-md rounded-[12px] border border-line bg-paper/95 px-4 py-3 text-left font-serif text-[13px] italic leading-[1.5] text-ink-soft shadow-[0_18px_48px_rgba(26,25,21,0.16)] backdrop-blur-sm animate-fade-in"
+            className="pointer-events-auto max-w-md rounded-[12px] border border-line bg-paper/95 px-4 py-3 text-left text-[13px] leading-[1.5] text-ink-soft shadow-[0_18px_48px_rgba(26,25,21,0.16)] backdrop-blur-sm animate-fade-in"
           >
             {message}
           </button>

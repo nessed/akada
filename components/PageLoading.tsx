@@ -28,7 +28,7 @@ export default function PageLoading({
     return (
       <div role="alert" className="max-w-[420px]">
         <p className="m-0 font-serif text-[20px] text-ink-soft">Your planner did not load.</p>
-        <p className="m-0 mt-2 font-serif text-[14px] italic leading-[1.55] text-muted">
+        <p className="m-0 mt-2 font-serif text-[14px] leading-[1.55] text-muted">
           Akada could not reach the server. Your work is still saved there. Check your
           connection and try again.
         </p>

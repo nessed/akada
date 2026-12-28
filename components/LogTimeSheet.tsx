@@ -133,10 +133,9 @@ export default function LogTimeSheet({
           />
           {course.code}
         </p>
-        <h3 className="mb-1.5 mt-2 font-serif text-[22px] font-medium tracking-[-0.01em]">Log time</h3>
-        <p className="m-0 font-serif text-[13px] italic leading-[1.5] text-muted">
-          For time spent without the timer, like a chapter on paper. It counts the way a timed
-          session does.
+        <h3 className="mb-1.5 mt-2 font-serif text-[22px] font-medium text-ink tracking-[-0.01em]">Log time</h3>
+        <p className="m-0 text-[13px] leading-[1.5] text-muted">
+          For study without the timer. It counts the same.
         </p>
 
         <p className="eyebrow m-0 mt-6">How long</p>
@@ -160,7 +159,7 @@ export default function LogTimeSheet({
               </button>
             );
           })}
-          <label className="flex items-baseline gap-1.5 font-serif text-[13px] italic text-muted">
+          <label className="flex items-baseline gap-1.5 text-[13px] text-muted">
             or
             <input
               inputMode="numeric"
@@ -181,7 +180,7 @@ export default function LogTimeSheet({
 
         {choices.length > 0 && (
           <>
-            <p className="eyebrow m-0 mt-6">Against a task</p>
+            <p className="eyebrow m-0 mt-6">Task (optional)</p>
             <select
               value={taskId}
               onChange={(event) => setTaskId(event.target.value)}
@@ -199,10 +198,10 @@ export default function LogTimeSheet({
         )}
 
         {(!valid || future || error) && (
-          <p className="m-0 mt-4 font-serif text-[13px] italic text-warn">
+          <p className="m-0 mt-4 text-[13px] text-warn">
             {error ||
               (future
-                ? 'That day has not happened yet.'
+                ? 'That day is in the future.'
                 : `Between 1 minute and ${MAX_MINUTES / 60} hours.`)}
           </p>
         )}

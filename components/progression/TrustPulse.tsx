@@ -55,7 +55,7 @@ export default function TrustPulse({ termDays }: { termDays: number }) {
           <button
             type="button"
             onClick={() => answer(null)}
-            className="bg-transparent text-[12px] text-muted-soft"
+            className="bg-transparent text-[12px] text-muted"
           >
             not now
           </button>

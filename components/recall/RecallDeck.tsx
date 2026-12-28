@@ -29,7 +29,7 @@ import { VerdictMark } from './RecallMarks';
  * in Akada is built on.
  *
  * After an answer the next card is already there, and a line under it says
- * what the answer did, in the Next Mark voice: "hazy · back on thursday".
+ * what the answer did, as "roughly · asked again on Thursday".
  * That line carries undo, because an answer is one tap and a mistaken one
  * moves a thing weeks out of sight; and when a thing slipped, it carries the
  * way back to the material, since the point of finding out is to go and fix
@@ -175,7 +175,7 @@ export default function RecallDeck({
   function askClaude() {
     if (!card) return;
     claude.ask({
-      does: 'Claude asks you this one, shows nothing until you have answered, then records how it went here.',
+      does: 'Claude asks you this one, checks your answer, and saves how it went.',
       prompt: recallPrompt({
         key: card.key,
         prompt: card.prompt,
@@ -190,7 +190,7 @@ export default function RecallDeck({
   const question = card ? recallQuestion(card, today) : null;
   // Once it has been asked, how it went last time, in the answer's own word.
   const last = card?.last
-    ? `last time: ${VERDICT_WORDS[card.last.verdict].toLowerCase()}, ${daysAgoWords(card.last.on, today)}`
+    ? `Last time: ${VERDICT_WORDS[card.last.verdict]}, ${daysAgoWords(card.last.on, today)}`
     : null;
 
   return (
@@ -220,7 +220,7 @@ export default function RecallDeck({
               <span className="eyebrow shrink-0 text-ink-soft">
                 {course?.code ?? 'Course'}
               </span>
-              {last && <span className="truncate font-serif text-[12.5px] italic text-muted">{last}</span>}
+              {last && <span className="truncate text-[12.5px] text-muted">{last}</span>}
             </p>
             {/* Stopping is rare and final-sounding, so it sits behind the
                 overflow rather than beside the answers. */}
@@ -230,7 +230,7 @@ export default function RecallDeck({
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-label="More"
                 aria-expanded={menuOpen}
-                className="grid h-10 w-10 place-items-center rounded-[10px] text-muted-soft transition-colors hover:bg-bg-tint hover:text-ink"
+                className="grid h-10 w-10 place-items-center rounded-[10px] text-muted transition-colors hover:bg-bg-tint hover:text-ink"
               >
                 <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                   <circle cx="5" cy="12" r="1.6" />
@@ -289,23 +289,23 @@ export default function RecallDeck({
             <button
               type="button"
               onClick={askClaude}
-              className="-mr-2 ml-auto h-10 rounded-[10px] px-2 font-serif text-[12.5px] italic text-muted-soft transition-colors hover:bg-bg-tint hover:text-ink"
-              title="Copy a prompt that has Claude quiz you on this and record how it went"
+              className="-mr-2 ml-auto h-10 rounded-[10px] px-2 text-[12.5px] text-muted transition-colors hover:bg-bg-tint hover:text-ink"
+              title="Claude asks you this and saves how it went"
             >
-              ask Claude
+              Ask Claude
             </button>
           </div>
         </div>
       ) : (
         <div className="animate-fade-in">
-          <p className="m-0 font-serif text-[15px] italic text-ink-soft">{closing}</p>
+          <p className="m-0 font-serif text-[15px] text-ink-soft">{closing}</p>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
               className="hand-underline mt-2 bg-transparent px-0.5 font-serif text-[13px] text-ink"
             >
-              Put it away
+              Close
             </button>
           )}
         </div>
@@ -313,14 +313,14 @@ export default function RecallDeck({
 
       {!available && card && (
         <p className="m-0 mt-2.5 text-[12px] leading-[1.5] text-muted">
-          Answers are not saved until the latest supabase/schema.sql has been run once.
+          Your answers cannot be saved right now. Please try again later.
         </p>
       )}
 
       {/* What the last answer did, and the way to take it back. */}
       <p
         aria-live="polite"
-        className={`m-0 flex flex-wrap items-center gap-x-2 gap-y-1 font-serif text-[13px] italic text-muted ${
+        className={`m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted ${
           outcome ? 'mt-2.5' : ''
         }`}
       >
@@ -331,8 +331,8 @@ export default function RecallDeck({
             )}
             <span className="max-w-[220px] truncate text-ink-soft">{outcome.change.state.prompt}</span>
             <span>
-              · {outcome.verdict === 'let go' ? 'no longer asked' : VERDICT_WORDS[outcome.verdict].toLowerCase()}
-              {outcome.nextOn ? ` · back ${whenWords(outcome.nextOn, today)}` : ''}
+              · {outcome.verdict === 'let go' ? 'Akada will not ask this again' : VERDICT_WORDS[outcome.verdict].toLowerCase()}
+              {outcome.nextOn ? ` · asked again ${whenWords(outcome.nextOn, today)}` : ''}
               {outcome.change.unticked ? ` · unticked on ${outcome.change.state.task?.title ?? 'its task'}` : ''}
             </span>
             <button
@@ -341,7 +341,7 @@ export default function RecallDeck({
               disabled={busy}
               className="hand-underline bg-transparent px-0.5 not-italic text-[12.5px] text-ink disabled:opacity-40"
             >
-              undo
+              Undo
             </button>
             {onStudy && (outcome.verdict === 'hazy' || outcome.verdict === 'gone') && (
               <button

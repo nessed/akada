@@ -25,9 +25,11 @@ interface Props {
   onSave: () => void;
   onCancel: () => void;
   onOpenFile: () => void;
+  /** The steps for having another AI app write the note. */
+  onPrompt: () => void;
 }
 
-export default function Editor({ draft, onChange, isNew, title, onSave, onCancel, onOpenFile }: Props) {
+export default function Editor({ draft, onChange, isNew, title, onSave, onCancel, onOpenFile, onPrompt }: Props) {
   const [view, setView] = useState<View>('write');
   const [wide, setWide] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -103,13 +105,19 @@ export default function Editor({ draft, onChange, isNew, title, onSave, onCancel
             {isNew ? 'Writing' : 'Editing'} · {words.toLocaleString()} {words === 1 ? 'word' : 'words'}
             {words > 0 && <> · {minutesFor(words)} min read</>}
           </p>
-          <h1 className="screen-title">{isNew && !draft.trim() ? 'A new note' : title}</h1>
+          <h1 className="screen-title">{isNew && !draft.trim() ? 'New note' : title}</h1>
         </div>
         <div className="actions">
           <button type="button" className="btn btn-ghost" onClick={onOpenFile}>
             <Icon name="upload" size={16} />
-            Open .md
+            Open a file
           </button>
+          {isNew && (
+            <button type="button" className="btn btn-ghost" onClick={onPrompt}>
+              <Icon name="copy" size={16} />
+              Use another AI app
+            </button>
+          )}
         </div>
       </div>
 
@@ -173,7 +181,7 @@ export default function Editor({ draft, onChange, isNew, title, onSave, onCancel
           <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
           <button type="button" className="btn btn-primary" onClick={onSave} disabled={!draft.trim()}>
             <Icon name="read" size={16} />
-            Save and read
+            Save
           </button>
         </div>
       </div>

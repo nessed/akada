@@ -127,7 +127,7 @@ export default function KindFields({
             inputMode="text"
             placeholder="—"
             aria-label="How many pages, or a range"
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted-soft"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted"
           />
           <span aria-hidden className="font-mono text-[11px] text-muted">pp</span>
         </label>
@@ -139,7 +139,7 @@ export default function KindFields({
             inputMode="decimal"
             placeholder="—"
             aria-label="Worth, as a percentage of the course grade"
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted-soft"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted"
           />
           <span aria-hidden className="font-mono text-[11px] text-muted">%</span>
         </label>

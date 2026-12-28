@@ -114,6 +114,18 @@ const SETTINGS: NavItem = {
   icon: SETTINGS_GEAR,
 };
 
+/** Connecting Claude, which had no way in from the rail. */
+const CLAUDE: NavItem = {
+  href: '/settings#claude',
+  label: 'Claude',
+  icon: (
+    <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 5.5h14v10H11l-4 3.5v-3.5H5z" />
+      <path d="M9 9.5h6M9 12h3.5" />
+    </svg>
+  ),
+};
+
 /** A page with its margin ruled: the handle that folds the margin away. */
 const HANDLE_GLYPH = (
   <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="1.5" strokeLinecap="round">
@@ -415,7 +427,7 @@ export default function DesktopRail() {
         {/* On the strip, the code as a spine label: letters over the number. */}
         <span aria-hidden className="rail-narrow flex min-w-0 flex-col items-start leading-none">
           <span
-            className="text-[9.5px] font-semibold uppercase tracking-[0.08em]"
+            className="text-[9.5px] font-semibold tracking-[0.04em]"
             style={on ? { background: tint, boxShadow: `0 0 0 2px ${tint}` } : undefined}
           >
             {letters}
@@ -477,6 +489,14 @@ export default function DesktopRail() {
       <Link
         key={item.href}
         href={item.href}
+        onClick={(e) => {
+          // Settings reads its section off `hashchange`, which a client
+          // navigation to the page already open does not fire.
+          const [path, hash] = item.href.split('#');
+          if (!hash || pathname !== path || e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          window.location.hash = hash;
+        }}
         aria-current={mark === 'on' ? 'page' : undefined}
         className={`${rowBase} ${mark ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}
         data-tip={item.label}
@@ -597,12 +617,12 @@ export default function DesktopRail() {
               and always there when the term has no courses yet. */}
           <Link
             href="/dashboard?add=course"
-            className={`rail-link rail-wide mt-1 flex h-9 touch:h-10 items-center gap-2 rounded-[10px] border border-dashed border-line-strong px-3.5 font-serif text-[13px] italic text-muted no-underline transition-opacity hover:text-ink focus-visible:opacity-100 ${
+            className={`rail-link rail-wide mt-1 flex h-9 touch:h-10 items-center gap-2 rounded-[10px] border border-dashed border-line-strong px-3.5 text-[13px] text-muted no-underline transition-opacity hover:text-ink focus-visible:opacity-100 ${
               ordered.length > 0 ? 'mouse:opacity-0 group-hover/courses:opacity-100' : ''
             }`}
           >
             <span aria-hidden className="not-italic">+</span>
-            <span className="rail-label">add a course</span>
+            <span className="rail-label">Add a course</span>
           </Link>
           {ordered.length === 0 && (
             <Link
@@ -630,7 +650,7 @@ export default function DesktopRail() {
               start.taskTitle ? `Start timer for ${start.taskTitle}` : `Start timer for ${start.course.code}`
             }
             className="rail-link rail-row flex w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left"
-            data-tip={start.taskTitle ? `Start · ${start.taskTitle}` : `Time ${start.course.code}`}
+            data-tip={start.taskTitle ? `Start · ${start.taskTitle}` : `Start · ${start.course.code}`}
           >
             <span
               aria-hidden
@@ -641,7 +661,7 @@ export default function DesktopRail() {
             </span>
             <span className="rail-wide min-w-0 flex-1">
               <span className="rail-label block truncate font-serif text-[14px] leading-tight text-ink">
-                {start.taskTitle ?? `time ${start.course.code}`}
+                {start.taskTitle ?? `${start.course.code}`}
               </span>
               <span className="mt-1 flex items-center gap-1.5">
                 <span className="course-rule" style={{ ['--c' as string]: start.course.color, width: 14 }} />
@@ -655,6 +675,7 @@ export default function DesktopRail() {
         )}
 
         <div className="mt-1">
+          {screenRow(CLAUDE)}
           {screenRow({
             ...SETTINGS,
             icon: (

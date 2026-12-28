@@ -3,7 +3,6 @@
 import type { Milestone } from '@/lib/stats-reading';
 import { formatHM, hourCount } from '@/lib/utils';
 import TallyMarks from '@/components/progression/TallyMarks';
-import HandNote from '@/components/notebook/HandNote';
 
 /**
  * The next round number in the term's hours, counted out as tally marks
@@ -36,12 +35,12 @@ export default function NextMilestone({
         <span className="font-mono tabular-nums">{milestone.to}</span>{' '}
         {milestone.to === 1 ? 'hour' : 'hours'}
       </p>
-      <p className="m-0 mt-1 font-serif text-[13px] italic text-muted">
+      <p className="m-0 mt-1 text-[13px] text-muted">
         <span className="font-mono text-[14px] font-semibold not-italic tabular-nums text-ink">
           {formatHM(milestone.remaining)}
         </span>{' '}
         to go
-        {milestone.from > 0 && <> · {hourCount(milestone.from)} already behind you</>}
+        {milestone.from > 0 && <> · {hourCount(milestone.from)} done</>}
       </p>
 
       <div className="mt-5 overflow-x-auto app-scroll">
@@ -54,13 +53,11 @@ export default function NextMilestone({
       </div>
 
       <div className="mt-2 flex items-baseline justify-between gap-3">
-        <span className="font-mono text-[11px] tabular-nums text-muted-soft">
+        <span className="font-mono text-[11px] tabular-nums text-muted">
           {milestone.from}h
         </span>
         {unitLabel && (
-          <HandNote size={15} rotate={-1.5} color="var(--muted)">
-            each stroke is {unitLabel}
-          </HandNote>
+          <span className="text-[11.5px] text-muted">Each stroke is {unitLabel}</span>
         )}
         <span className="font-mono text-[11px] font-semibold tabular-nums text-ink">
           {milestone.to}h

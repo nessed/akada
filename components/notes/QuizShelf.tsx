@@ -28,7 +28,7 @@ export function quizTouched(quiz: Quiz) {
 export function quizStatus(quizzes: Quiz[]) {
   const untaken = quizzes.filter((q) => !q.attempts.length).length;
   const toMark = quizzes.filter((q) => q.attempts.length && !quizDone(q)).length;
-  return [untaken ? `${untaken} to take` : '', toMark ? `${toMark} waiting on your assistant` : ''].filter(Boolean).join(' · ');
+  return [untaken ? `${untaken} to take` : '', toMark ? `${toMark} not marked yet` : ''].filter(Boolean).join(' · ');
 }
 
 /**
@@ -70,7 +70,7 @@ export function QuizRow({ quiz, course, task, index, cursor, onDelete }: {
         </span>
       )}
       <span className="mins" title={last ? `Last mark, ${quiz.attempts.length} ${quiz.attempts.length === 1 ? 'attempt' : 'attempts'}` : undefined}>
-        {!last ? <em>new</em>
+        {!last ? <em>not taken</em>
           : tally && tally.pending ? <em>to mark</em>
             : mcq ? <>{last.score}/{last.total}</> : <>{tally?.score}/{tally?.possible}</>}
       </span>
@@ -94,19 +94,20 @@ export function NoQuizzesYet() {
   const claude = useClaudeSheet();
   return (
     <span className="standfirst">
-      none yet · Claude makes them and they land here ·{' '}
+      No quizzes yet.{' '}
       <button
         type="button"
         className="link"
         onClick={() =>
           claude.ask({
-            does: 'Claude makes a quiz on what you choose and sends it here, to take on this shelf.',
+            does: 'Claude makes a quiz on what you choose and sends it here for you to take.',
             prompt: quizPrompt(null),
           })
         }
       >
-        ask Claude for one
+        Ask Claude to make one
       </button>
+      .
     </span>
   );
 }

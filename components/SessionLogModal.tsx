@@ -219,29 +219,28 @@ export default function SessionLogModal({
             style={{ background: course.color }}
           />
           <p
-            className="eyebrow m-0"
-            style={{ color: course.color }}
+            className="eyebrow m-0 !text-ink-soft"
           >
             {course.code} · {course.name}
           </p>
         </div>
         <h3
           id="session-log-heading"
-          className="mt-2 mb-0 font-serif font-medium text-[26px] tracking-[-0.015em]"
+          className="mt-2 mb-0 font-serif font-medium text-[26px] text-ink tracking-[-0.015em]"
         >
-          Log this <span className="italic">session</span>?
+          Save this session?
         </h3>
         {notice && (
-          <div className="mt-1.5 font-serif text-[13.5px] italic leading-[1.5] text-ink-soft">{notice}</div>
+          <div className="mt-1.5 text-[13.5px] leading-[1.5] text-ink-soft">{notice}</div>
         )}
 
         <div className="mt-3.5 flex items-baseline gap-3">
           <span className="font-mono font-semibold tabular-nums text-[52px] leading-[0.95] tracking-[-0.03em] text-ink">
             {hoursPart > 0 && `${hoursPart}:`}
             {minutesPart}
-            <span className="text-muted-soft">:{secondsPart}</span>
+            <span className="text-muted">:{secondsPart}</span>
           </span>
-          <span className="font-serif italic text-[13px] text-muted">focused</span>
+          <span className="text-[13px] text-muted">focused</span>
         </div>
 
         {/* Rest, reported and never added in. The hours a course is credited
@@ -250,8 +249,8 @@ export default function SessionLogModal({
         {rest > 0 && (
           <div className="mt-1.5 flex items-baseline gap-2.5">
             <span className="font-mono tabular-nums text-[15px] text-muted">{restFace}</span>
-            <span className="font-serif italic text-[13px] text-muted-soft">
-              rest over {breakCount} {breakCount === 1 ? 'break' : 'breaks'}
+            <span className="text-[13px] text-muted">
+              break over {breakCount} {breakCount === 1 ? 'break' : 'breaks'}
             </span>
           </div>
         )}
@@ -275,10 +274,10 @@ export default function SessionLogModal({
           <ul className="mt-3.5 m-0 list-none space-y-1.5 p-0">
             {blockNotes.map((segment) => (
               <li key={segment.ordinal} className="flex items-baseline gap-2.5">
-                <span className="w-9 shrink-0 text-right font-mono tabular-nums text-[11px] text-muted-soft">
+                <span className="w-9 shrink-0 text-right font-mono tabular-nums text-[11px] text-muted">
                   {Math.max(1, Math.round(segment.seconds / 60))}m
                 </span>
-                <span className="font-serif italic text-[13px] leading-[1.45] text-ink-soft">
+                <span className="text-[13px] leading-[1.45] text-ink-soft">
                   {segment.note}
                 </span>
               </li>
@@ -302,11 +301,11 @@ export default function SessionLogModal({
                 color={course.color}
                 size={16}
               />
-              <span className="font-mono text-[10.5px] text-muted-soft">
+              <span className="font-mono text-[10.5px] text-muted">
                 {effect.tally.inked} / {MARKS_PER_PAGE}
               </span>
             </div>
-            <p className="m-0 mt-2 font-serif italic text-[13.5px] leading-[1.5] text-ink">
+            <p className="m-0 mt-2 text-[13.5px] leading-[1.5] text-ink">
               {effect.lines.join(' · ')}
               {effect.next && (
                 <span className="text-muted">
@@ -319,8 +318,8 @@ export default function SessionLogModal({
         )}
 
         {usualSeconds != null && (
-          <p className="m-0 mt-2 font-mono text-[11px] text-muted">
-            your {course.code} sessions usually{' '}
+          <p className="m-0 mt-2 text-[12px] text-muted">
+            Your {course.code} sessions are usually{' '}
             <span className="text-ink">{formatHM(usualSeconds)}</span>
             {' · '}this one <span className="text-ink">{formatHM(safeSeconds)}</span>
           </p>
@@ -365,7 +364,7 @@ export default function SessionLogModal({
           </span>
           <span className="hand-underline">Add a note</span>
           {!notesOpen && (note.trim() || keep.trim() || anyIn) && (
-            <span className="text-[12.5px] italic text-muted">· written</span>
+            <span className="text-[12.5px] text-muted">· written</span>
           )}
         </button>
 
@@ -380,8 +379,8 @@ export default function SessionLogModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={3}
-              placeholder="Optional reflection…"
-              className="w-full resize-none bg-paper border border-line rounded-[10px] p-3.5 text-[14px] font-serif italic text-ink leading-[1.5] outline-none focus:border-line-strong"
+              placeholder="For example: read chapter 4"
+              className="w-full resize-none bg-paper border border-line rounded-[10px] p-3.5 text-[14px] font-serif text-ink leading-[1.5] outline-none focus:border-line-strong"
             />
           </div>
 
@@ -398,7 +397,7 @@ export default function SessionLogModal({
                       type="button"
                       aria-pressed={taken}
                       onClick={() => toggleSuggestion(line)}
-                      className={`inline-flex min-h-[28px] items-baseline gap-1.5 bg-transparent px-0.5 text-left font-serif text-[13px] italic leading-[1.4] transition-colors ${
+                      className={`inline-flex min-h-[28px] items-baseline gap-1.5 bg-transparent px-0.5 text-left text-[13px] leading-[1.4] transition-colors ${
                         taken ? 'hl-swipe text-ink' : 'text-muted hover:text-ink'
                       }`}
                       style={
@@ -407,7 +406,7 @@ export default function SessionLogModal({
                           : undefined
                       }
                     >
-                      <span aria-hidden className="not-italic text-muted-soft">{taken ? '✓' : '+'}</span>
+                      <span aria-hidden className="not-italic text-muted">{taken ? '✓' : '+'}</span>
                       {line}
                     </button>
                   </li>
@@ -426,7 +425,7 @@ export default function SessionLogModal({
                   aria-pressed={active}
                   onClick={() => toggleTag(tag)}
                   className={`inline-flex min-h-[30px] items-center bg-transparent px-0.5 font-serif text-[13px] transition-colors ${
-                    active ? 'hl-swipe text-ink' : 'text-muted-soft'
+                    active ? 'hl-swipe text-ink' : 'text-muted'
                   }`}
                   style={
                     active
@@ -447,7 +446,7 @@ export default function SessionLogModal({
               second box: most sittings leave it empty and that is fine. */}
           <div className="mt-4">
             <label htmlFor="session-log-keep" className="eyebrow m-0 mb-1.5 block">
-              Worth keeping?
+              Ask me later
             </label>
             <input
               id="session-log-keep"
@@ -455,8 +454,8 @@ export default function SessionLogModal({
               value={keep}
               onChange={(e) => setKeep(e.target.value)}
               maxLength={300}
-              placeholder="one thing from this, to be asked about from memory later"
-              className="hand-underline w-full bg-transparent font-serif text-[14px] italic leading-[1.5] text-ink outline-none placeholder:text-muted-soft"
+              placeholder="Something you want to remember"
+              className="hand-underline w-full bg-transparent font-serif text-[14px] leading-[1.5] text-ink outline-none placeholder:text-muted"
             />
           </div>
 
@@ -479,7 +478,7 @@ export default function SessionLogModal({
                 aria-describedby="session-log-score-problem"
                 placeholder="–"
                 aria-label="What a practice paper in this session scored"
-                className="hand-underline w-12 bg-transparent text-center font-mono text-[14px] tabular-nums text-ink outline-none placeholder:text-muted-soft"
+                className="hand-underline w-12 bg-transparent text-center font-mono text-[14px] tabular-nums text-ink outline-none placeholder:text-muted"
               />
               <span aria-hidden className="font-mono text-[13px] text-muted">/</span>
               <input
@@ -491,10 +490,10 @@ export default function SessionLogModal({
                 aria-describedby="session-log-score-problem"
                 placeholder="–"
                 aria-label="Out of"
-                className="hand-underline w-12 bg-transparent text-center font-mono text-[14px] tabular-nums text-ink outline-none placeholder:text-muted-soft"
+                className="hand-underline w-12 bg-transparent text-center font-mono text-[14px] tabular-nums text-ink outline-none placeholder:text-muted"
               />
-              <span className="font-serif text-[13px] italic text-muted-soft">
-                on a practice paper, if this was one
+              <span className="text-[13px] text-muted">
+                for a practice paper
               </span>
             </p>
             {/* Always there and usually empty, so a screen reader hears the
@@ -502,16 +501,16 @@ export default function SessionLogModal({
             <p
               id="session-log-score-problem"
               aria-live="polite"
-              className={`m-0 font-serif text-[12.5px] italic text-muted ${scoreProblem ? 'mt-1.5' : ''}`}
+              className={`m-0 text-[12.5px] text-muted ${scoreProblem ? 'mt-1.5' : ''}`}
             >
-              {scoreProblem ? 'That does not read as a score out of something, so it will not be kept.' : ''}
+              {scoreProblem ? 'Write the score and the total, for example 14 out of 20.' : ''}
             </p>
           </div>
           </div>
         )}
 
         {errorMessage && (
-          <p role="alert" className="mt-3 mb-0 text-[12px] leading-[1.45] text-priority font-serif italic">
+          <p role="alert" className="mt-3 mb-0 text-[12px] leading-[1.45] text-priority">
             {errorMessage}
           </p>
         )}

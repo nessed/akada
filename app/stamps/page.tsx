@@ -5,7 +5,6 @@ import { useTerm } from '@/lib/use-term';
 import Link from 'next/link';
 import PageShell from '@/components/PageShell';
 import PageLoading from '@/components/PageLoading';
-import HandNote from '@/components/notebook/HandNote';
 import Stamp from '@/components/notebook/Stamp';
 import CoursePageRow from '@/components/progression/CoursePage';
 import ImpressionSheet from '@/components/progression/ImpressionSheet';
@@ -80,7 +79,7 @@ export default function RecordPage() {
   if (isLoading || !progression) {
     return (
       <PageShell wide>
-        <PageLoading compact label="Loading your record" className="mb-6">
+        <PageLoading compact label="Loading" className="mb-6">
           {/* The shape of the page being set, not a grid of grey boxes. */}
           <div className="opacity-30" aria-hidden>
             <div className="mb-3 h-2 w-24 rounded-full bg-line" />
@@ -117,11 +116,11 @@ export default function RecordPage() {
       <header className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <p className="m-0 font-serif text-[13.5px] italic text-muted">
+            <p className="m-0 text-[13.5px] text-muted">
               {bound === 0
-                ? 'no pages bound yet'
-                : `${bound} ${bound === 1 ? 'page' : 'pages'} bound`}
-              {` · ${struck} ${struck === 1 ? 'impression' : 'impressions'} struck`}
+                ? 'No full pages yet'
+                : `${bound} ${bound === 1 ? 'full page' : 'full pages'}`}
+              {` · ${struck} ${struck === 1 ? 'stamp' : 'stamps'}`}
             </p>
             {progress && (
               <Stamp>
@@ -130,7 +129,7 @@ export default function RecordPage() {
             )}
           </div>
           <h1 className="m-0 mt-2 font-serif text-[32px] font-medium leading-[1.05] tracking-[-0.025em] md:text-[36px]">
-            The <span className="italic">record</span>
+            Record
           </h1>
           {(landed.length > 0 || next) && <NextLine landed={landed} next={next} />}
         </div>
@@ -142,16 +141,16 @@ export default function RecordPage() {
             {runs.current}
           </span>
           <p className="m-0 mt-1 text-[12px] text-muted">
-            {runs.current === 1 ? 'week' : 'weeks'} running
+            {runs.current === 1 ? 'week' : 'weeks'} in a row
           </p>
           {runs.best > 0 && (
-            <HandNote className="animate-settle mt-1.5" size={18} rotate={-2.5}>
+            <p className="m-0 mt-1 text-[12px] text-muted">
               {runs.current >= runs.best
                 ? runs.current === 0
-                  ? 'this week starts one'
-                  : 'your longest yet'
-                : `best is ${runs.best}`}
-            </HandNote>
+                  ? 'study this week to start'
+                  : 'your longest so far'
+                : `your longest is ${runs.best}`}
+            </p>
           )}
         </div>
       </header>
@@ -161,19 +160,19 @@ export default function RecordPage() {
         className="mb-[var(--density-gap)] py-3.5"
         style={{ borderTop: '1.5px solid var(--ink)', borderBottom: '1px solid var(--line)' }}
       >
-        <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 font-serif text-[13px] italic text-muted">
+        <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[13px] text-muted">
           <span>
-            <Figure>{marks}</Figure> {marks === 1 ? 'tally' : 'tallies'} inked
+            <Figure>{marks}</Figure> {marks === 1 ? 'tally' : 'tallies'}
           </span>
           <span>
-            <Figure>{bound}</Figure> {bound === 1 ? 'page' : 'pages'} bound
+            <Figure>{bound}</Figure> {bound === 1 ? 'full page' : 'full pages'}
           </span>
           <span>
-            best run <Figure>{runs.best}</Figure> {runs.best === 1 ? 'week' : 'weeks'}
+            longest <Figure>{runs.best}</Figure> {runs.best === 1 ? 'week' : 'weeks'} in a row
           </span>
           {runs.grace > 0 && (
             <span>
-              <Figure>{runs.grace}</Figure> margin {runs.grace === 1 ? 'day' : 'days'} banked
+              <Figure>{runs.grace}</Figure> {runs.grace === 1 ? 'day' : 'days'} off saved
             </span>
           )}
         </p>
@@ -195,8 +194,8 @@ export default function RecordPage() {
 
       {empty && (
         <div className="deckle mb-[var(--density-gap)] border border-dashed border-line-strong px-[var(--density-gutter)] py-6 text-center">
-          <p className="m-0 font-serif text-[16px] italic text-ink-soft">
-            The record starts with the first sitting you log.
+          <p className="m-0 font-serif text-[16px] text-ink-soft">
+            Your tallies will show here after your first session.
           </p>
           <Link
             href="/dashboard"
@@ -212,16 +211,16 @@ export default function RecordPage() {
           <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="m-0 font-serif text-[20px] font-medium">Course pages</h2>
-              <span className="font-serif text-[12.5px] italic text-muted">
-                {MARKS_PER_PAGE} tallies, about{' '}
-                {Math.round((MARKS_PER_PAGE * MARK_SECONDS) / 3600)} hours, binds a page
+              <span className="text-[12.5px] text-muted">
+                {MARKS_PER_PAGE} tallies fill a page, about{' '}
+                {Math.round((MARKS_PER_PAGE * MARK_SECONDS) / 3600)} hours
               </span>
             </div>
 
             {courses.length === 0 ? (
               <div className="my-4 rounded-[10px] border border-dashed border-line px-4 py-8 text-center">
-                <p className="m-0 font-serif text-[14px] italic text-muted-soft">
-                  Add a course and its first page opens.
+                <p className="m-0 font-serif text-[14px] text-muted">
+                  Add a course to see it here.
                 </p>
               </div>
             ) : (
@@ -244,9 +243,9 @@ export default function RecordPage() {
             )}
 
             {progression.taperedToday && (
-              <p className="m-0 mb-3 mt-1 border-t border-line pt-3 font-serif text-[12.5px] italic leading-[1.6] text-muted">
-                Today is long enough that the pages have stopped counting it at full rate. Stats,
-                the heatmap and every export still show every hour you logged.
+              <p className="m-0 mb-3 mt-1 border-t border-line pt-3 text-[12.5px] leading-[1.6] text-muted">
+                You have studied a lot today, so tallies now come more slowly. Stats still shows
+                every hour.
               </p>
             )}
 
@@ -258,14 +257,14 @@ export default function RecordPage() {
           <RunPanel runs={runs} shape={progression.weekShape} />
           {reach.length > 0 && (
             <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
-              <h2 className="m-0 font-serif text-[20px] font-medium">Within reach</h2>
+              <h2 className="m-0 font-serif text-[20px] font-medium">Next tallies and stamps</h2>
               <ul className="m-0 mt-1 list-none p-0">
                 {reach.map((c, i) => (
                   <li
                     key={c.id}
                     className="flex items-baseline gap-3 border-b border-dashed border-line py-3 last:border-0"
                   >
-                    <span className="w-3 shrink-0 font-mono text-[11px] text-muted-soft">
+                    <span className="w-3 shrink-0 font-mono text-[11px] text-muted">
                       {i + 1}
                     </span>
                     <span
@@ -301,9 +300,9 @@ export default function RecordPage() {
 
       <section className="mt-10">
         <div className="mb-4 flex items-baseline justify-between gap-3 px-1">
-          <h2 className="m-0 font-serif text-[20px] font-medium">Impressions</h2>
-          <span className="font-serif text-[12.5px] italic text-muted">
-            <Figure>{struck}</Figure> struck so far
+          <h2 className="m-0 font-serif text-[20px] font-medium">Stamps</h2>
+          <span className="text-[12.5px] text-muted">
+            <Figure>{struck}</Figure> so far
           </span>
         </div>
 
@@ -345,7 +344,7 @@ function SinceLastLooked({
       figure: `+${totalMarks}`,
       text: (
         <>
-          {totalMarks === 1 ? 'tally inked' : 'tallies inked'}
+          {totalMarks === 1 ? 'tally' : 'tallies'}
           {news.marks.length > 0 && (
             <span className="text-muted">
               {' · '}
@@ -364,7 +363,7 @@ function SinceLastLooked({
       figure: `+${b.n}`,
       text: (
         <>
-          {b.n === 1 ? 'page bound' : 'pages bound'} on{' '}
+          {b.n === 1 ? 'page filled' : 'pages filled'} on{' '}
           <span className="text-ink">{byCourse.get(b.courseId)?.code ?? 'a course'}</span>
         </>
       ),
@@ -380,8 +379,8 @@ function SinceLastLooked({
       figure: rung !== undefined ? ladder.format(rung) : `+${n}`,
       text: (
         <>
-          struck on <span className="text-ink">{ladder.name}</span>
-          {n > 1 && <span className="text-muted"> · {n} rungs</span>}
+          new stamp: <span className="text-ink">{ladder.name}</span>
+          {n > 1 && <span className="text-muted"> · {n} steps</span>}
         </>
       ),
     });
@@ -390,21 +389,19 @@ function SinceLastLooked({
     rows.push({
       key: 'run',
       figure: `+${news.run}`,
-      text: <>{news.run === 1 ? 'week added to the run' : 'weeks added to the run'}</>,
+      text: <>{news.run === 1 ? 'more week in a row' : 'more weeks in a row'}</>,
     });
   }
 
   return (
     <section
       className="deckle relative mb-[var(--density-gap)] border border-line-strong bg-paper px-[var(--density-gutter)] pt-6 pb-3"
-      aria-label="Since you last looked"
+      aria-label="Since your last visit"
     >
       <span aria-hidden className="tape" style={{ top: -9, left: 28 }} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <HandNote size={22} rotate={-1.5}>
-          since you last looked
-        </HandNote>
-        <span className="font-serif text-[12.5px] italic text-muted">{ago(news.since)}</span>
+        <h2 className="m-0 font-serif text-[18px] font-medium">Since your last visit</h2>
+        <span className="text-[12.5px] text-muted">{ago(news.since)}</span>
       </div>
       <ul className="m-0 mt-2 grid list-none gap-x-10 p-0 md:grid-cols-2">
         {rows.map((row) => (
@@ -442,7 +439,7 @@ function ago(iso: string): string {
 function NextLine({ landed, next }: { landed: string[]; next: string | null }) {
   return (
     <p className="m-0 mt-3 flex items-baseline gap-2.5 text-[13px] leading-[1.5] text-ink-soft">
-      <span aria-hidden className="translate-y-[1px] text-muted-soft">
+      <span aria-hidden className="translate-y-[1px] text-muted">
         <svg width="11" height="12" viewBox="0 0 11 12" fill="none">
           <path
             d="M1.6 1.4v9.2M4.2 1.2v9.4M6.8 1.5v9.1M9.6 1.1L1 10.9"

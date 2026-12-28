@@ -34,8 +34,8 @@ export default function CourseBalance({
 
   if (sorted.length === 0) {
     return (
-      <p className="m-0 py-3 font-serif text-[13px] italic text-muted-soft">
-        Add a course and it is weighed here.
+      <p className="m-0 py-3 text-[13px] text-muted">
+        Add a course to see it here.
       </p>
     );
   }
@@ -81,16 +81,16 @@ export default function CourseBalance({
                     />
                   )}
                 </span>
-                <span className="mt-1 flex flex-wrap gap-x-3 font-serif text-[11.5px] italic text-muted">
+                <span className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] text-muted">
                   {spanGoal > 0 && (
                     <span>
-                      asks <span className="font-mono not-italic text-ink-soft">{formatHM(spanGoal)}</span>
+                      goal <span className="font-mono not-italic text-ink-soft">{formatHM(spanGoal)}</span>
                     </span>
                   )}
                   {s.sittings > 0 && (
                     <span>
                       <span className="font-mono not-italic text-ink-soft">{s.sittings}</span>{' '}
-                      {s.sittings === 1 ? 'sitting' : 'sittings'}
+                      {s.sittings === 1 ? 'session' : 'sessions'}
                       {s.medianSitting > 0 && (
                         <>
                           , usually <span className="font-mono not-italic text-ink-soft">{formatHM(s.medianSitting)}</span>
@@ -99,7 +99,7 @@ export default function CourseBalance({
                     </span>
                   )}
                   <span className={since !== null && since >= 7 ? 'text-warn' : undefined}>
-                    {since === null ? 'never sat' : since === 0 ? 'sat today' : since === 1 ? 'sat yesterday' : `last sat ${since}d ago`}
+                    {since === null ? 'not studied yet' : since === 0 ? 'studied today' : since === 1 ? 'studied yesterday' : `last studied ${since} days ago`}
                   </span>
                 </span>
               </span>

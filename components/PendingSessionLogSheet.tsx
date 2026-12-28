@@ -164,7 +164,7 @@ export default function PendingSessionLogSheet() {
 
   useEffect(() => {
     if (pendingLog && !coursesLoading && courses.length > 0 && !course) {
-      announceEnded('That sitting was for a course that no longer exists, so it was cleared.');
+      announceEnded('That course was deleted, so the session was cleared.');
       clearPendingLog();
     }
   }, [clearPendingLog, course, courses.length, coursesLoading, pendingLog]);
@@ -210,7 +210,7 @@ export default function PendingSessionLogSheet() {
       // score is not, which is said once rather than left to vanish from the
       // list a moment after it was typed.
       if (practice && saved && saved.score == null) {
-        notify('Saved, without the score. Run the latest supabase/schema.sql once to keep practice scores.');
+        notify('Session saved, but the score was not saved.');
       }
       // The session is what must not be lost, so it is written first and a
       // failure to tick the task off afterwards does not undo it.
@@ -233,7 +233,7 @@ export default function PendingSessionLogSheet() {
           await keepLine(pendingLog.courseId, keep, 'note');
         } catch (error) {
           console.error('Failed to keep the line:', error);
-          notify(error instanceof Error ? error.message : 'The line to keep did not save.');
+          notify(error instanceof Error ? error.message : 'Session saved, but your question for later was not saved.');
         }
       }
       setOpen(false);
@@ -276,9 +276,9 @@ export default function PendingSessionLogSheet() {
               <button
                 type="button"
                 onClick={() => setPictureOpen(true)}
-                className="hand-underline mt-2 bg-transparent px-0.5 font-serif text-[13px] italic text-ink-soft"
+                className="hand-underline mt-2 bg-transparent px-0.5 text-[13px] text-ink-soft"
               >
-                keep the picture of this sitting
+                Save a picture of this session
               </button>
             </>
           ) : null
@@ -319,7 +319,7 @@ export default function PendingSessionLogSheet() {
             tzOffset: new Date().getTimezoneOffset(),
           }}
           night={darkMode}
-          name={`akada-sitting-${pendingLog.date || isoDate()}`}
+          name={`akada-session-${pendingLog.date || isoDate()}`}
         />
       )}
     </>
@@ -373,13 +373,13 @@ function LogNotice({
 
   const why =
     log.recoveryReason === 'away'
-      ? `The timer on ${courseCode} was left running while the page was closed, so it stopped where it was last open.`
+      ? `The page was closed while the ${courseCode} timer was running, so it stopped when you last had it open.`
       : log.recoveryReason === 'break'
-        ? `The break hit its 45 minute limit, so the ${courseCode} sitting was closed there. Time on break is kept apart and never counted as study.`
+        ? `The break reached 45 minutes, so the ${courseCode} session ended. Breaks are not added to your study hours.`
         : log.recoveryReason === 'max'
           ? `The ${courseCode} session reached the 18 hour limit and stopped there.`
           : log.recoveryReason === 'pause'
-            ? `The ${courseCode} session sat paused for over two hours, so it was closed where the pause began. Nothing paused was counted.`
+            ? `The ${courseCode} timer was paused for over two hours, so the session ended where the pause began.`
             : `You stopped a ${full} session on ${courseCode} and haven't saved it.`;
 
   // Anything over four hours is asked about, however it ended.

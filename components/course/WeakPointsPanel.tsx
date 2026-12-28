@@ -7,6 +7,9 @@ import { useNotice } from '@/components/Notice';
 import { deleteWeakPointOptimistic, setWeakPointStatusOptimistic, useNotes, useQuizzes, useTasks, useWeakPoints } from '@/lib/data-hooks';
 import { groupBySection, rankWeakPoints } from '@/lib/weak-points';
 
+/** How many weak points show before the rest fold away. */
+const FOLDED = 3;
+
 /**
  * What this course keeps going wrong, as the assistant found it marking
  * quizzes: open ones grouped by section, most often missed first, each with
@@ -17,6 +20,7 @@ import { groupBySection, rankWeakPoints } from '@/lib/weak-points';
 export default function WeakPointsPanel({ course }: { course: Course }) {
   const { weakPoints, loaded, available } = useWeakPoints();
   const [showFixed, setShowFixed] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const mine = useMemo(() => weakPoints.filter((w) => w.courseId === course.id), [weakPoints, course.id]);
   const open = useMemo(() => groupBySection(mine.filter((w) => w.status === 'open')), [mine]);
@@ -25,6 +29,13 @@ export default function WeakPointsPanel({ course }: { course: Course }) {
     [mine],
   );
   const openCount = mine.length - fixed.length;
+  // The three worst, until the reader asks for the rest.
+  let room = showAll ? Infinity : FOLDED;
+  const shown = open.flatMap(({ section, items }) => {
+    const taken = items.slice(0, room);
+    room -= taken.length;
+    return taken.length > 0 ? [{ section, items: taken }] : [];
+  });
 
   // Nothing to show until Claude has recorded something for this course: an
   // empty panel explaining a feature is one more section on a page already
@@ -45,21 +56,31 @@ export default function WeakPointsPanel({ course }: { course: Course }) {
             onClick={() => setShowFixed((current) => !current)}
             className="-my-3 -mr-2.5 h-10 rounded-[10px] px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-bg-tint hover:text-ink"
           >
-            {showFixed ? 'Hide' : 'Fixed'} {fixed.length}
+            {showFixed ? 'Hide fixed' : 'Show fixed'} {fixed.length}
           </button>
         )}
       </div>
 
       {(
         <div className="-mx-4">
-          {open.map(({ section, items }) => (
+          {shown.map(({ section, items }) => (
             <div key={section || 'none'}>
               <p className="eyebrow m-0 px-4 pb-1 pt-3 text-muted">{section ? `§ ${section}` : 'No section'}</p>
               {items.map((point) => <WeakPointRow key={point.id} point={point} />)}
             </div>
           ))}
+          {openCount > FOLDED && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((current) => !current)}
+              className="flex h-11 w-full items-center justify-center border-t border-line-soft text-[12px] text-muted transition-colors hover:text-ink"
+            >
+              {showAll ? 'Fewer' : `${openCount - FOLDED} more`}
+            </button>
+          )}
           {openCount === 0 && (
-            <p className="m-0 px-4 py-3 font-serif text-[13.5px] italic text-muted">Nothing open. Every one of them has been fixed.</p>
+            <p className="m-0 px-4 py-3 text-[13.5px] text-muted">All fixed.</p>
           )}
           {showFixed && (
             <div className="mt-2">
@@ -130,7 +151,7 @@ function WeakPointRow({ point }: { point: WeakPoint }) {
           {point.summary}
         </span>
         {(point.confusion || point.pageRef || source) && (
-          <span className="mt-0.5 block font-serif text-[12.5px] italic leading-[1.5] text-muted">
+          <span className="mt-0.5 block text-[12.5px] leading-[1.5] text-muted">
             {[
               point.confusion && <span key="c">{point.confusion}</span>,
               point.pageRef && <span key="p">{point.pageRef}</span>,
@@ -154,11 +175,11 @@ function WeakPointRow({ point }: { point: WeakPoint }) {
         onClick={remove}
         disabled={busy}
         title={confirming ? 'Tap again to delete it for good' : 'Delete it, it should not be here'}
-        className={`h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 font-serif text-[12px] italic transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 ${
-          confirming ? 'text-prioritySoft' : 'text-muted-soft md:mouse:opacity-0 md:group-hover:opacity-100'
+        className={`h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 text-[12px] transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 ${
+          confirming ? 'text-prioritySoft' : 'text-muted md:mouse:opacity-0 md:group-hover:opacity-100'
         }`}
       >
-        {confirming ? 'delete it?' : 'delete'}
+        {confirming ? 'Tap again' : 'Delete'}
       </button>
       <button
         type="button"
@@ -166,9 +187,9 @@ function WeakPointRow({ point }: { point: WeakPoint }) {
         disabled={busy}
         aria-pressed={isFixed}
         title={isFixed ? 'Put it back on the list' : 'You get this right now'}
-        className="h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 font-serif text-[12px] italic text-muted-soft transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 md:mouse:opacity-0 md:group-hover:opacity-100"
+        className="h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 text-[12px] text-muted transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 md:mouse:opacity-0 md:group-hover:opacity-100"
       >
-        {isFixed ? 'reopen' : 'fixed'}
+        {isFixed ? 'Reopen' : 'Fixed'}
       </button>
     </div>
   );

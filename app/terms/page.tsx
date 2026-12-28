@@ -85,7 +85,7 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <p className="mt-10 mb-0 font-serif text-[13px] italic text-muted">
+      <p className="mt-10 mb-0 text-[13px] text-muted">
         <Link className="hand-underline" href="/privacy">
           Privacy
         </Link>{' '}

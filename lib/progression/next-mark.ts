@@ -205,7 +205,7 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
         id: `page:${course.id}`,
         kind: 'course-page',
         courseId: course.id,
-        line: `${minutesLabel(record.toNextMark)} binds this page of ${course.code}`,
+        line: `${minutesLabel(record.toNextMark)} more fills this page of ${course.code}`,
         remaining: record.toNextMark,
       });
     } else {
@@ -219,8 +219,8 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
         courseId: course.id,
         line:
           record.marks === 0
-            ? `${minutesLabel(record.toNextMark)} to the first tally on ${course.code}`
-            : `${minutesLabel(record.toNextMark)} to the next tally on ${course.code}`,
+            ? `${minutesLabel(record.toNextMark)} more for the first ${course.code} tally`
+            : `${minutesLabel(record.toNextMark)} more for the next ${course.code} tally`,
         remaining: record.toNextMark,
       });
     }
@@ -230,7 +230,7 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
         id: `untouched:${course.id}`,
         kind: 'untouched-course',
         courseId: course.id,
-        line: `${minutesLabel(COURSE_WEEK_SECONDS)} puts ${course.code} on this week`,
+        line: `Study ${course.code} for ${minutesLabel(COURSE_WEEK_SECONDS)} to count it this week`,
         remaining: COURSE_WEEK_SECONDS,
       });
     } else if (course.weeklyGoalHours > 0) {
@@ -240,7 +240,7 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
           id: `week:${course.id}`,
           kind: 'week-goal',
           courseId: course.id,
-          line: `${minutesLabel(left)} to the week on ${course.code}`,
+          line: `${minutesLabel(left)} more meets the ${course.code} goal this week`,
           remaining: left,
         });
       }
@@ -262,8 +262,8 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
       courseId: null,
       line:
         runCurrent > 0
-          ? `${minutesLabel(todayShort)} makes it ${runCurrent + 1} weeks running`
-          : `${minutesLabel(todayShort)} makes this week count`,
+          ? `${minutesLabel(todayShort)} more makes ${runCurrent + 1} weeks in a row`
+          : `${minutesLabel(todayShort)} more makes this week count`,
       remaining: todayShort,
     });
   } else if (todayShort > 0) {
@@ -271,7 +271,7 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
       id: 'day',
       kind: 'day-threshold',
       courseId: null,
-      line: `${minutesLabel(todayShort)} until today counts`,
+      line: `${minutesLabel(todayShort)} more and today counts`,
       remaining: todayShort,
     });
   }

@@ -70,16 +70,15 @@ export default function WeeklyGoalSlider({
         />
         <output
           aria-hidden
-          className="w-14 text-right font-mono text-sm font-semibold tabular-nums"
-          style={{ color: reading.color }}
+          className="w-14 text-right font-mono text-sm font-semibold tabular-nums text-ink"
         >
           {hours}<span className="ml-1 font-normal text-muted">h</span>
         </output>
       </div>
-      {/* One word, in the colour of the reading. It used to spell out
+      {/* One word; the slider wears its colour. It used to spell out
           "below the 8h guide for this 4-credit course", which is the
           interface reading the slider back to the person holding it. */}
-      <p className="eyebrow mt-2 mb-0" style={{ color: reading.color }}>
+      <p className="eyebrow mt-2 mb-0">
         {reading.label}
       </p>
     </div>

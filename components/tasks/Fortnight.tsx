@@ -145,7 +145,7 @@ function Column({
       }`}
     >
       <span
-        className={`eyebrow block truncate text-[9.5px] tracking-[0.12em] ${
+        className={`eyebrow block truncate text-[11px] ${
           tone === 'late' ? 'text-warn' : tone === 'today' ? 'text-ink' : ''
         }`}
       >
@@ -154,12 +154,12 @@ function Column({
       <span className="mt-0.5 flex items-baseline gap-1">
         <span
           className={`tnum font-mono text-[18px] leading-none ${
-            tone === 'late' ? 'text-warn' : empty ? 'text-muted-soft' : 'text-ink'
+            tone === 'late' ? 'text-warn' : empty ? 'text-muted' : 'text-ink'
           } ${tone === 'today' ? 'hl-swipe' : ''}`}
         >
           {date}
         </span>
-        {month && <span className="eyebrow text-[9px] tracking-[0.1em]">{month}</span>}
+        {month && <span className="eyebrow text-[10.5px]">{month}</span>}
       </span>
 
       {/* Exams first, as rings: the thing on a day that most changes what

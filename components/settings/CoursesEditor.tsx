@@ -150,8 +150,8 @@ export default function CoursesEditor({
       if (timerCourseId && removed.some((course) => course.id === timerCourseId)) {
         setError(
           active
-            ? 'Stop or discard the active timer before deleting that course.'
-            : 'Save or discard the pending timer log before deleting that course.',
+            ? 'The timer is running on that course. Stop it first.'
+            : 'A session on that course is not saved yet. Save or discard it first.',
         );
         return false;
       }
@@ -185,7 +185,7 @@ export default function CoursesEditor({
         await updateCourseOptimistic(d.id, payload);
       }
       if (orderFailed) {
-        setError('Everything else saved. The order did not.');
+        setError('Saved, but the new order was not saved.');
         return false;
       }
       return true;
@@ -229,8 +229,7 @@ export default function CoursesEditor({
           onChange={(e) => update(i, { code: e.target.value.toUpperCase() })}
           placeholder="CODE"
           aria-label="Course code"
-          className="eyebrow w-[84px] border-0 border-b border-line bg-transparent px-0.5 py-1 outline-none"
-          style={{ color: c.color }}
+          className="eyebrow w-[84px] border-0 border-b border-line bg-transparent px-0.5 py-1 !text-ink outline-none"
         />
         <input
           value={c.name}
@@ -264,9 +263,9 @@ export default function CoursesEditor({
           type="button"
           onClick={() => remove(i)}
           disabled={drafts.length === 1}
-          className="font-serif text-[11px] italic text-muted-soft disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-[11px] text-muted disabled:cursor-not-allowed disabled:opacity-50"
         >
-          remove
+          Remove
         </button>
       </div>
 
@@ -305,8 +304,8 @@ export default function CoursesEditor({
         )}
 
         {drafts.length === 0 && (
-          <p className="py-6 text-center font-serif text-[13px] italic text-muted-soft">
-            Nothing on the list yet.
+          <p className="py-6 text-center text-[13px] text-muted">
+            No courses yet.
           </p>
         )}
 
@@ -324,7 +323,7 @@ export default function CoursesEditor({
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-center font-serif text-[12px] italic text-priority">
+        <p role="alert" className="mt-3 text-center text-[12px] text-priority">
           {error}
         </p>
       )}

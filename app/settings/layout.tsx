@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Settings',
-  description: 'Goals, term, courses and how the app looks.',
+  description: 'Goals, semester, courses and how the app looks.',
   robots: { index: false, follow: false },
 };
 

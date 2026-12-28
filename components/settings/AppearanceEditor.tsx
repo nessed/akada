@@ -22,7 +22,7 @@ const PAPER_OPTIONS: { v: PaperTone; l: string; note?: string }[] = [
   { v: 'paper', l: 'Paper' },
   { v: 'stone', l: 'Stone' },
   { v: 'white', l: 'White' },
-  { v: 'night', l: 'Night', note: 'the same page, under a lamp' },
+  { v: 'night', l: 'Night', note: 'Dark' },
 ];
 
 const FONT_OPTIONS: { v: HeadingFont; l: string; family: string }[] = [
@@ -118,7 +118,7 @@ export default function AppearanceEditor({
                     {option.l}
                   </span>
                   {option.note && (
-                    <span className="truncate text-[11px] italic text-muted-soft">
+                    <span className="truncate text-[11px] text-muted">
                       {option.note}
                     </span>
                   )}
@@ -173,7 +173,7 @@ export default function AppearanceEditor({
                 className="flex-1 px-2 py-3.5"
               >
                 <span
-                  className={`block text-[19px] italic ${selected ? 'text-ink' : 'text-ink-soft'}`}
+                  className={`block text-[19px] ${selected ? 'text-ink' : 'text-ink-soft'}`}
                   style={{ fontFamily: option.family }}
                 >
                   Aa

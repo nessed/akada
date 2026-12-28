@@ -83,7 +83,7 @@ export function ComingPanel({
       <div className="flex items-baseline justify-between pb-1.5">
         <p className="eyebrow m-0 text-ink-soft">Coming</p>
         {coming.length > 0 && (
-          <span className="font-serif text-[12.5px] italic text-muted">
+          <span className="text-[12.5px] text-muted">
             next {coming.length === 1 ? 'one' : coming.length}
           </span>
         )}
@@ -121,7 +121,7 @@ export function ComingPanel({
                 days <= 2 ? 'text-warn' : 'text-ink'
               }`}
             >
-              {task.dueDate ? Number(task.dueDate.slice(8, 10)) : '—'}
+              {task.dueDate ? Number(task.dueDate.slice(8, 10)) : ''}
             </span>
             {/* Past a week out a weekday and a number is three possible
                 months, so the month is said. */}
@@ -139,15 +139,15 @@ export function ComingPanel({
                   style={{ ['--c' as string]: course.color }}
                 />
               )}
-              {course?.code ?? '—'}
+              {course?.code ?? 'No course'}
               {task.kind === 'exam' && (
-                <span className="ml-2 rounded-[4px] bg-warnTint px-1.5 py-[3px] text-warn">exam</span>
+                <span className="ml-2 rounded-[4px] bg-warnTint px-1.5 py-[3px] text-warn">Exam {countdown(days)}</span>
               )}
               {(task.weight ?? 0) > 0 && (
                 <span className="ml-1.5 text-muted">worth {Math.round(task.weight as number)}%</span>
               )}
             </span>
-            <span className="mt-1 block truncate text-[14px] text-ink">{task.title}</span>
+            <span className={`mt-1 block truncate text-[14px] text-ink ${task.kind === 'exam' ? 'font-semibold' : ''}`}>{task.title}</span>
             {standing && course && (
               <span
                 className="mt-1.5 flex items-center gap-2"
@@ -166,19 +166,24 @@ export function ComingPanel({
 
       {pages > 0 && (
         <p
-          className={`m-0 font-serif text-[13px] italic leading-[1.5] text-muted ${
+          className={`m-0 text-[13px] leading-[1.5] text-muted ${
             coming.length > 0 ? 'mt-3.5 border-t border-line-soft pt-3.5' : 'mt-3'
           }`}
         >
-          {pages} pages of reading still open across {paged}{' '}
-          {paged === 1 ? 'reading' : 'readings'}
-          {unpaged > 0 && <>, and {unpaged} without a page count</>}, about{' '}
-          {formatHM(Math.round((pages / rate) * 3600))} at{' '}
-          {pace.measured ? 'your' : 'the usual'} {rate} pages an hour.
+          {pages} pages left to read in {paged} {paged === 1 ? 'reading' : 'readings'}, about{' '}
+          {formatHM(Math.round((pages / rate) * 3600))}
+          {pace.measured ? ' at your speed' : ''}.
+          {unpaged > 0 && <> {unpaged} more {unpaged === 1 ? 'has' : 'have'} no page count.</>}
         </p>
       )}
     </section>
   );
+}
+
+/** "today", "tomorrow" or "in 12 days", said after the word Exam. */
+function countdown(days: number): string {
+  if (days <= 0) return 'today';
+  return days === 1 ? 'tomorrow' : `in ${days} days`;
 }
 
 function weekday(date: string | null): string {
@@ -230,7 +235,7 @@ export function TodayHours({
       <div className="flex items-baseline justify-between">
         <p className="eyebrow m-0 text-ink-soft">Today</p>
         {goalHours > 0 && (
-          <span className="font-serif text-[12.5px] italic text-muted">
+          <span className="text-[12.5px] text-muted">
             of <span className="font-mono text-[11px] not-italic tabular-nums">{goalHours}h</span>
           </span>
         )}
@@ -413,13 +418,13 @@ function DayLedger({
         ))}
       </div>
       {unplacedSeconds >= 60 && (
-        <p className="m-0 mt-2.5 font-serif text-[12.5px] italic leading-snug text-muted">
+        <p className="m-0 mt-2.5 text-[12.5px] leading-snug text-muted">
           <span className="font-mono not-italic tabular-nums text-ink-soft">{formatHM(unplacedSeconds)}</span>{' '}
-          logged without a start time, so not on the strip
+          added by hand, so not shown on the timeline
         </p>
       )}
       {carriedSeconds >= 60 && (
-        <p className="m-0 mt-2.5 font-serif text-[12.5px] italic leading-snug text-muted">
+        <p className="m-0 mt-2.5 text-[12.5px] leading-snug text-muted">
           <span className="font-mono not-italic tabular-nums text-ink-soft">{formatHM(carriedSeconds)}</span>{' '}
           before {cutoffLabel}, counted to {yesterdayName} ·{' '}
           <Link href="/settings#goals" className="text-muted underline decoration-line-strong underline-offset-2 hover:text-ink">
@@ -489,7 +494,7 @@ export function WeekHours({
       <div className="flex items-baseline justify-between">
         <p className="eyebrow m-0 text-ink-soft">This week</p>
         {goalHours > 0 && (
-          <span className="font-serif text-[12.5px] italic text-muted">
+          <span className="text-[12.5px] text-muted">
             of <span className="font-mono text-[11px] not-italic tabular-nums">{goalHours}h</span>
           </span>
         )}
@@ -532,7 +537,7 @@ export function WeekHours({
           <span
             key={d.date}
             className={`eyebrow rounded-[3px] px-1 py-0.5 ${
-              d.date === today ? 'text-ink' : d.date > today ? 'text-muted-soft' : 'text-muted'
+              d.date === today ? 'text-ink' : d.date > today ? 'text-muted' : 'text-muted'
             }`}
             style={d.date === today ? { background: 'var(--highlight-yellow)' } : undefined}
           >
@@ -562,7 +567,7 @@ export function WeekHours({
       )}
 
       {goalHours > 0 ? (
-        <p className="m-0 mt-3 font-serif text-[13px] italic text-ink-soft">
+        <p className="m-0 mt-3 text-[13px] text-ink-soft">
           {left > 0 ? (
             <>
               <span className="font-mono text-[12px] not-italic tabular-nums text-ink">{formatHM(left)}</span>{' '}
@@ -575,7 +580,7 @@ export function WeekHours({
       ) : resting ? null : (
         <Link
           href="/settings#courses"
-          className="mt-3 inline-block font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"
+          className="mt-3 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           Give your courses a weekly goal →
         </Link>
@@ -624,7 +629,7 @@ export function CourseLine({
         <p className="eyebrow m-0 text-ink-soft">Your courses this week</p>
         <Link
           href="/courses"
-          className="font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"
+          className="text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           all courses →
         </Link>
@@ -662,7 +667,7 @@ export function CourseLine({
                   label={`${formatHM(secs)} of ${hourCount(course.weeklyGoalHours)} this week`}
                 />
               )}
-              <span className="mt-2 font-serif text-[12.5px] italic text-muted">
+              <span className="mt-2 text-[12.5px] text-muted">
                 {count === 0 ? 'nothing open' : `${count} open`}
               </span>
             </Link>

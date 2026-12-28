@@ -73,12 +73,14 @@ change belongs. Treat its "What We Strictly Avoid" section as binding.
 
 The short version, so a wrong turn is obvious before you open it: the app is a
 paper notebook — cream tones, deckle edges, doodles in the margin, Fraunces
-for headings, handwriting for marginalia. Small type has a job. The serif sets
-prose and standfirsts, `.eyebrow` (10px uppercase sans) sets labels and section
-headers, and mono is digits only: the timer face, hour counts, grades, anything
-tabular. Mono never sets prose, and never sits as a kicker above a serif
-heading — that shape is what makes an app look machine-made and it was
-deliberately removed.
+for headings, handwriting for marginalia. The serif sets titles
+and the names of things, upright. Everything small is the sans: `.eyebrow`
+(12px, 600, sentence case) sets labels and section headers, and mono is digits
+only: the timer face, hour counts, grades, anything tabular. No capital
+labels, no italic words in a heading, and no small label stacked above one:
+those shapes are what make an app look machine-made and they were deliberately
+removed. Words on a screen say what a thing does, short and plain, with no em
+dash and no line that would work as a quote on a poster.
 
 **When a change alters any of that, update `readmedesign.md` in the same
 commit.** A spec that lags the code is worse than no spec, because the next
@@ -114,7 +116,7 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **Destructive actions** ask through `components/ConfirmSheet.tsx`. Never
   `window.confirm()` or `prompt()`.
 - **The Sound menu** (speaker button in the timer's header, only in the deep, click plays the tank, hold opens
-  its volume) is `components/SoundMenu.tsx`. **Keep the picture** (the
+  its volume) is `components/SoundMenu.tsx`. **Save a picture** (the
   timer's picture button, the finish sheet's link, the mark on a sitting in
   Stats) is `components/SavePicture.tsx`. "This moment" is
   `lib/wallpaper.ts`; any canvas that should be in it registers a layer

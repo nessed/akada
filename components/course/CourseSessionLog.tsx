@@ -28,7 +28,7 @@ export default function CourseSessionLog({
 }: Props) {
   if (sessions.length === 0) {
     return (
-      <p className="mt-0 mb-3 font-serif text-[13px] italic text-muted-soft">{emptyLine}</p>
+      <p className="mt-0 mb-3 text-[13px] text-muted">{emptyLine}</p>
     );
   }
 

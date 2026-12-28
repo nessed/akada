@@ -227,9 +227,9 @@ export function countdowns(
 
 /**
  * Today's Coming list: the next dated pieces, soonest first, whether or not
- * anybody gave them a weight. The last place is held for the next exam or
- * weighted piece when smaller work would fill the list, so a midterm is not
- * buried under a week of problem sets. Plain readings are left to the line
+ * anybody gave them a weight. The last place is held for the next exam, and
+ * with none ahead for the next weighted piece, so a midterm is not buried
+ * under a week of problem sets. Plain readings are left to the line
  * under the list that adds up their pages.
  */
 export function comingUp(tasks: Task[], courses: Course[], today = isoDate(), limit = 3): Countdown[] {
@@ -245,8 +245,12 @@ export function comingUp(tasks: Task[], courses: Course[], today = isoDate(), li
       course: byId.get(task.courseId),
       days: daysBetween(today, task.dueDate as string),
     }));
-  if (!counts || soonest.some((c) => c.task.id === counts.task.id)) return soonest;
-  return [...soonest.slice(0, limit - 1), counts];
+  // An exam has to be plain on Today, so the next one always has a row. With
+  // none ahead, the place goes to the next weighted piece.
+  const exam = tasks.filter((t) => t.kind === 'exam');
+  const [held = counts] = countdowns(exam, courses, today, 1);
+  if (!held || soonest.some((c) => c.task.id === held.task.id)) return soonest;
+  return [...soonest.slice(0, limit - 1), held];
 }
 
 /**

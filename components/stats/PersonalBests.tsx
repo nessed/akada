@@ -14,21 +14,21 @@ export default function PersonalBests({ records }: { records: Records }) {
       label: 'Longest session',
       best: records.sitting,
       figure: formatHM(records.sitting.best),
-      sub: chase(records.sitting, 'today', 'your longest today'),
+      sub: chase(records.sitting, 'today', 'Longest today'),
     },
     {
       key: 'day',
       label: 'Biggest day',
       best: records.day,
       figure: formatHM(records.day.best),
-      sub: chase(records.day, 'today', 'today so far'),
+      sub: chase(records.day, 'today', 'Today so far'),
     },
     {
       key: 'week',
       label: 'Best week',
       best: records.week,
       figure: formatHM(records.week.best),
-      sub: chase(records.week, 'week', 'this week so far'),
+      sub: chase(records.week, 'week', 'This week so far'),
     },
   ];
 
@@ -38,11 +38,6 @@ export default function PersonalBests({ records }: { records: Records }) {
 
   return (
     <div>
-      {early && (
-        <p className="m-0 pb-1 font-serif text-[12.5px] italic text-muted">
-          your first weeks set the marks
-        </p>
-      )}
       {rows.map((row) => (
         <div
           key={row.key}
@@ -52,11 +47,11 @@ export default function PersonalBests({ records }: { records: Records }) {
             <p className="eyebrow m-0 shrink-0">{row.label}</p>
             <span aria-hidden className="mb-[3px] flex-1 border-b border-dotted border-line-strong" />
             <span className="shrink-0 font-mono text-[18px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-ink">
-              {row.best.best > 0 ? row.figure : '—'}
+              {row.best.best > 0 ? row.figure : '0m'}
             </span>
           </div>
           {!early && (
-            <p className="m-0 mt-1.5 font-serif text-[12.5px] italic leading-snug text-muted">
+            <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-muted">
               {row.sub}
             </p>
           )}
@@ -67,11 +62,11 @@ export default function PersonalBests({ records }: { records: Records }) {
 }
 
 function chase(b: Best, span: 'today' | 'week', currentLabel: string): string {
-  if (b.best === 0) return 'the first session sets it';
-  if (b.current >= b.best) return span === 'week' ? 'this week is the one. keep adding to it' : 'today holds it. still going?';
+  if (b.best === 0) return 'No sessions yet';
+  if (b.current >= b.best) return span === 'week' ? 'This week' : 'Today';
   const set = b.at ? whenSet(b.at, span) : '';
   if (b.current > 0) {
-    return `${currentLabel} ${formatHM(b.current)} · ${formatHM(b.best - b.current + 60)} to beat it`;
+    return `${currentLabel}: ${formatHM(b.current)}`;
   }
   return set;
 }
@@ -79,8 +74,8 @@ function chase(b: Best, span: 'today' | 'week', currentLabel: string): string {
 function whenSet(iso: string, span: 'today' | 'week'): string {
   if (span === 'week') {
     const d = new Date(iso + 'T00:00:00');
-    return `set the week of ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    return `Week of ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   }
   const rel = formatRelativeDate(iso);
-  return `set ${rel === 'Today' || rel === 'Yesterday' ? rel.toLowerCase() : `on ${rel}`}`;
+  return rel;
 }

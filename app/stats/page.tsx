@@ -76,7 +76,7 @@ type JournalEntry =
 const SPANS: { key: Span; label: string }[] = [
   { key: 'week', label: 'This week' },
   { key: 'month', label: '4 weeks' },
-  { key: 'term', label: 'Term' },
+  { key: 'term', label: 'Semester' },
 ];
 
 /** More tasks added on one day than this read as one line, not a list. */
@@ -351,7 +351,7 @@ export default function StatsPage() {
   if (loading) {
     return (
       <PageShell>
-        <PageLoading compact label="Loading your stats" className="mb-6">
+        <PageLoading compact label="Loading" className="mb-6">
           {/* The shape of the page being set, not a grid of grey boxes. */}
           <div className="opacity-30" aria-hidden>
             <div className="mb-3 h-2 w-24 rounded-full bg-line" />
@@ -369,39 +369,29 @@ export default function StatsPage() {
 
   return (
     <PageShell wide>
-      {/* The masthead is the one editorial flourish in the app, and it stays.
-          What moved is everything that was only there to fill a phone
-          column: the week's own numbers now sit beside it rather than under
-          it, which is the whole point of having the width. */}
       <header className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <div className="flex items-center gap-3">
-            <p className="eyebrow m-0">{semesterLabel}</p>
-            {progress && (
-              <Stamp>
-                Wk {progress.week} / {progress.weeks}
-              </Stamp>
-            )}
-          </div>
-          <h1 className="m-0 mt-3 font-serif text-[40px] font-medium leading-[0.95] tracking-[-0.035em] md:text-[52px]">
-            The <span className="italic">Semester</span>
-            <br />
-            {phase === 'after' ? 'in full' : 'so far'}<span className="text-peach">.</span>
+          <h1 className="m-0 font-serif text-[32px] font-medium leading-[1.05] tracking-[-0.025em] md:text-[36px]">
+            Stats
           </h1>
+          <p className="m-0 mt-2 text-[13.5px] text-muted">
+            {semesterLabel}
+            {progress && ` · Week ${progress.week} of ${progress.weeks}`}
+          </p>
         </div>
 
         {sessions.length > 0 && (
         <div className="shrink-0 md:text-right">
           <span className="font-mono text-[44px] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-ink md:text-[56px]">
-            <TermHours hours={totalSec / 3600} />
+            {totalSec < 3600 ? formatHM(totalSec) : <TermHours hours={totalSec / 3600} />}
           </span>
-          <p className="m-0 mt-1 text-[12px] text-muted">hours logged</p>
+          <p className="m-0 mt-1 text-[12px] text-muted">{totalSec < 3600 ? 'studied' : 'hours studied'}</p>
         </div>
         )}
       </header>
 
       {sessions.length === 0 ? (
-        <EmptyState text="Nothing logged yet." />
+        <EmptyState text="Your study hours will show here after your first session." />
       ) : (
         <>
       {/* The term so far, as a line in a ledger under a newspaper rule. */}
@@ -412,7 +402,7 @@ export default function StatsPage() {
           borderBottom: '1px solid var(--line)',
         }}
       >
-        <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 font-serif text-[13px] italic text-muted">
+        <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[13px] text-muted">
           <WeeksRunning />
           {avgPerDay > 0 && (
             <span>
@@ -421,7 +411,7 @@ export default function StatsPage() {
           )}
           {bestDay && (
             <span>
-              best on <Figure>{bestDay.day}</Figure>, {bestDay.duration}
+              most on <Figure>{bestDay.day}</Figure>, {bestDay.duration}
             </span>
           )}
         </p>
@@ -433,9 +423,9 @@ export default function StatsPage() {
           rest of the page could only ever be read for the whole term. */}
       {courses.length > 1 && (
         <div className="mb-[var(--density-gap)] flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-          <span className="font-serif text-[13.5px] italic text-muted">Reading</span>
+          <span className="text-[13px] text-muted">Show</span>
           <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
-            <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} label="Every course" />
+            <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} label="All courses" />
             {courses.map((c) => (
               <FilterChip
                 key={c.id}
@@ -463,7 +453,7 @@ export default function StatsPage() {
         <ChaseCard title={lensName ? `Next milestone · ${lensName}` : 'Next milestone'}>
           <NextMilestone milestone={milestone} totalSeconds={lensSec} />
         </ChaseCard>
-        <ChaseCard title="Your day, as a clock" className="md:col-span-2 xl:col-span-1">
+        <ChaseCard title="Your study hours by time of day" className="md:col-span-2 xl:col-span-1">
           <StudyClock habits={habits} />
         </ChaseCard>
       </div>
@@ -475,11 +465,11 @@ export default function StatsPage() {
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-1">
             <div>
               <h2 id="side-by-side" className="m-0 font-serif text-[20px] font-medium">
-                Side by side
+                Compare
               </h2>
-              <p className="m-0 mt-1 font-serif text-[13px] italic text-muted">
+              <p className="m-0 mt-1 text-[13px] text-muted">
                 {windows.againstName
-                  ? `${windows.name}${lensName ? ` on ${lensName}` : ''}, against ${windows.againstName}`
+                  ? `${windows.name}${lensName ? ` on ${lensName}` : ''}, compared with ${windows.againstName}`
                   : `${windows.name} so far${lensName ? ` on ${lensName}` : ''}, week ${Math.max(1, Math.ceil(daysIn(windows.now) / 7))}`}
               </p>
             </div>
@@ -507,9 +497,9 @@ export default function StatsPage() {
 
             <div className="deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2 md:col-span-2">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="m-0 font-serif text-[17px] font-medium">Course against course</h3>
-                <span className="font-serif text-[12px] italic text-muted">
-                  hours, against what each goal asks over {windows.name}
+                <h3 className="m-0 font-serif text-[17px] font-medium">Hours by course</h3>
+                <span className="text-[12px] text-muted">
+                  Compared with your weekly goals, {windows.name}
                 </span>
               </div>
               <CourseBalance
@@ -525,7 +515,7 @@ export default function StatsPage() {
             </div>
 
             <div className="deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5">
-              <h3 className="eyebrow m-0 mb-3">How long you sit</h3>
+              <h3 className="eyebrow m-0 mb-3">How long your sessions are</h3>
               <SittingLengths lengths={lengths} accent={accent} />
             </div>
           </div>
@@ -538,14 +528,14 @@ export default function StatsPage() {
       <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="m-0 font-serif font-medium text-[20px]">Week by week</h2>
-          <span className="font-serif text-[12px] italic text-muted">tap a week to open it</span>
+          <span className="text-[12px] text-muted">Press a week to open it</span>
         </div>
         <TermWeeks key={filter} weeks={termWeeks} courses={lensCourses} goalSeconds={goalSeconds} />
       </section>
 
       {/* Heatmap */}
       <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
-        <h2 className="m-0 mb-[14px] font-serif font-medium text-[20px]">Every day so far</h2>
+        <h2 className="m-0 mb-[14px] font-serif font-medium text-[20px]">Every day</h2>
         <Heatmap
           sessions={lensSessions}
           accent={accent}
@@ -560,12 +550,12 @@ export default function StatsPage() {
             On a phone it simply follows the charts. */}
         <aside className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
-        <h2 className="m-0 mb-1 font-serif font-medium text-[20px]">Records to beat</h2>
+        <h2 className="m-0 mb-1 font-serif font-medium text-[20px]">Your records</h2>
         <PersonalBests records={records} />
       </section>
 
       <section className="deckle border border-line bg-paper px-[var(--density-gutter)] py-5">
-        <h2 className="m-0 mb-1.5 font-serif font-medium text-[20px]">The list, in and out</h2>
+        <h2 className="m-0 mb-1.5 font-serif font-medium text-[20px]">Tasks added and finished</h2>
         <TaskFlow flow={flow} accent={accent} />
       </section>
 
@@ -578,9 +568,8 @@ export default function StatsPage() {
           href="/stamps"
           className="mt-[var(--density-gap)] block rounded-[14px] border border-dashed border-line-strong px-5 py-4 no-underline transition-colors hover:bg-paper-2"
         >
-          <p className="eyebrow m-0">The record</p>
-          <p className="m-0 mt-1.5 font-serif text-[15px] italic text-ink-soft">
-            The run in weeks, the term week by week, your course pages and the impressions &rarr;
+          <p className="m-0 text-[14px] text-ink-soft">
+            Record: your weeks of study, course pages and stamps &rarr;
           </p>
         </Link>
 
@@ -593,8 +582,8 @@ export default function StatsPage() {
         <h2 className="m-0 mb-4 font-serif font-medium text-[20px]">The log</h2>
         {journal.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-line px-4 py-9 text-center">
-            <p className="m-0 font-serif text-[14px] italic text-muted-soft">
-              Nothing logged yet.
+            <p className="m-0 text-[14px] text-muted">
+              No sessions yet.
             </p>
           </div>
         ) : (
@@ -604,7 +593,7 @@ export default function StatsPage() {
                 <h3 className="eyebrow m-0 shrink-0">{formatRelativeDate(day.date)}</h3>
                 <span aria-hidden className="h-px flex-1 bg-line" />
                 {day.seconds > 0 && (
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-soft">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">
                     {formatHM(day.seconds)}
                   </span>
                 )}
@@ -641,24 +630,6 @@ export default function StatsPage() {
         </>
       )}
 
-      {semester?.endDate && (
-        <p
-          className="mt-8 text-center text-[12px] text-muted-soft font-serif italic pt-4"
-          style={{ borderTop: '1px solid var(--line)' }}
-        >
-          {phase === 'after'
-            ? 'The term is over'
-            : phase === 'before'
-              ? 'The term has not begun'
-              : progress
-                ? progress.daysLeft === 0
-                  ? 'The last day of the term'
-                  : `${progress.daysLeft} ${progress.daysLeft === 1 ? 'day remains' : 'days remain'} in the term`
-                : 'The term has no start date'}
-          .
-        </p>
-      )}
-
       <SavePicture
         open={pictureOf != null}
         onClose={() => setPictureOf(null)}
@@ -674,7 +645,7 @@ export default function StatsPage() {
             : null
         }
         night={prefs.darkMode}
-        name={`akada-sitting-${pictureOf?.session.date ?? 'past'}`}
+        name={`akada-session-${pictureOf?.session.date ?? 'past'}`}
       />
 
       {deletedSession && (
@@ -690,7 +661,7 @@ export default function StatsPage() {
               <button
                 type="button"
                 onClick={undoDeleteSession}
-                className="font-serif text-[13px] italic text-ink"
+                className="hand-underline text-[13px] text-ink"
               >
                 Undo
               </button>
@@ -734,7 +705,7 @@ function WeeksRunning() {
   const run = progression?.runs.current ?? 0;
   return (
     <span>
-      <Figure>{run}</Figure> {run === 1 ? 'week' : 'weeks'} running
+      <Figure>{run}</Figure> {run === 1 ? 'week' : 'weeks'} in a row
     </span>
   );
 }
@@ -751,7 +722,7 @@ function Figure({ children }: { children: React.ReactNode }) {
 function EmptyState({ text }: { text: string }) {
   return (
     <div className="mb-[var(--density-gap)] py-12 text-center">
-      <p className="m-0 font-serif text-[16px] italic text-muted-soft">{text}</p>
+      <p className="m-0 text-[15px] text-ink-soft">{text}</p>
     </div>
   );
 }
@@ -762,7 +733,7 @@ function TermHours({ hours }: { hours: number }) {
   return (
     <>
       {whole}
-      <span className="text-muted-soft">{`.${Math.floor((hours - whole) * 10)}`}</span>
+      <span className="text-muted">{`.${Math.floor((hours - whole) * 10)}`}</span>
     </>
   );
 }
@@ -780,7 +751,7 @@ function FilterChip({ active, onClick, label, tint }: ChipProps) {
       type="button"
       onClick={onClick}
       className={`shrink-0 bg-transparent px-0.5 py-1 font-serif text-[14px] transition-colors ${
-        active ? 'hl-swipe text-ink' : 'text-muted-soft hover:text-ink-soft'
+        active ? 'hl-swipe text-ink' : 'text-muted hover:text-ink-soft'
       }`}
       style={
         active
@@ -835,7 +806,7 @@ function SessionEntry({
           />
         </EntryMargin>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow m-0" style={course ? { color: course.color } : undefined}>
+          <p className="eyebrow m-0 !text-ink-soft">
             {course?.code || 'Session'}
           </p>
           <p className="mt-0.5 mb-0 font-serif text-[15px] font-medium text-ink">
@@ -865,9 +836,9 @@ function SessionEntry({
             <button
               type="button"
               onClick={onPicture}
-              aria-label="Keep the picture of this sitting"
+              aria-label="Save the picture of this session"
               title="Keep the picture"
-              className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted-soft opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
+              className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
             >
               <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="4" y="3.5" width="16" height="17" rx="2" />
@@ -879,7 +850,7 @@ function SessionEntry({
             type="button"
             onClick={() => onDelete(session.id)}
             aria-label="Delete session"
-            className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted-soft opacity-70 transition-opacity hover:text-priority"
+            className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-priority"
           >
             <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none">
               <path
@@ -945,14 +916,14 @@ function TaskEntry({
         )}
       </EntryMargin>
       <div className="min-w-0 flex-1">
-        <p className="eyebrow m-0" style={color ? { color } : undefined}>
+        <p className="eyebrow m-0 !text-ink-soft">
           {entry.course?.code || 'Task'}
         </p>
         <p className="mt-0.5 mb-0 font-serif text-[15px] font-medium text-ink">
           {entry.task.title}
         </p>
       </div>
-      <span className="shrink-0 pt-[3px] font-serif text-[11.5px] italic text-muted-soft">
+      <span className="shrink-0 pt-[3px] text-[11.5px] text-muted">
         {finished ? (entry.task.completedVia === 'skip' ? 'skipped' : 'finished') : 'added'}
       </span>
     </div>

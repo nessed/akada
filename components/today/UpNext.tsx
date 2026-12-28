@@ -147,7 +147,7 @@ function useRunningLine(): { key: string; text: string } | null {
 
 function TimerLine({ line }: { line: { key: string; text: string } }) {
   return (
-    <p key={line.key} className="m-0 mt-6 animate-settle font-serif text-[13.5px] italic text-muted">
+    <p key={line.key} className="m-0 mt-6 animate-settle text-[13.5px] text-muted">
       {line.text}
     </p>
   );
@@ -158,7 +158,7 @@ function CourseLine({ course, drawn = false }: { course: Course; drawn?: boolean
     <div className="mt-4 flex items-center gap-2.5">
       <span aria-hidden className={`course-rule ${drawn ? 'rule-draw' : ''}`} style={{ ['--c' as string]: course.color }} />
       <span className="eyebrow text-ink-soft">{course.code}</span>
-      <span className="min-w-0 truncate font-serif text-[13.5px] italic text-muted">{course.name}</span>
+      <span className="min-w-0 truncate text-[13.5px] text-muted">{course.name}</span>
     </div>
   );
 }
@@ -261,7 +261,7 @@ export function UpNext({
             key={reading.setAside}
             type="button"
             onClick={() => bringBackAll(today)}
-            className="-my-3 min-h-10 animate-settle bg-transparent p-0 font-serif text-[12.5px] italic text-muted transition-colors hover:text-ink"
+            className="-my-3 min-h-10 animate-settle bg-transparent p-0 text-[12.5px] text-muted transition-colors hover:text-ink"
           >
             <span className="tnum font-mono text-[11px] not-italic">{reading.setAside}</span> set aside today · bring back
           </button>
@@ -298,11 +298,11 @@ export function UpNext({
         {/* Why this one, and when it is due, in one serif line under the
             title: never a mono kicker over it. */}
         {(line.length > 0 || high) && (
-          <p className="m-0 mt-2 max-w-[560px] font-serif text-[15px] italic leading-[1.45] text-ink-soft">
+          <p className="m-0 mt-2 max-w-[560px] font-serif text-[15px] leading-[1.45] text-ink-soft">
             <Line parts={line} />
             {high && (
               <span
-                className={`eyebrow ${line.length > 0 ? 'ml-2' : ''} rounded-[4px] bg-priorityTint px-1.5 py-[3px] !tracking-[0.12em] text-priority not-italic`}
+                className={`eyebrow ${line.length > 0 ? 'ml-2' : ''} rounded-[4px] bg-priorityTint px-1.5 py-[3px] text-priority not-italic`}
               >
                 High
               </span>
@@ -330,7 +330,7 @@ export function UpNext({
             <UpNextFact label="Spent">
               <span className="tnum font-mono text-[16px] font-medium">{formatHM(spent)}</span>
               {lastSat && !whyIsCarry && (
-                <span className="ml-2 font-serif text-[12.5px] italic text-muted">{spentWhen(lastSat, today)}</span>
+                <span className="ml-2 text-[12.5px] text-muted">{spentWhen(lastSat, today)}</span>
               )}
             </UpNextFact>
           )}
@@ -453,7 +453,7 @@ export function UpNext({
             onClick={(e) => onPickLength(pick, session.minutes, e.currentTarget)}
             className={`${TEXT_BUTTON} col-span-2 justify-self-center md:ml-2`}
           >
-            <span className="hand-underline font-serif text-[13px] italic text-muted transition-colors hover:text-ink">
+            <span className="hand-underline text-[13px] text-muted transition-colors hover:text-ink">
               Another length
             </span>
           </button>
@@ -480,7 +480,7 @@ export function UpNext({
                 <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: c.course.color }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-serif text-[15px] text-ink">{c.title}</span>
-                  <span className="mt-0.5 block truncate font-serif text-[12.5px] italic text-muted">
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">
                     <span className="eyebrow mr-1.5 not-italic text-ink-soft">{c.course.code}</span>
                     {orLine(c, today)}
                   </span>
@@ -532,7 +532,7 @@ function SessionSuffix({ session }: { session: UpNextSession }) {
       'your usual'
     ) : null;
   if (!note) return null;
-  return <span className="ml-2 font-serif text-[12.5px] italic text-muted">{note}</span>;
+  return <span className="ml-2 text-[12.5px] text-muted">{note}</span>;
 }
 
 /** When the task last had time: "earlier today", "yesterday", "on 20 Sep". */
@@ -558,7 +558,7 @@ function PlanText({ move }: { move: PlanMove }) {
     return (
       <>
         {move.summary}
-        {move.where && <span className="italic text-muted"> · {move.where}</span>}
+        {move.where && <span className="text-muted"> · {move.where}</span>}
       </>
     );
   }
@@ -623,7 +623,7 @@ export function UpNextQuiet({ view, onStart, onAddTask }: UpNextQuietProps) {
           {copy.heading}
         </p>
         {copy.line && (
-          <p className="m-0 mt-1.5 max-w-[560px] font-serif text-[14px] italic leading-[1.55] text-muted">
+          <p className="m-0 mt-1.5 max-w-[560px] font-serif text-[14px] leading-[1.55] text-muted">
             <Line parts={copy.line} />
           </p>
         )}

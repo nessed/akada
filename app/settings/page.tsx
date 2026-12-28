@@ -60,41 +60,34 @@ import {
 
 type Section = 'goals' | 'timer' | 'courses' | 'term' | 'look' | 'claude' | 'account';
 
-const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
+const SECTIONS: { id: Section; label: string }[] = [
   {
     id: 'goals',
     label: 'Goals',
-    standfirst: 'What a day and a week are measured against, when your day ends, and what happens when you get there.',
   },
   {
     id: 'timer',
     label: 'Timer',
-    standfirst: 'How a sitting runs: the break after a block, the pomodoro and the chime.',
   },
   {
     id: 'courses',
     label: 'Courses',
-    standfirst: 'Names, colours, order and each course’s weekly goal.',
   },
   {
     id: 'term',
-    label: 'Term',
-    standfirst: 'The semester your courses, tasks and hours are filed under.',
+    label: 'Semester',
   },
   {
     id: 'look',
     label: 'Look & feel',
-    standfirst: 'The paper, the type, how tight the page sits, and the small sounds.',
   },
   {
     id: 'claude',
     label: 'Claude',
-    standfirst: 'Let Claude read your planner and write into it.',
   },
   {
     id: 'account',
     label: 'Account',
-    standfirst: 'Your name, signing out, and what is kept.',
   },
 ];
 
@@ -176,7 +169,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <PageShell wide>
-        <PageLoading label="Opening settings" />
+        <PageLoading label="Loading" />
       </PageShell>
     );
   }
@@ -246,7 +239,7 @@ export default function SettingsPage() {
       <ConfirmSheet
         open={confirming === 'reset'}
         title="Reset the planner?"
-        body="Every semester, course, task and session goes with it."
+        body="This deletes every semester, course, task and session."
         confirmLabel="Reset"
         requirePhrase="RESET"
         onCancel={() => setConfirming(null)}
@@ -259,7 +252,7 @@ export default function SettingsPage() {
       <ConfirmSheet
         open={confirming === 'delete'}
         title="Delete your account?"
-        body="Your courses, tasks, sessions and sign-in all go. This cannot be undone."
+        body="This deletes your courses, tasks, sessions and sign-in. You cannot undo it."
         confirmLabel="Delete"
         requirePhrase="DELETE"
         onCancel={() => setConfirming(null)}
@@ -274,7 +267,7 @@ export default function SettingsPage() {
         open={confirming === 'signOut'}
         title="Sign out?"
         body={`${email ? `${email}, on this device only.` : 'On this device only.'}${
-          timerRunning ? ' The clock is still running, and it keeps running on your account. Sign back in to take it over, or finish it first.' : ''
+          timerRunning ? ' The timer is still running. It keeps running until you sign in again and finish it.' : ''
         }`}
         confirmLabel="Sign out"
         cancelLabel="Stay"
@@ -317,12 +310,9 @@ export default function SettingsPage() {
 
         <div className="min-w-0 max-w-[680px]">
           <div key={current.id} className="animate-fade-in">
-            <h2 className="m-0 font-serif text-[22px] font-medium tracking-[-0.02em]">
+            <h2 className="m-0 mb-5 font-serif text-[22px] font-medium tracking-[-0.02em]">
               {current.label}
             </h2>
-            <p className="m-0 mt-1 mb-6 font-serif text-[13.5px] italic leading-snug text-muted">
-              {current.standfirst}
-            </p>
 
             {section === 'goals' && (
               <>
@@ -334,9 +324,6 @@ export default function SettingsPage() {
                         {dailyGoal}h
                       </span>
                     </div>
-                    <p className="m-0 mt-0.5 text-[11px] text-muted">
-                      What today&apos;s hours are drawn against on Today
-                    </p>
                     <input
                       type="range"
                       min={1}
@@ -374,7 +361,7 @@ export default function SettingsPage() {
                         {weeklyGoal}h
                       </span>
                     ) : (
-                      <span className="font-serif text-[13px] italic text-muted">none set</span>
+                      <span className="text-[13px] text-muted">none set</span>
                     )}
                     <Chevron />
                   </button>
@@ -384,7 +371,7 @@ export default function SettingsPage() {
             )}
 
             {section === 'timer' && (
-              <SettingGroup label="A sitting" first>
+              <SettingGroup label="Sessions" first>
                 <BreakLengthPicker
                   value={prefs.breakMinutes}
                   onChange={(breakMinutes) => setPrefs({ breakMinutes })}
@@ -397,8 +384,8 @@ export default function SettingsPage() {
                   onChange={(patch) => setPrefs(patch)}
                 />
                 <SettingToggleRow
-                  label="Chime on a block and a break"
-                  sub="A soft note when a block ends and when the rest is up"
+                  label="Timer sound"
+                  sub="Plays when a block or a break ends"
                   value={prefs.sessionSound}
                   onChange={(v) => setPrefs({ sessionSound: v })}
                 />
@@ -424,8 +411,8 @@ export default function SettingsPage() {
                     want either without the other. */}
                 <SettingGroup label="Sound">
                   <SettingToggleRow
-                    label="Small sounds"
-                    sub="When you finish a task, use the timer, turn a switch or answer in Recall"
+                    label="Button sounds"
+                    sub="For tasks, the timer, switches and recall answers"
                     value={prefs.uiSounds}
                     onChange={(v) => setPrefs({ uiSounds: v })}
                   />
@@ -438,8 +425,8 @@ export default function SettingsPage() {
                     done. */}
                 <SettingGroup label="Stats">
                   <SettingToggleRow
-                    label="Hide weekends from the heatmap"
-                    sub="The grid on Stats drops Sat and Sun"
+                    label="Hide weekends in the study calendar"
+                    sub="Stats shows Monday to Friday only"
                     value={prefs.hideWeekends}
                     onChange={(v) => setPrefs({ hideWeekends: v })}
                   />
@@ -491,7 +478,7 @@ export default function SettingsPage() {
                           e.currentTarget.blur();
                         }
                       }}
-                      placeholder="What Today calls you"
+                      placeholder="Shown with your photo"
                       className="w-full rounded-none border-0 border-b border-line-strong bg-transparent px-0.5 py-1.5 font-serif text-[16px] text-ink outline-none focus:border-primary"
                     />
                     {email && (
@@ -505,7 +492,7 @@ export default function SettingsPage() {
                     label="Export sessions as CSV"
                     sub={`${safeSessions.length} ${
                       safeSessions.length === 1 ? 'session' : 'sessions'
-                    }, ${totalHours.toFixed(1)}h in all`}
+                    }, ${totalHours.toFixed(1)}h in total`}
                     onClick={exportSessions}
                   />
                 </SettingGroup>
@@ -513,21 +500,21 @@ export default function SettingsPage() {
                 <SettingGroup label="This device">
                   <SettingRow
                     label="Sign out"
-                    sub="Only here. Your other devices stay signed in."
+                    sub="Your other devices stay signed in."
                     onClick={() => setConfirming('signOut')}
                   />
                 </SettingGroup>
 
-                <SettingGroup label="Careful">
+                <SettingGroup label="Delete">
                   <SettingRow
                     label="Reset the planner"
-                    sub="Every semester, course, task and session. The account stays."
+                    sub="Deletes every semester, course, task and session. You keep your account."
                     tone="warn"
                     onClick={() => setConfirming('reset')}
                   />
                   <SettingRow
                     label="Delete your account"
-                    sub="Everything, sign-in included. This cannot be undone."
+                    sub="Deletes everything, your sign-in too. You cannot undo it."
                     tone="warn"
                     onClick={() => setConfirming('delete')}
                   />
@@ -538,7 +525,7 @@ export default function SettingsPage() {
 
           {/* Not settings, so not a section: the way to the guide and the
               small print, on every section's foot. */}
-          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 font-serif text-[12.5px] italic text-muted">
+          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-muted">
             <Link href="/guide" className="hover:text-ink">How Akada works</Link>
             <span aria-hidden>·</span>
             <Link href="/privacy" className="hover:text-ink">Privacy</Link>

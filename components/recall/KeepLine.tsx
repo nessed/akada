@@ -35,7 +35,7 @@ export default function KeepLine({
       setText('');
     } catch (error) {
       console.error('Failed to keep that:', error);
-      notify(error instanceof Error ? error.message : 'That was not kept.');
+      notify(error instanceof Error ? error.message : 'That was not saved.');
     } finally {
       setSaving(false);
     }
@@ -57,16 +57,16 @@ export default function KeepLine({
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder={placeholder}
-        aria-label="Something to keep for recall"
+        aria-label="Something to remember"
         maxLength={300}
-        className="min-w-0 flex-1 border-0 bg-transparent font-serif text-[14px] italic text-ink outline-none placeholder:text-muted-soft"
+        className="min-w-0 flex-1 border-0 bg-transparent font-serif text-[14px] text-ink outline-none placeholder:text-muted"
       />
       <button
         type="submit"
         disabled={!text.trim() || saving}
         className="hand-underline bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-30"
       >
-        {saving ? 'Keeping' : 'Keep'}
+        {saving ? 'Adding' : 'Add'}
       </button>
     </form>
   );

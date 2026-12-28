@@ -197,7 +197,7 @@ export function plain(parts: LinePart[]): string {
  */
 export function quietCopy(q: UpNextQuiet, today: string): { heading: string; line: LinePart[] | null } {
   if (q.why === 'set-aside') {
-    return { heading: 'Everything up for today is set aside.', line: [{ text: 'It comes back tomorrow.' }] };
+    return { heading: 'You set everything aside for today.', line: [{ text: 'It comes back tomorrow.' }] };
   }
   return { heading: quietHeading(q, today), line: quietLine(q) };
 }
@@ -217,11 +217,11 @@ function quietLine(q: UpNextQuiet): LinePart[] | null {
     case 'piece':
       return q.piece ? [{ text: `${code} is next, for ${examName(q.piece, q.course)}` }] : null;
     case 'least-week':
-      return [{ text: `${code} has had the least of its week so far` }];
+      return [{ text: `You have studied ${code} the least this week` }];
     case 'never':
-      return [{ text: `${code} has no session yet this term` }];
+      return [{ text: `You have not studied ${code} yet this semester` }];
     case 'longest':
-      return [{ text: `${code} has gone longest without a session` }];
+      return [{ text: `You have not studied ${code} for the longest time` }];
     default:
       return null;
   }

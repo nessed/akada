@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { isOverdue, isPastExam } from '@/lib/derive';
+import { gradeStanding, isOverdue, isPastExam } from '@/lib/derive';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
@@ -25,7 +25,7 @@ import { useNotice } from '@/components/Notice';
 import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import CourseSessionLog from '@/components/course/CourseSessionLog';
 import LogTimeSheet from '@/components/LogTimeSheet';
-import CourseWeekCard from '@/components/course/CourseWeekCard';
+import CourseGoal from '@/components/course/CourseGoal';
 import GradeStanding from '@/components/course/GradeStanding';
 import PracticeScores from '@/components/course/PracticeScores';
 import WeakPointsPanel from '@/components/course/WeakPointsPanel';
@@ -38,7 +38,6 @@ import { useTimerState } from '@/lib/timer-context';
 import {
   formatHM,
   hourCount,
-  formatRelativeDate,
   isoDate,
   resolveTint,
   sessionsThisWeek,
@@ -250,7 +249,7 @@ export default function CoursePage() {
       await updateTaskOptimistic(task.id, { dueDate: null });
     } catch (error) {
       console.error('Failed to clear the due date:', error);
-      notify('That date did not come off.');
+      notify('The date was not removed. Try again.');
     }
   }
 
@@ -302,7 +301,7 @@ export default function CoursePage() {
   if (loading || (!course && searching)) {
     return (
       <PageShell>
-        <PageLoading compact label="Opening the course" className="mb-6">
+        <PageLoading compact label="Loading" className="mb-6">
           <div className="opacity-30" aria-hidden>
             <div className="mb-3 h-2 w-16 rounded-full bg-line" />
             <div className="mb-8 h-7 w-[58%] rounded-full bg-line" />
@@ -322,13 +321,11 @@ export default function CoursePage() {
     return (
       <PageShell>
         <BackButton onClick={goBack} label="Courses" />
-        <p className="eyebrow m-0 mt-4">Course</p>
         <h1 className="mt-2 mb-0 font-serif text-[36px] font-medium leading-[1.05] tracking-[-0.025em]">
-          This page was <span className="italic">torn out</span>.
+          Course not found
         </h1>
-        <p className="mt-3 mb-0 max-w-[320px] font-serif text-[14px] italic leading-[1.6] text-muted">
-          The course this link points at is not in any of your terms. It may
-          have been deleted.
+        <p className="mt-3 mb-0 max-w-[320px] text-[14px] leading-[1.6] text-ink-soft">
+          It may have been deleted.
         </p>
         <Link
           href="/dashboard"
@@ -345,14 +342,15 @@ export default function CoursePage() {
   const today = isoDate();
   const weekSeconds = totalSeconds(sessionsThisWeek(courseSessions));
   const overdueCount = open.filter((t) => isOverdue(t, today)).length;
-  // The earliest dated task still open, whatever order the list is in. An
-  // exam already sat is not next.
-  const nextDue = open.filter((t) => !isPastExam(t, today)).reduce<Task | null>(
+  // The earliest dated task still open, whatever order the list is in.
+  // exam already sat is not next, and neither is something weeks overdue: the
+  // Open tasks figure beside it counts those.
+  const nextDue = open.filter((t) => !isPastExam(t, today) && !isOverdue(t, today)).reduce<Task | null>(
     (soonest, t) => (t.dueDate && (!soonest?.dueDate || t.dueDate < soonest.dueDate) ? t : soonest),
     null,
   );
-  const lastSession = log[0] ?? null;
-  const lastSessionLabel = lastSession ? formatRelativeDate(lastSession.date).toLowerCase() : null;
+  const standing = gradeStanding(course);
+  const grade = standing.rows.length > 0 ? standing : null;
 
   return (
     <PageShell wide>
@@ -361,11 +359,12 @@ export default function CoursePage() {
       <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <p className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <span className="eyebrow" style={{ color: course.color }}>
+            <span className="eyebrow flex items-center gap-2 !text-ink-soft">
+              <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: course.color }} />
               {course.code}
             </span>
             {details.length > 0 && (
-              <span className="font-mono text-[11px] text-muted">
+              <span className="text-[12px] text-muted">
                 {details.map((row) => row.value).join(' · ')}
               </span>
             )}
@@ -400,6 +399,15 @@ export default function CoursePage() {
           >
             Add task
           </button>
+          {/* Time spent without the timer, a chapter on paper, gets in here,
+              and counts like any session. */}
+          <button
+            type="button"
+            onClick={() => setLoggingTime(true)}
+            className="h-11 rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
+          >
+            Log time
+          </button>
         </div>
       </header>
 
@@ -428,14 +436,26 @@ export default function CoursePage() {
         </div>
 
         <div>
-          <p className="eyebrow m-0">Term</p>
-          <p className="m-0 mt-2 font-mono text-[20px] font-semibold tabular-nums">
-            {formatHM(totalSeconds(log))}
-          </p>
-          <p className="m-0 mt-2 text-[11px] text-muted">
-            {log.length} {log.length === 1 ? 'session' : 'sessions'}
-            {lastSessionLabel && ` · last ${lastSessionLabel}`}
-          </p>
+          <p className="eyebrow m-0">Grade</p>
+          {grade && grade.percent !== null ? (
+            <a href="#marked" className="block text-ink no-underline transition-opacity hover:opacity-80">
+              <span className="mt-2 block font-mono text-[20px] font-semibold tabular-nums">
+                {grade.percent}%
+              </span>
+              <span className="mt-2 block text-[12px] text-muted">
+                on the {Math.round(grade.marked)}% marked so far
+              </span>
+            </a>
+          ) : (
+            <>
+              <p className="m-0 mt-2 text-[15px] text-ink-soft">
+                {course.grading?.pending ? 'Waiting for you' : grade ? 'Nothing marked yet' : 'Not set up'}
+              </p>
+              <a href="#marked" className="hand-underline mt-2 inline-block text-[12px] text-ink no-underline">
+                {course.grading?.pending ? 'Check it' : grade ? 'Add a mark' : 'Add how it is graded'}
+              </a>
+            </>
+          )}
         </div>
 
         <div>
@@ -443,12 +463,12 @@ export default function CoursePage() {
           <p className="m-0 mt-2 font-mono text-[20px] font-semibold tabular-nums">
             {open.length}
             {overdueCount > 0 && (
-              <span className="ml-1.5 text-[12px] font-normal text-warn">
+              <span className="ml-1.5 font-sans text-[12px] font-normal text-warn">
                 {overdueCount} overdue
               </span>
             )}
           </p>
-          <p className="m-0 mt-2 text-[11px] text-muted">
+          <p className="m-0 mt-2 text-[12px] text-muted">
             {done.length > 0 ? `${done.length} finished so far` : 'Nothing finished yet'}
           </p>
         </div>
@@ -465,7 +485,7 @@ export default function CoursePage() {
               </p>
             </>
           ) : (
-            <p className="m-0 mt-2 font-serif text-[15px] italic text-muted">Nothing dated</p>
+            <p className="m-0 mt-2 text-[15px] text-ink-soft">No dates yet</p>
           )}
         </div>
       </div>
@@ -489,10 +509,9 @@ export default function CoursePage() {
                     own once anything has been placed, "what matters" until. */}
                 {numbered && (
                   <span
-                    className="font-hand text-[15px] leading-none text-muted"
-                    style={{ transform: 'rotate(-2deg)' }}
+                    className="text-[12.5px] text-muted"
                   >
-                    {arranged ? 'in your order' : 'most pressing first'}
+                    {arranged ? 'in your order' : 'what to do first'}
                   </span>
                 )}
               </p>
@@ -503,7 +522,7 @@ export default function CoursePage() {
                   onClick={() => setShowDone((current) => !current)}
                   className="-my-3 -mr-2.5 h-10 rounded-[10px] px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-bg-tint hover:text-ink"
                 >
-                  {showDone ? 'Hide' : 'Done'} {done.length}
+                  {showDone ? 'Hide finished' : 'Show finished'} {done.length}
                 </button>
               )}
             </div>
@@ -512,9 +531,7 @@ export default function CoursePage() {
                 the tasks themselves rather than a dismissed flag. */}
             {numbered && !arranged && (
               <FirstNote className="mb-4 mt-2">
-                These read most pressing first: high priority, then soonest due. Drag
-                a number to put them in the order you mean to do them. The order
-                stays, here and for Claude.
+                Drag a number to change the order.
               </FirstNote>
             )}
 
@@ -562,8 +579,8 @@ export default function CoursePage() {
                 ))}
 
               {open.length === 0 && !showDone && !adding && (
-                <p className="m-0 px-4 py-9 text-center font-serif text-[14px] italic text-muted-soft">
-                  Nothing written down for this course yet.
+                <p className="m-0 px-4 py-9 text-center font-serif text-[14px] text-muted">
+                  No tasks for this course yet.
                 </p>
               )}
 
@@ -577,7 +594,7 @@ export default function CoursePage() {
                     value={draftTitle}
                     onChange={(event) => setDraftTitle(event.target.value)}
                     placeholder={`Add a task to ${course.code}`}
-                    className="w-full border-0 bg-transparent p-1 font-serif text-sm italic text-ink outline-none"
+                    className="w-full border-0 bg-transparent p-1 font-serif text-sm text-ink outline-none"
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') commitDraft();
                       if (event.key === 'Escape') setAdding(false);
@@ -610,26 +627,22 @@ export default function CoursePage() {
                     setDraftTitle('');
                     setDraftDue('');
                   }}
-                  className="w-full border-t border-line-soft px-[15px] py-3 text-left font-serif text-[13px] italic text-muted-soft transition-colors hover:text-ink"
+                  className="w-full border-t border-line-soft px-[15px] py-3 text-left text-[13px] text-muted transition-colors hover:text-ink"
                 >
-                  + jot a task…
+                  + Add a task
                 </button>
               )}
             </div>
 
             <Link
               href={`/tasks?course=${encodeURIComponent(course.id)}`}
-              className="mt-4 inline-block font-serif text-[13px] italic text-muted no-underline transition-colors hover:text-ink"
+              className="mt-4 inline-block text-[13px] text-muted no-underline transition-colors hover:text-ink"
             >
-              See this course beside the others →
+              See all tasks →
             </Link>
           </section>
 
-          {/* The week against its goal, then the grade: what the tasks are
-              for, read straight after them. */}
-          <CourseWeekCard course={course} sessions={courseSessions} onGoalChange={saveGoal} />
-
-          {/* The anchor Loose ends on Today links to: a scheme waiting for a
+          {/* The anchor To sort out on Today links to: a scheme waiting for a
               yes sat a screen and a half under the top of this page. */}
           <div id="marked" className="scroll-mt-24">
             <GradeStanding course={course} tasks={courseTasks} today={today} />
@@ -644,8 +657,6 @@ export default function CoursePage() {
             onStudy={(state, el) => setStartTarget({ task: state.task, course, anchor: el })}
           />
 
-          {/* The tally ledger comes last on the page: it is the game layer,
-              the Record's own vocabulary, not the course's work. */}
           {/* This course's page, with its marks in the margin. Faded when the
               course has been left alone, and never a word about the fading. */}
           <CoursePageFromRecord course={course} />
@@ -653,6 +664,10 @@ export default function CoursePage() {
           {/* What keeps going wrong, as Claude found it marking quizzes.
               Drawn only once there is something. */}
           <WeakPointsPanel course={course} />
+
+          {/* The goal the hours above are read against. Set once a semester,
+              so it comes last. */}
+          <CourseGoal course={course} onGoalChange={saveGoal} />
         </div>
 
         {/* The right column, as stories under a pencil column rule. */}
@@ -665,34 +680,23 @@ export default function CoursePage() {
           <section>
             <div className="flex items-baseline justify-between">
               <p className="eyebrow m-0">Sessions</p>
-              <span className="flex items-baseline gap-3">
-                {/* Time spent without the timer, a chapter on paper, gets in
-                    here, and counts like any session. */}
-                <button
-                  type="button"
-                  onClick={() => setLoggingTime(true)}
-                  className="hand-underline bg-transparent px-0.5 font-serif text-[12.5px] italic text-ink-soft"
-                >
-                  Log time
-                </button>
-                {log.length > 0 && (
-                  <span className="tnum font-mono text-[11px] text-muted">
-                    {formatHM(totalSeconds(log))}
-                  </span>
-                )}
-              </span>
+              {log.length > 0 && (
+                <span className="tnum font-mono text-[11px] text-muted">
+                  {formatHM(totalSeconds(log))}
+                </span>
+              )}
             </div>
             <div className="pt-1.5">
               <CourseSessionLog
                 sessions={log.slice(0, 6)}
                 color={course.color}
-                emptyLine="No sessions yet. Start timer begins the first one."
+                emptyLine="No sessions yet. Press Start timer to begin."
               />
             </div>
             {log.length > 6 && (
               <Link
                 href="/stats"
-                className="mt-2 inline-block font-serif text-[13px] italic text-muted no-underline hover:text-ink"
+                className="mt-2 inline-block text-[13px] text-muted no-underline hover:text-ink"
               >
                 All {log.length} on Stats →
               </Link>
@@ -714,7 +718,7 @@ export default function CoursePage() {
       <ConfirmSheet
         open={confirmSwitch}
         title="Start this one instead?"
-        body="The timer already running will be discarded."
+        body="The timer that is running will be thrown away."
         confirmLabel="Start"
         cancelLabel="Keep going"
         onCancel={() => setConfirmSwitch(false)}
@@ -748,7 +752,8 @@ function ArchivedCourseView({
 
       <header className="mb-[22px]">
         <div className="flex items-start justify-between gap-3">
-          <p className="eyebrow m-0" style={{ color: course.color }}>
+          <p className="eyebrow m-0 flex items-center gap-2 !text-ink-soft">
+            <span aria-hidden className="course-rule !w-3.5" style={{ ['--c' as string]: course.color }} />
             {course.code}
           </p>
           <Stamp>{semester.label}</Stamp>
@@ -758,8 +763,8 @@ function ArchivedCourseView({
             {course.name}
           </span>
         </h1>
-        <p className="mt-3 mb-0 font-serif text-[13.5px] italic leading-[1.6] text-muted">
-          A closed term. What was written here is kept, not edited.
+        <p className="mt-3 mb-0 text-[13.5px] leading-[1.6] text-muted">
+          This semester has ended. You can read this page but not change it.
         </p>
 
         {details.length > 0 && (
@@ -780,7 +785,7 @@ function ArchivedCourseView({
       </header>
 
       <section className="deckle border border-line bg-paper px-[var(--density-gutter)] py-5">
-        <p className="eyebrow m-0">Logged in all</p>
+        <p className="eyebrow m-0">Total time</p>
         <p className="mt-1.5 mb-0 font-mono text-[34px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
           {formatHM(totalSeconds(log))}
         </p>
@@ -795,7 +800,7 @@ function ArchivedCourseView({
             sessions={log}
             color={course.color}
             limit={10}
-            emptyLine="This course was never studied against the clock."
+            emptyLine="No sessions were saved for this course."
           />
         </div>
       </section>

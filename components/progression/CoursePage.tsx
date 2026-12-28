@@ -40,21 +40,21 @@ export default function CoursePage({
   fresh?: number;
 }) {
   // A course with no weekly goal has opted out of fading entirely: there is
-  // nothing to be behind on, so it is always drawn at full strength.
+  // nothing to be behind on, so it is always drawn at full strength. Only the
+  // marks fade: the words stay dark enough to read.
   const opacity = ink === null ? 1 : 0.45 + ink * 0.55;
 
   return (
     <Link
       href={`/courses/${encodeURIComponent(course.id)}`}
       className="group -mx-2 flex items-center gap-4 rounded-[10px] border-b border-dashed border-line px-2 py-4 no-underline transition-colors last:border-0 hover:bg-paper-2"
-      style={{ opacity }}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span
             aria-hidden
             className="course-rule"
-            style={{ '--c': course.color } as React.CSSProperties}
+            style={{ '--c': course.color, opacity } as React.CSSProperties}
           />
           <span className="eyebrow text-ink-soft">{course.code}</span>
         </div>
@@ -63,21 +63,23 @@ export default function CoursePage({
         </p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <TallyMarks
-            inked={record.onPage}
-            total={MARKS_PER_PAGE}
-            fresh={Math.min(record.onPage, fresh)}
-            delay={delay}
-            stagger={45}
-            size={22}
-            color={course.color}
-          />
+          <span style={{ opacity }}>
+            <TallyMarks
+              inked={record.onPage}
+              total={MARKS_PER_PAGE}
+              fresh={Math.min(record.onPage, fresh)}
+              delay={delay}
+              stagger={45}
+              size={22}
+              color={course.color}
+            />
+          </span>
           <span className="font-mono text-[11px] tabular-nums text-muted">
             {record.onPage} / {MARKS_PER_PAGE}
           </span>
         </div>
 
-        <p className="m-0 mt-1.5 font-serif text-[12.5px] italic text-muted">
+        <p className="m-0 mt-1.5 text-[12.5px] text-muted">
           {record.marks === 0 ? (
             <>
               <span className="font-mono not-italic text-ink-soft">
@@ -93,8 +95,8 @@ export default function CoursePage({
               to the next tally
               {' · '}
               {record.toBind === 1
-                ? 'one more binds the page'
-                : `${record.toBind} tallies to bind the page`}
+                ? '1 more fills the page'
+                : `${record.toBind} more fill the page`}
             </>
           )}
         </p>
@@ -104,7 +106,7 @@ export default function CoursePage({
 
       <span
         aria-hidden
-        className="shrink-0 text-[15px] text-muted-soft transition-transform group-hover:translate-x-0.5"
+        className="shrink-0 text-[15px] text-muted transition-transform group-hover:translate-x-0.5"
       >
         &rarr;
       </span>
@@ -121,7 +123,7 @@ function BoundStack({ bound }: { bound: number }) {
   return (
     <div className="flex shrink-0 flex-col items-end gap-1 text-right">
       {bound === 0 ? (
-        <span className="font-serif text-[12px] italic text-muted-soft">first page</span>
+        <span className="text-[12px] text-muted">Page 1</span>
       ) : (
         <>
           <span aria-hidden className="relative block h-[26px] w-[24px]">
@@ -142,7 +144,7 @@ function BoundStack({ bound }: { bound: number }) {
             ))}
           </span>
           <span className="font-mono text-[11px] tabular-nums text-muted">
-            <span className="text-ink">{bound}</span> bound
+            <span className="text-ink">{bound}</span> full
           </span>
         </>
       )}

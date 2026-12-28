@@ -3,7 +3,6 @@
 import { ChangeEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import { countChecks, getMarkdownHeadings, openHeadingSection } from '@/components/notes/markdown-outline';
 import Sheet from '@/components/notes/Sheet';
@@ -281,7 +280,7 @@ function NotesContent() {
     const mins = Math.max(1, Math.round(read.seconds / 60));
     addNoteReadOptimistic(active.stored, read)
       .then(() => say(`Read through in ${mins} min on the clock. Kept for your pace.`))
-      .catch((cause) => say(cause instanceof Error && cause.message ? cause.message : 'That read-through didn’t save.'));
+      .catch((cause) => say(cause instanceof Error && cause.message ? cause.message : 'That reading time was not saved.'));
   }, [active, say]);
   const timing = useReadThrough({ note: active, words, progress, enabled: ready && mode === 'read' && !focusing && placedId === openId, onRead });
 
@@ -685,16 +684,16 @@ function NotesContent() {
           onSave={saveDraft}
           onCancel={cancelEdit}
           onOpenFile={() => fileRef.current?.click()}
+          onPrompt={() => setPromptOpen(true)}
         />
       </>
     );
   } else if (mode === 'read' && !active) {
     body = (
       <div className="empty">
-        <p className="standfirst">Not on this shelf</p>
-        <h1 className="screen-title">That note isn’t here.</h1>
-        <p className="lede">Notes are kept in the browser they were written in. It may live on another device.</p>
-        <button type="button" className="btn" onClick={() => go('')}>Back to notes</button>
+        <h1 className="screen-title">Note not found</h1>
+        <p className="lede">It may have been deleted.</p>
+        <button type="button" className="btn" onClick={() => go('')}>Back to Study</button>
       </div>
     );
   } else if (focusing && active && parts) {
@@ -734,7 +733,7 @@ function NotesContent() {
                   <span className="eyebrow" style={{ color: 'var(--ink-soft)' }}>{activeCourse.code}</span>
                 </span>
               )}
-              {active.source === 'mcp' ? 'From your assistant' : 'Edited'} {dateLabel(active.updatedAt)} · {words.toLocaleString()} words ·{' '}
+              {active.source === 'mcp' ? 'From Claude' : 'Edited'} {dateLabel(active.updatedAt)} · {words.toLocaleString()} words ·{' '}
               {active.reads.length ? (active.reads.length === 1 ? `read in ${minutes} min last time` : `usually ${minutes} min, from ${active.reads.length} reads`) : pace.personal ? `~${minutes} min at your pace` : `${minutes} min read`}
               {timing && <span className="timing"> · timing this read</span>}
             </p>
@@ -801,7 +800,7 @@ function NotesContent() {
                         </div>
                       </div>
                     )}
-                    <p className="set-note">Paper and heading font follow Appearance in Settings.</p>
+                    <p className="set-note">You can change the paper and the heading font in Settings.</p>
                   </div>
                 )}
               </div>
@@ -824,10 +823,10 @@ function NotesContent() {
           </div>
           <footer className="note-end">
             <HandCheck size={22} />
-            <HandNote size={20} rotate={-2}>that’s the lot</HandNote>
+            <p className="next">The end</p>
             {nextNote && nextNote.id !== active.id && (
               <p className="next">
-                Next on the pile:{' '}
+                Next note:{' '}
                 <button type="button" className="btn btn-ghost" style={{ height: 32, fontStyle: 'normal' }} onClick={() => router.replace(`/notes?n=${encodeURIComponent(nextNote.id)}`)}>
                   {nextNote.title} →
                 </button>
@@ -858,18 +857,16 @@ function NotesContent() {
   } else if (notes.length === 0) {
     body = (
       <div className="empty">
-        <p className="standfirst">Nothing on the shelf yet</p>
         <h1 className="screen-title">Study</h1>
         <p className="lede">
-          A quiet place to read what you’re studying. Write a note, paste one in, drop a text file on the page, or <button type="button" className="link" onClick={() => claude.ask({ does: 'Claude writes a study note from what you give it and saves it straight onto this shelf.', prompt: notePrompt(null) })}>have Claude write one</button> straight onto this shelf.
+          No notes yet. Keep your study notes here. Write one, open a file, or <button type="button" className="link" onClick={() => claude.ask({ does: 'Claude writes a study note from what you give it and saves it in Akada.', prompt: notePrompt(null) })}>ask Claude to write one</button>.
         </p>
         <div className="row">
           <button type="button" className="btn btn-primary" onClick={() => go('new=1')}><Icon name="write" size={16} />New note</button>
           <button type="button" className="btn btn-dashed" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} />Open a file</button>
-          <button type="button" className="btn btn-ghost" onClick={() => setPromptOpen(true)}><Icon name="copy" size={16} />Prompt for an AI</button>
         </div>
         <div style={{ marginTop: 18 }}>
-          <button type="button" className="link" onClick={() => void addNotes([sampleNote()], 'Here’s a sample to read.', 'app')}>or read a sample note first</button>
+          <button type="button" className="link" onClick={() => void addNotes([sampleNote()], 'Here’s a sample to read.', 'app')}>Read a sample note</button>
         </div>
         <QuizShelf onDelete={(id, title) => setQuizToDelete({ id, title })} />
         <div className="keys" aria-label="Keyboard shortcuts">
@@ -888,8 +885,6 @@ function NotesContent() {
         onFocus={enterFocus}
         onDelete={deleteNote}
         onNew={() => go('new=1')}
-        onOpenFile={() => fileRef.current?.click()}
-        onPrompt={() => setPromptOpen(true)}
         onDeleteQuiz={(id, title) => setQuizToDelete({ id, title })}
       />
     );
@@ -900,7 +895,7 @@ function NotesContent() {
       <div className="notes">
         {loaded && !available && (
           <p className="standfirst" role="status" style={{ marginBottom: 16, color: 'var(--warn)' }}>
-            Notes aren’t set up in the database yet. Run the latest supabase/schema.sql once and they’ll save to your account.
+            Notes are not working right now. Please try again later.
           </p>
         )}
         <input ref={fileRef} type="file" accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain" multiple hidden onChange={onFileInput} />

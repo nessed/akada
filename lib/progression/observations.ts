@@ -58,7 +58,7 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
   if (opener && opener.openedDays >= HABIT_MIN_SITTINGS && opener.openedDays >= habits.days * 0.5) {
     out.push({
       id: `opens:${opener.courseId}`,
-      text: `${code(opener.courseId)} usually opens your day`,
+      text: `You usually study ${code(opener.courseId)} first`,
       courseId: opener.courseId,
       weight: opener.openedDays,
       now: !loggedToday,
@@ -76,8 +76,8 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
         id: `blocks:${habit.courseId}`,
         text:
           habit.blocksFrom === 'timed'
-            ? `${name} blocks run about ${roughMinutes(habit.blocks.median)} minutes`
-            : `${name} sessions run about ${roughMinutes(habit.blocks.median)} minutes`,
+            ? `${name} blocks usually last ${roughMinutes(habit.blocks.median)} minutes`
+            : `${name} sessions usually last ${roughMinutes(habit.blocks.median)} minutes`,
         courseId: habit.courseId,
         weight: habit.blocks.n,
         now: false,
@@ -87,7 +87,7 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
     if (habit.overrun.n >= HABIT_MIN_BLOCKS && habit.overrun.over / habit.overrun.n >= 0.6) {
       out.push({
         id: `overrun:${habit.courseId}`,
-        text: `${name} runs past the block more often than not · ${habit.overrun.over} of ${habit.overrun.n}`,
+        text: `${name} sessions usually run longer than you planned`,
         courseId: habit.courseId,
         weight: habit.overrun.n * 2,
         now: false,
@@ -100,7 +100,7 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
       const inWindow = [0, 1, 2].some((i) => (habit.peak!.start + i) % 24 === hour);
       out.push({
         id: `peak:${habit.courseId}`,
-        text: `${name} mostly happens ${windowLabel(habit.peak.start)}, around ${hourLabel(habit.peak.start + 1)}`,
+        text: `You study ${name} most ${windowLabel(habit.peak.start)}`,
         courseId: habit.courseId,
         weight: habit.sittings.n * 2,
         now: inWindow,
@@ -110,7 +110,7 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
     if (habit.distracted.n >= HABIT_MIN_TAGGED && habit.distracted.count / habit.distracted.n >= 0.5) {
       out.push({
         id: `distracted:${habit.courseId}`,
-        text: `${habit.distracted.count} of ${habit.distracted.n} tagged ${name} sessions were #distracted`,
+        text: `You were distracted in ${habit.distracted.count} of ${habit.distracted.n} ${name} sessions`,
         courseId: habit.courseId,
         weight: habit.distracted.n,
         now: false,
@@ -120,7 +120,7 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
     if (habit.pagesPerHour) {
       out.push({
         id: `pace:${habit.courseId}`,
-        text: `${name} reads at about ${habit.pagesPerHour} pages an hour for you`,
+        text: `You read about ${habit.pagesPerHour} pages an hour in ${name}`,
         courseId: habit.courseId,
         weight: 4,
         now: false,

@@ -55,7 +55,7 @@ export default function TermWeeks({
 
   return (
     <div>
-      <p className="m-0 font-serif text-[13px] italic text-muted">
+      <p className="m-0 text-[13px] text-muted">
         {whole.length > 0 ? (
           <>
             a usual week <Figure>{formatHM(usual)}</Figure>
@@ -139,8 +139,8 @@ export default function TermWeeks({
         {weeks.map((w) => (
           <span
             key={w.start}
-            className={`eyebrow rounded-[3px] px-1 py-0.5 text-[9.5px] tracking-[0.08em] ${
-              w.current ? 'text-ink' : w.future ? 'text-muted-soft' : 'text-muted'
+            className={`eyebrow rounded-[3px] px-1 py-0.5 text-[11px] ${
+              w.current ? 'text-ink' : w.future ? 'text-muted' : 'text-muted'
             }`}
             style={w.current ? { background: 'var(--highlight-yellow)' } : undefined}
           >
@@ -204,14 +204,14 @@ function WeekOpen({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="m-0 font-serif text-[15px] font-medium text-ink">
           Week {week.n}
-          <span className="ml-2 font-serif text-[13px] font-normal italic text-muted">
+          <span className="ml-2 text-[13px] font-normal text-muted">
             {dayLabel(week.start)} to {dayLabel(isoDate(end))}
             {week.current && ', so far'}
           </span>
         </p>
-        <p className="m-0 font-serif text-[12.5px] italic text-muted">
+        <p className="m-0 text-[12.5px] text-muted">
           <Figure>{week.days}</Figure> {week.days === 1 ? 'day' : 'days'} ·{' '}
-          <Figure>{week.sittings}</Figure> {week.sittings === 1 ? 'sitting' : 'sittings'}
+          <Figure>{week.sittings}</Figure> {week.sittings === 1 ? 'session' : 'sessions'}
           {week.tasksDone > 0 && (
             <>
               {' · '}
@@ -239,7 +239,7 @@ function WeekOpen({
               return (
                 <div key={i} className="flex flex-col items-center justify-end gap-1" title={`${iso} · ${formatHM(sec)}`}>
                   {!future && (
-                    <span className={`whitespace-nowrap font-mono text-[9.5px] tabular-nums ${sec > 0 ? 'text-ink-soft' : 'text-muted-soft'}`}>
+                    <span className={`whitespace-nowrap font-mono text-[9.5px] tabular-nums ${sec > 0 ? 'text-ink-soft' : 'text-muted'}`}>
                       {sec > 0 ? formatHM(sec) : '·'}
                     </span>
                   )}
@@ -256,7 +256,7 @@ function WeekOpen({
           </div>
           <div aria-hidden className="mt-1.5 grid grid-cols-7 justify-items-center">
             {DAYS.map((d, i) => (
-              <span key={i} className="eyebrow text-[9px] text-muted">
+              <span key={i} className="eyebrow text-[11px] text-muted">
                 {d}
               </span>
             ))}
@@ -266,7 +266,7 @@ function WeekOpen({
         {/* Its courses, against what each asks for in a week. */}
         <ul className="m-0 list-none p-0">
           {rows.length === 0 && (
-            <li className="font-serif text-[13px] italic text-muted-soft">Nothing logged this week.</li>
+            <li className="text-[13px] text-muted">Nothing logged this week.</li>
           )}
           {rows.map(({ course, seconds }) => {
             const goal = (course.weeklyGoalHours || 0) * 3600;
@@ -292,7 +292,7 @@ function WeekOpen({
                 </span>
                 <span className="w-[92px] shrink-0 text-right font-mono text-[12px] tabular-nums text-ink">
                   {formatHM(seconds)}
-                  {goal > 0 && <span className="text-muted-soft"> / {formatHM(goal)}</span>}
+                  {goal > 0 && <span className="text-muted"> / {formatHM(goal)}</span>}
                 </span>
               </li>
             );

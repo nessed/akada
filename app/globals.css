@@ -17,8 +17,8 @@
   --line-soft: #EAE4D3;
   --ink: #1A1714;
   --ink-soft: #4B4640;
-  --muted: #8C8576;
-  --muted-soft: #B5AE99;
+  --muted: #6A6456;
+  --muted-soft: #807969;
 
   --primary: var(--ink);
   --primary-contrast: var(--bg);
@@ -65,11 +65,11 @@
   /* Alarm ramp, muted terracottas, never red. `warn` is the quiet tone
      (an overdue date, a course gone untouched); `priority` is for errors,
      high-priority marks and destructive actions. */
-  --warn: #B5694C;
-  --warn-soft: #A38046;
+  --warn: #9C4A2A;
+  --warn-soft: #7D5F28;
   --warn-tint: #F4ECDC;
-  --priority: #C97A6B;
-  --priority-soft: #A85C42;
+  --priority: #9B4A3B;
+  --priority-soft: #9B4F36;
   --priority-tint: #F4DCD2;
 
   /* Course pastel highlighter palette. Mirrors PASTEL_PALETTE in
@@ -290,7 +290,7 @@ input[type='range'].pl-range::-moz-range-thumb {
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--muted-soft);
+  color: var(--muted);
 }
 
 input[type='date']::-webkit-calendar-picker-indicator {
@@ -305,16 +305,14 @@ input[type='date']::-webkit-calendar-picker-indicator {
    handoffs stay on-theme.
    ────────────────────────────────────────────────────────────────────── */
 
-/* The uppercase caption used for section headers, field labels and course
-   codes. One spec, so the same idea reads the same everywhere; anything set
+/* The small label used for section headers, field labels and course codes:
+   sentence case, no tracking, never above a heading. One spec, so the same idea reads the same everywhere; anything set
    alongside it (a colour, a mono family) still wins, because Tailwind's
    utilities layer comes after this one. */
 @layer components {
   .eyebrow {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
     color: var(--muted);
   }
 
@@ -889,10 +887,8 @@ input[type='date']::-webkit-calendar-picker-indicator {
   align-items: center;
   gap: 6px;
   padding: 4px 9px;
-  font-family: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--muted);
   border: 1.2px solid var(--line-strong);
   border-radius: 3px;

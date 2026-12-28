@@ -66,7 +66,7 @@ export default function SoundMenu({ tank, night, accent }: Props) {
 
   const ink = night ? '#EFE9DC' : 'var(--ink)';
   const soft = night ? '#C8C0B0' : 'var(--ink-soft)';
-  const faint = night ? '#958D7E' : 'var(--muted)';
+  const faint = night ? '#9C9484' : 'var(--muted)';
   const line = night ? '#3A352D' : 'var(--line)';
   const panel = night ? '#24211C' : 'var(--paper)';
 

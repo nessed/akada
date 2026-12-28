@@ -61,7 +61,7 @@ export default function CourseRecallPanel({
 
   function askClaude() {
     claude.ask({
-      does: `Claude asks you what is due for ${course.code}, mixed rather than in order, and records how each went here.`,
+      does: `Claude asks you what is due for ${course.code} and saves how each one went.`,
       prompt: coursePrompt({ courseId: course.id, courseCode: course.code, courseName: course.name }),
     });
   }
@@ -125,10 +125,10 @@ export default function CourseRecallPanel({
             <button
               type="button"
               onClick={askClaude}
-              title="Copy a prompt that has Claude quiz you on these, mixed, and record how each went"
-              className="h-10 rounded-[10px] px-2 font-serif text-[12.5px] italic text-muted-soft transition-colors hover:bg-bg-tint hover:text-ink"
+              title="Claude asks you these and saves your answers"
+              className="h-10 rounded-[10px] px-2 text-[12.5px] text-muted transition-colors hover:bg-bg-tint hover:text-ink"
             >
-              ask Claude
+              Ask Claude
             </button>
             <button
               type="button"
@@ -146,8 +146,8 @@ export default function CourseRecallPanel({
           states={due}
           courses={[course]}
           title="Due"
-          countLabel={`due on ${course.code}`}
-          closing={`Nothing else due on ${course.code}.`}
+          countLabel={`due for ${course.code}`}
+          closing={`Nothing else due for ${course.code}.`}
           onStudy={onStudy}
           onClose={() => setWalking(false)}
           available={available}
@@ -159,7 +159,7 @@ export default function CourseRecallPanel({
         {mine && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3">
             <RecallStrokes recall={mine} color={course.color} height={13} />
-            <span className="font-serif text-[13px] italic text-muted">
+            <span className="text-[13px] text-muted">
               {standingWords(mine)}
             </span>
           </div>
@@ -172,7 +172,7 @@ export default function CourseRecallPanel({
           >
             <span className="flex w-[46px] shrink-0 items-center gap-0.5" aria-hidden>
               {state.history.length === 0 ? (
-                <span className="font-serif text-[12px] italic text-muted-soft">new</span>
+                <span className="text-[12px] text-muted">new</span>
               ) : (
                 state.history
                   .slice(-3)
@@ -190,7 +190,7 @@ export default function CourseRecallPanel({
               {state.prompt}
             </span>
             <span
-              className={`shrink-0 font-serif text-[12.5px] italic ${
+              className={`shrink-0 text-[12.5px] ${
                 state.due ? 'text-ink' : 'text-muted'
               }`}
             >
@@ -204,9 +204,9 @@ export default function CourseRecallPanel({
               disabled={busy}
               title="Stop asking about this one"
               aria-label={`Stop asking about ${state.prompt}`}
-              className="h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 font-serif text-[12px] italic text-muted-soft transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 md:mouse:opacity-0 md:group-hover:opacity-100"
+              className="h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 text-[12px] text-muted transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 md:mouse:opacity-0 md:group-hover:opacity-100"
             >
-              stop asking
+              Stop asking
             </button>
           </div>
         ))}
@@ -214,17 +214,17 @@ export default function CourseRecallPanel({
         {letGoOf && (
           <p
             aria-live="polite"
-            className="m-0 flex flex-wrap items-center gap-x-2 border-t border-line-soft px-4 py-2.5 font-serif text-[13px] italic text-muted"
+            className="m-0 flex flex-wrap items-center gap-x-2 border-t border-line-soft px-4 py-2.5 text-[13px] text-muted"
           >
             <span className="max-w-[260px] truncate text-ink-soft">{letGoOf.state.prompt}</span>
-            <span>· no longer asked</span>
+            <span>· Akada will not ask this again</span>
             <button
               type="button"
               onClick={undoLetGo}
               disabled={busy}
               className="hand-underline bg-transparent px-0.5 not-italic text-[12.5px] text-ink disabled:opacity-40"
             >
-              undo
+              Undo
             </button>
           </p>
         )}
@@ -234,8 +234,8 @@ export default function CourseRecallPanel({
             read. One tap asks. */}
         {waiting.length > 0 && (
           <div className="border-t border-line-soft px-4 pb-1 pt-3">
-            <p className="m-0 font-serif text-[12.5px] italic text-muted">
-              not asked yet · ticked off with no time logged on {waiting.length === 1 ? 'it' : 'them'}
+            <p className="m-0 text-[12.5px] text-muted">
+              Not asked yet, because you logged no time on {waiting.length === 1 ? 'it' : 'them'}
             </p>
             {waiting.slice(0, unfolded ? undefined : FOLDED).map((task) => (
               <div key={task.id} className="flex items-center gap-3 py-2">
@@ -266,31 +266,29 @@ export default function CourseRecallPanel({
         )}
 
         {states.length === 0 && waiting.length === 0 && (
-          <p className="m-0 px-4 pb-1 pt-4 font-serif text-[13.5px] italic leading-[1.55] text-muted">
-            Finished readings for {course.code} come here on their own, to be asked about
-            from memory a day later, then at widening gaps. Anything else worth keeping can
-            be written below.
+          <p className="m-0 px-4 pb-1 pt-4 font-serif text-[13.5px] leading-[1.55] text-muted">
+            When you finish a reading, Akada asks you about it the next day, then less
+            often. You can add your own question below.
           </p>
         )}
 
         <KeepLine
           courseId={course.id}
-          placeholder={`something from ${course.code} worth keeping…`}
+          placeholder={`A question about ${course.code} to ask me later`}
           className="border-t border-line-soft px-4 py-2.5"
         />
       </div>
 
       {!available && (
         <p className="m-0 mt-2.5 px-2 text-[12px] leading-[1.5] text-muted">
-          Answers and kept lines are not saved until the latest supabase/schema.sql has been
-          run once.
+          Your answers cannot be saved right now. Please try again later.
         </p>
       )}
     </section>
   );
 }
 
-/** "2 settled · 4 clear · 3 hazy · 2 gone · 3 not asked yet", leaving out the zeros. */
+/** "2 learned · 4 got it · 3 roughly · 2 blank · 3 not asked yet", in the words on the buttons, leaving out the zeros. */
 function standingWords(recall: {
   settled: number;
   clear: number;
@@ -299,10 +297,10 @@ function standingWords(recall: {
   fresh: number;
 }): string {
   const parts = [
-    recall.settled > 0 && `${recall.settled} settled`,
-    recall.clear > 0 && `${recall.clear} clear`,
-    recall.hazy > 0 && `${recall.hazy} hazy`,
-    recall.gone > 0 && `${recall.gone} gone`,
+    recall.settled > 0 && `${recall.settled} learned`,
+    recall.clear > 0 && `${recall.clear} got it`,
+    recall.hazy > 0 && `${recall.hazy} roughly`,
+    recall.gone > 0 && `${recall.gone} blank`,
     recall.fresh > 0 && `${recall.fresh} not asked yet`,
   ].filter(Boolean);
   return parts.join(' · ');

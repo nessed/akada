@@ -15,7 +15,7 @@ export function authRedirectErrorMessage(code: string): string {
     case 'reset_elsewhere':
       return 'Open the reset link in the same browser you asked for it from, or tap “Forgot password?” here to get a new one.';
     case 'supabase_not_configured':
-      return 'Sign-in is not configured for this build. Please contact support.';
+      return 'Sign-in is not working right now. Please try again later.';
     case 'callback_failed':
       return 'We could not finish signing you in. Please try again.';
     default:

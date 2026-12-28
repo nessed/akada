@@ -2,7 +2,6 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import { MarkdownReader } from './MarkdownReader';
 import { getMarkdownHeadings } from './markdown-outline';
@@ -612,12 +611,12 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
               />
               <footer className="nf-end">
                 <HandCheck size={24} />
-                <HandNote size={22} rotate={-2}>that’s the lot</HandNote>
+                <p className="nf-sat">The end</p>
                 <SatFor />
                 <div className="nf-end-actions">
                   {nextNote && nextNote.id !== note.id && (
                     <button type="button" className="btn btn-ghost" onClick={onNext}>
-                      Next on the pile: <span className="nf-next-title">{nextNote.title}</span> →
+                      Next note: <span className="nf-next-title">{nextNote.title}</span> →
                     </button>
                   )}
                   <button type="button" className="btn" onClick={leave}>Leave focus</button>
@@ -649,7 +648,7 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
 
         {resumeChip && (
           <div className="nf-resume" role="status">
-            <span>picked up in <em>{resumeChip}</em></span>
+            <span>Started at <em>{resumeChip}</em></span>
             <button type="button" onClick={startFromTop}>Start from the top</button>
           </div>
         )}
@@ -658,10 +657,10 @@ function FocusSheet({ note, course, checks, onMarkCheck, size, onSize, measure, 
           {sections.length > 1 && (
             <span className="nf-count">{Math.max(1, activeIndex + 1)}<span>/</span>{sections.length}</span>
           )}
-          {timing && <span className="eyebrow nf-timing">timing this read</span>}
-          <HandNote size={20} rotate={-3} className="nf-left">
-            {progress >= 0.98 ? 'read through' : minutesLeft < 1 ? 'under a minute left' : `~ ${minutesLeft} min left`}
-          </HandNote>
+          {timing && <span className="eyebrow nf-timing">timing</span>}
+          <span className="nf-left text-[12.5px] text-muted">
+            {progress >= 0.98 ? 'Finished' : minutesLeft < 1 ? 'Under a minute left' : `About ${minutesLeft} min left`}
+          </span>
         </div>
       </div>
     </div>
@@ -699,7 +698,7 @@ function FocusClock({ course, timing }: { course?: { id: string; code: string; c
     const h = Math.floor(m / 60);
     const shown = h ? `${h}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
     return (
-      <span className="nf-clock" data-paused={active.isPaused || onBreak || undefined} title={onBreak ? 'On a break' : active.isPaused ? 'Held' : timing ? 'On the clock, timing this read' : 'On the clock'}>
+      <span className="nf-clock" data-paused={active.isPaused || onBreak || undefined} title={onBreak ? 'On a break' : active.isPaused ? 'Paused' : timing ? 'Timer on, timing' : 'Timer on'}>
         <span className="nf-clock-dot" style={{ background: course?.color ?? 'var(--ink-soft)' }} aria-hidden />
         <span className="nf-clock-digits">{shown}</span>
       </span>
@@ -728,7 +727,7 @@ function SatFor() {
   if (minutes < 1) return null;
   return (
     <p className="nf-sat">
-      sat with it for <b>{minutes}</b> {minutes === 1 ? 'minute' : 'minutes'}
+      You read for <b>{minutes}</b> {minutes === 1 ? 'minute' : 'minutes'}
     </p>
   );
 }

@@ -133,7 +133,7 @@ export default function DatePicker({
             : 'rounded-lg px-3 py-2.5 text-xs'
         }`}
       >
-        <span className={value ? 'text-ink-soft' : 'text-muted-soft'}>
+        <span className={value ? 'text-ink-soft' : 'text-muted'}>
           {value ? formatDisplay(value) : placeholder}
         </span>
         <svg aria-hidden
@@ -210,7 +210,7 @@ export default function DatePicker({
               {WEEKDAYS.map((day, index) => (
                 <span
                   key={`${day}-${index}`}
-                  className="text-center text-[10px] font-semibold text-muted-soft"
+                  className="text-center text-[10px] font-semibold text-muted"
                 >
                   {day}
                 </span>
@@ -235,7 +235,7 @@ export default function DatePicker({
                           ? 'bg-bg-tint text-ink'
                           : inMonth
                             ? 'text-ink-soft hover:bg-bg-tint'
-                            : 'text-muted-soft opacity-50 hover:bg-bg-tint'
+                            : 'text-muted opacity-50 hover:bg-bg-tint'
                     }`}
                   >
                     {date.getDate()}
@@ -263,7 +263,7 @@ export default function DatePicker({
                 <button
                   type="button"
                   onClick={() => selectDate('')}
-                  className="flex-1 bg-transparent py-1 font-serif text-[13px] italic text-muted"
+                  className="flex-1 bg-transparent py-1 text-[13px] text-muted"
                 >
                   {clearLabel}
                 </button>

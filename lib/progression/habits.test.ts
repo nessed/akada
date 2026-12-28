@@ -98,7 +98,7 @@ test('enough evening sittings make an evening, a usual block, and a reach of the
   const ids = notes.map((o) => o.id);
   assert.ok(ids.includes('overrun:math'));
   // Fourteen blocks alternating 35 and 30: the median is 32.5, said to the nearest five.
-  assert.equal(notes.find((o) => o.id === 'blocks:math')?.text, 'MATH blocks run about 35 minutes');
+  assert.equal(notes.find((o) => o.id === 'blocks:math')?.text, 'MATH blocks usually last 35 minutes');
   // Before anything is logged today, the course that opens the day is current, and wins the margin.
   assert.equal(pickMarginNote(notes, '2026-09-21', 'math')?.id, 'opens:math');
   const later = readObservations({ habits, courses: [MATH], now: new Date('2026-09-21T20:30:00'), loggedToday: true });
@@ -164,7 +164,7 @@ test('a term recorded before continuous mode still reads as blocks, and says so'
 
   // The margin says stretches rather than blocks, because that is what was read.
   const notes = readObservations({ habits, courses: [MATH], now: new Date('2026-09-21T12:00:00'), loggedToday: true });
-  assert.equal(notes.find((o) => o.id === 'blocks:math')?.text, 'MATH sessions run about 50 minutes');
+  assert.equal(notes.find((o) => o.id === 'blocks:math')?.text, 'MATH sessions usually last 50 minutes');
 });
 
 test('once there are enough timed blocks, the chainless history stops standing in', () => {

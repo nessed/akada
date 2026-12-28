@@ -18,7 +18,7 @@ export default function FirstNote({
 }) {
   return (
     <p
-      className={`m-0 max-w-[520px] border-l-2 border-line-strong pl-3 font-serif text-[13.5px] italic leading-[1.6] text-ink-soft ${className}`}
+      className={`m-0 max-w-[520px] text-[13.5px] leading-[1.6] text-ink-soft ${className}`}
     >
       {children}
     </p>

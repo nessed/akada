@@ -198,6 +198,9 @@ test('Coming shows the soonest dated work, weight or no weight', () => {
   const sheets = [1, 2, 3, 4].map((n) => task(`ps${n}`, { dueDate: day(n) }));
   assert.deepEqual(ids([midterm, ...sheets]), ['ps1', 'ps2', 'midterm']);
   assert.deepEqual(ids(sheets), ['ps1', 'ps2', 'ps3']);
+  // Weighted work does not push the next exam off either.
+  const quizzes = [1, 2, 3].map((n) => task(`quiz${n}`, { dueDate: day(n), weight: 2 }));
+  assert.deepEqual(ids([midterm, final, ...quizzes]), ['quiz1', 'quiz2', 'midterm']);
   // Readings are in the line of pages; late, done and undated work is elsewhere.
   assert.deepEqual(
     ids([

@@ -30,7 +30,7 @@ export default function TodaySketch() {
       <div className="relative -rotate-[1.1deg] rounded-[22px] bg-paper px-6 py-7 lift sm:px-10 sm:py-9">
         <span className="tape-strip left-1/2 -top-3 -translate-x-1/2 -rotate-3" />
 
-        <p className="m-0 font-serif text-[12.5px] italic text-muted sm:text-[14px]">
+        <p className="m-0 text-[12.5px] text-muted sm:text-[14px]">
           Sat 26 Sep · Week 4 of 16 · 83 days left
         </p>
         <p className="m-0 mt-1 font-serif text-[34px] font-medium leading-[1.1] tracking-[-0.02em] text-ink sm:text-[42px]">
@@ -41,26 +41,26 @@ export default function TodaySketch() {
         <p className="m-0 mt-2.5 flex items-center gap-2.5">
           <span className="course-rule" style={{ ['--c' as string]: SAGE.value }} />
           <span className="eyebrow text-ink-soft">MATH 101</span>
-          <span className="font-serif text-[12.5px] italic text-muted">Calculus I</span>
+          <span className="text-[12.5px] text-muted">Calculus I</span>
         </p>
         <p className="m-0 mt-2 font-serif text-[24px] font-medium leading-[1.15] tracking-[-0.02em] text-ink sm:text-[28px]">
           Continuity concepts
         </p>
         {/* Why this one, under the title in the serif: never a kicker over it. */}
-        <p className="m-0 mt-1.5 font-serif text-[13px] italic text-ink-soft sm:text-[14px]">for Midterm I</p>
+        <p className="m-0 mt-1.5 text-[13px] text-ink-soft sm:text-[14px]">for Midterm I</p>
         <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
           <div>
             <span className="eyebrow block text-muted">Session</span>
             <span className="mt-1 block text-ink">
               <span className="font-mono text-[15px] tabular-nums">40m</span>
-              <span className="ml-1.5 font-serif text-[12px] italic text-muted">your usual</span>
+              <span className="ml-1.5 text-[12px] text-muted">your usual</span>
             </span>
           </div>
           <div>
             <span className="eyebrow block text-muted">Spent</span>
             <span className="mt-1 block text-ink">
               <span className="font-mono text-[15px] tabular-nums">1h 10m</span>
-              <span className="ml-1.5 font-serif text-[12px] italic text-muted">on 21 Sep</span>
+              <span className="ml-1.5 text-[12px] text-muted">on 21 Sep</span>
             </span>
           </div>
           <div>
@@ -75,7 +75,7 @@ export default function TodaySketch() {
           <span className="eyebrow shrink-0 whitespace-nowrap text-muted">Start with</span>
           <span className="min-w-0 font-serif text-[13.5px] leading-[1.45] text-ink-soft">
             Mixes up continuity and differentiability
-            <span className="italic text-muted"> · § 2.5, p.104-107</span>
+            <span className="font-sans text-[12px] text-muted"> · § 2.5, p.104-107</span>
           </span>
         </p>
         {/* Start full width over the pair on a phone, one row from sm, the
@@ -98,8 +98,8 @@ export default function TodaySketch() {
           <span className="course-rule !w-3.5" style={{ ['--c' as string]: ROSE.value }} />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-serif text-[14px] text-ink">The Prince, ch 15-18</span>
-            <span className="mt-0.5 block truncate font-serif text-[12px] italic text-muted">
-              <span className="eyebrow mr-1.5 not-italic text-ink-soft">POL 100</span>
+            <span className="mt-0.5 block truncate text-[12px] text-muted">
+              <span className="eyebrow mr-1.5 text-ink-soft">POL 100</span>
               due Tuesday
             </span>
           </span>
@@ -114,7 +114,7 @@ export default function TodaySketch() {
           <div>
             <div className="flex items-baseline justify-between">
               <span className="eyebrow">Today</span>
-              <span className="font-serif text-[12.5px] italic text-muted">of 4h</span>
+              <span className="text-[12.5px] text-muted">of 4h</span>
             </div>
             <p className="m-0 mt-1.5 font-mono text-[28px] font-medium tabular-nums text-ink sm:text-[34px]">
               2h 10m
