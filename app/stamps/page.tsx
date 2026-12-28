@@ -208,7 +208,7 @@ export default function RecordPage() {
       )}
 
       <div className="grid items-start gap-[var(--density-gap)] lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="settle-in min-w-0">
+        <div className="min-w-0">
           <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="m-0 font-serif text-[20px] font-medium">Course pages</h2>
@@ -254,7 +254,7 @@ export default function RecordPage() {
           </section>
         </div>
 
-        <aside className="settle-in grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)]">
+        <aside className="grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)]">
           <RunPanel runs={runs} shape={progression.weekShape} />
           {reach.length > 0 && (
             <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
@@ -287,7 +287,7 @@ export default function RecordPage() {
           week, opened for the detail. The run beside the pages says which
           weeks counted; this is where a week is looked back at. */}
       {!empty && weekLedger.length > 0 && (
-        <div className="settle-in mt-[var(--density-gap)]">
+        <div className="mt-[var(--density-gap)]">
           <WeekLedger weeks={weekLedger} courses={courses} />
         </div>
       )}
@@ -295,7 +295,7 @@ export default function RecordPage() {
       {/* What the term has taught the app about the reader. Reads the record
           without the sitting on the clock, so a figure here is a habit and
           not the last ten minutes. */}
-      <div className="settle-in mt-[var(--density-gap)]">
+      <div className="mt-[var(--density-gap)]">
         <HabitsPanel habits={(logged ?? progression).habits} courses={courses} />
       </div>
 

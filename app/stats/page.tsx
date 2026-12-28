@@ -532,7 +532,7 @@ export default function StatsPage() {
         </section>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="settle-in min-w-0">
+        <div className="min-w-0">
       {/* The term, a week at a time. It replaced a chart of the last seven
           days that said less than Today's own week does. */}
       <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
@@ -558,7 +558,7 @@ export default function StatsPage() {
 
         {/* The aside: the marks to beat, the list in and out, and the grade.
             On a phone it simply follows the charts. */}
-        <aside className="settle-in grid grid-cols-[minmax(0,1fr)] gap-4">
+        <aside className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
         <h2 className="m-0 mb-1 font-serif font-medium text-[20px]">Records to beat</h2>
         <PersonalBests records={records} />

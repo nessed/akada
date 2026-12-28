@@ -759,7 +759,7 @@ function DashboardPageContent() {
                 this column's first child. */}
             <div
               id="recall"
-              className="settle-in mt-8 flex scroll-mt-6 flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7"
+              className="mt-8 flex scroll-mt-6 flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7"
             >
             {/* Recall. A few things from the term to bring back with the book
                 shut, and nothing at all on a day with none due. Under Up next
@@ -883,7 +883,7 @@ function DashboardPageContent() {
             ends on a cutoff rule rather than inside a box. Below xl it is one
             column in reading order. */}
         <div className="grid grid-cols-[minmax(0,1fr)] items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
-          <div className="settle-in flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
+          <div className="flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
 
             {/* The courses: each one's hours this week against its goal and
                 what it has open, a row of four under the fold. */}
@@ -894,7 +894,7 @@ function DashboardPageContent() {
               only matter in passing. The pencil column rule belongs to them,
               so it ends where they do. */}
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
-            <div className="settle-in flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
+            <div className="flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
             {/* Between terms there is nothing ahead, and the reading pile the
                 panel would fall back on belongs to a term that is done. */}
             {!between && <ComingPanel

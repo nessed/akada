@@ -73,15 +73,13 @@ export default function HourStrokes({
               border: outlined ? '1px solid var(--line)' : undefined,
             }}
           >
-            {/* The fill is its own layer so it can rise into the stroke,
-                one hour after another, and keep rising while a clock runs. */}
+            {/* The fill is its own layer so it can rise while a clock runs. */}
             {filled > 0 && (
               <span
                 className="absolute inset-x-0 bottom-0 block stroke-fill"
                 style={{
                   height: `${filled * 100}%`,
                   background: color,
-                  animationDelay: `${i * 45}ms`,
                 }}
               />
             )}

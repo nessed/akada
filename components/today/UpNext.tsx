@@ -153,10 +153,10 @@ function TimerLine({ line }: { line: { key: string; text: string } }) {
   );
 }
 
-function CourseLine({ course }: { course: Course }) {
+function CourseLine({ course, drawn = false }: { course: Course; drawn?: boolean }) {
   return (
     <div className="mt-4 flex items-center gap-2.5">
-      <span aria-hidden className="course-rule rule-draw" style={{ ['--c' as string]: course.color }} />
+      <span aria-hidden className={`course-rule ${drawn ? 'rule-draw' : ''}`} style={{ ['--c' as string]: course.color }} />
       <span className="eyebrow text-ink-soft">{course.code}</span>
       <span className="min-w-0 truncate font-serif text-[13.5px] italic text-muted">{course.name}</span>
     </div>
@@ -195,6 +195,9 @@ export function UpNext({
   const [leaving, setLeaving] = useState<string | null>(null);
   const pickKey = pick?.key ?? null;
   if (leaving !== null && leaving !== pickKey) setLeaving(null);
+  // What was up when the screen opened. Only a later one animates in.
+  const [firstKey, setFirstKey] = useState(pickKey);
+  if (firstKey === null && pickKey !== null) setFirstKey(pickKey);
   useEffect(() => {
     if (!leaving) return;
     const t = window.setTimeout(() => setLeaving(null), RESTORE_MS);
@@ -267,8 +270,11 @@ export function UpNext({
 
       {/* Everything about the candidate itself, keyed on it, so a new one
           settles in and draws its rule fresh. */}
-      <div key={pick.key} className={leaving === pick.key ? 'lift-away' : 'animate-settle'}>
-        <CourseLine course={course} />
+      <div
+        key={pick.key}
+        className={leaving === pick.key ? 'lift-away' : pick.key !== firstKey ? 'animate-settle' : undefined}
+      >
+        <CourseLine course={course} drawn={pick.key !== firstKey} />
 
         <h2
           id="up-next-title"
