@@ -626,7 +626,11 @@ export default function CoursePage() {
               for, read straight after them. */}
           <CourseWeekCard course={course} sessions={courseSessions} onGoalChange={saveGoal} />
 
-          <GradeStanding course={course} tasks={courseTasks} today={today} />
+          {/* The anchor Loose ends on Today links to: a scheme waiting for a
+              yes sat a screen and a half under the top of this page. */}
+          <div id="marked" className="scroll-mt-24">
+            <GradeStanding course={course} tasks={courseTasks} today={today} />
+          </div>
 
           {/* What this course is keeping, and how much of it came back clear.
               See lib/recall. */}

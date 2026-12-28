@@ -6,24 +6,30 @@ import type { Course, Task } from '@/lib/data';
 /**
  * What is waiting on the reader and is not work: exams whose day has gone
  * that were never ticked, and grading schemes Claude proposed that sit on a
- * course page nobody has opened. One line each, in the pencil's voice, at
+ * course page nobody has opened, and graded work with no date, which nothing
+ * on Today can count down to. One line each, in the pencil's voice, at
  * the foot of the day's column, and nothing at all when there is nothing.
  */
 export default function LooseEnds({
   satExams,
+  undated,
   courses,
   onTickExams,
 }: {
   satExams: Task[];
+  undated: Task[];
   courses: Course[];
   onTickExams: () => void;
 }) {
   const waiting = courses.filter((c) => c.grading?.pending);
-  if (satExams.length === 0 && waiting.length === 0) return null;
+  if (satExams.length === 0 && waiting.length === 0 && undated.length === 0) return null;
 
   const code = (t: Task) => courses.find((c) => c.id === t.courseId)?.code;
-  const named = satExams.slice(0, 3).map((t) => [code(t), t.title].filter(Boolean).join(' '));
+  const nameOf = (t: Task) => [code(t), t.title].filter(Boolean).join(' ');
+  const named = satExams.slice(0, 3).map(nameOf);
   const more = satExams.length - named.length;
+  const heaviest = [...undated].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0)).slice(0, 3);
+  const moreUndated = undated.length - heaviest.length;
 
   return (
     <section>
@@ -53,7 +59,7 @@ export default function LooseEnds({
               <span key={c.id}>
                 {i > 0 && (i === waiting.length - 1 ? ' and ' : ', ')}
                 <Link
-                  href={`/courses/${encodeURIComponent(c.id)}`}
+                  href={`/courses/${encodeURIComponent(c.id)}#marked`}
                   className="hand-underline whitespace-nowrap px-0.5 text-ink no-underline touch:py-2"
                 >
                   {c.code}
@@ -61,6 +67,19 @@ export default function LooseEnds({
               </span>
             ))}
             .
+          </li>
+        )}
+        {undated.length > 0 && (
+          <li>
+            No date yet for{' '}
+            <span className="italic">
+              {heaviest.map(nameOf).join(', ')}
+              {moreUndated > 0 && ` and ${moreUndated} more`}
+            </span>
+            .{' '}
+            <Link href="/tasks" className="hand-underline px-0.5 text-ink no-underline touch:py-2">
+              Add {undated.length === 1 ? 'it' : 'them'} when you know
+            </Link>
           </li>
         )}
       </ul>

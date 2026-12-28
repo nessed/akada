@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LegalPage, { Section } from '@/components/LegalPage';
+import ConnectSteps from '@/components/claude/ConnectSteps';
 import { SITE_URL } from '@/lib/site-url';
 import { CONTACT_EMAIL } from '@/lib/contact';
 import { GROUPS, PROMPTS } from './tools';
@@ -60,24 +61,14 @@ export default function DocsPage() {
 
       <Section id="connect" title="Connect it">
         <p>
-          You need an Akada account and a Claude account. Connecting takes about two
-          minutes and you only do it once.
+          You need an Akada account with your courses in it, and a Claude account. A free one
+          is enough. You only do this once.
         </p>
-        <ul>
-          <li>
-            In Claude, open <strong>Customize</strong>, then <strong>Connectors</strong>.
-            Find Akada in the directory and press <strong>Connect</strong>. If it is not
-            listed for you yet, choose <strong>Add custom connector</strong> instead, call
-            it Akada and paste <Code>{connectorUrl}</Code> as the server URL.
-          </li>
-          <li>
-            Claude opens Akada. Sign in if you are not already, confirm your password, and
-            press <strong>Allow connection</strong>. You land back in Claude.
-          </li>
-          <li>
-            In a chat, open the connectors menu and make sure Akada is switched on.
-          </li>
-        </ul>
+        <ConnectSteps />
+        <p>
+          In a chat, the <strong>+</strong> menu, then <strong>Connectors</strong>, shows
+          whether Akada is switched on.
+        </p>
         <p>
           In Claude Code, run <Code>claude mcp add --transport http akada {connectorUrl}</Code>,
           then <Code>/mcp</Code> to sign in.
@@ -177,8 +168,8 @@ export default function DocsPage() {
             allow it again.
           </li>
           <li>
-            <strong>It says there is no active term.</strong>{' '}Claude works in the term
-            marked current in Akada. Set one in Settings.
+            <strong>It says there is no term.</strong>{' '}Claude files things under your
+            courses, so pick them in Akada first. Open Akada and it walks you through it.
           </li>
           <li>
             <strong>Anything else.</strong>{' '}Write to{' '}

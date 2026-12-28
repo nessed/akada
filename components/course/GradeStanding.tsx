@@ -688,7 +688,7 @@ export default function GradeStanding({
 function basisSentence(basis: 'absolute' | 'relative', code: string): string {
   return basis === 'relative'
     ? `${code} is graded relatively, against the class.`
-    : `${code} is graded absolutely, on a fixed scale.`;
+    : `Read as a fixed scale. If ${code} is curved, tell Claude and it will send this again.`;
 }
 
 function dropSentence(rule: DropRule, rows: Assessment[]): string {

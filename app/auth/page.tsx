@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { db } from '@/lib/data';
+import { rememberSignUp } from '@/lib/pending-signup';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import {
   MIN_PASSWORD_LENGTH,
@@ -23,6 +24,10 @@ export default function AuthPage() {
   const [password, setPassword] = useState('');
   const [state, setState] = useState<State>('idle');
   const [errorMsg, setErrorMsg] = useState('');
+  /** The email was confirmed on a device that did not sign up. */
+  const [confirmed, setConfirmed] = useState(false);
+  /** Sent here by an assistant's Connect button, to come back to it after. */
+  const [connecting, setConnecting] = useState(false);
   const [loadingAction, setLoadingAction] = useState<'signin' | 'signup' | 'reset' | null>(null);
 
   const isSignUp = mode === 'signup';
@@ -37,6 +42,9 @@ export default function AuthPage() {
     } else if (requestedMode === 'signin') {
       setMode('signin');
     }
+
+    setConfirmed(params.get('confirmed') === '1');
+    setConnecting((params.get('next') ?? '').startsWith('/api/mcp/authorize'));
 
     if (requestedError) {
       setErrorMsg(authRedirectErrorMessage(requestedError));
@@ -56,12 +64,29 @@ export default function AuthPage() {
       url.searchParams.delete('mode');
     }
     url.searchParams.delete('error');
+    url.searchParams.delete('confirmed');
     window.history.replaceState(null, '', `${url.pathname}${url.search}`);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password) return;
+    // Said rather than shown as a grey button, which left people who had
+    // filled in two of the three fields with nothing to go on.
+    const missing =
+      isSignUp && !name.trim()
+        ? 'Add your name first.'
+        : !email.trim()
+          ? 'Add your email first.'
+          : !password
+            ? 'Add your password first.'
+            : isSignUp && password.length < MIN_PASSWORD_LENGTH
+              ? `Make the password at least ${MIN_PASSWORD_LENGTH} characters.`
+              : '';
+    if (missing) {
+      setErrorMsg(missing);
+      setState('error');
+      return;
+    }
     setState('loading');
     setLoadingAction(isSignUp ? 'signup' : 'signin');
     setErrorMsg('');
@@ -97,6 +122,7 @@ export default function AuthPage() {
           // strand the user on a screen with nothing to wait for.
           await goToNextStep();
         } else {
+          rememberSignUp(email.trim(), safeNext);
           router.push('/auth/check-email?kind=signup');
         }
       } else {
@@ -216,11 +242,22 @@ export default function AuthPage() {
             {isSignUp ? 'Create account' : 'Sign in'}
           </h1>
           <p className="mt-3 mb-0 max-w-[300px] font-serif text-[14px] italic leading-[1.55] text-muted">
-            {isSignUp
-              ? 'Courses and term dates come next.'
-              : 'Your courses, tasks and hours, where you left them.'}
+            {connecting
+              ? isSignUp
+                ? 'You need an Akada account before Claude can use it. Make one, and you come straight back to connect.'
+                : 'Claude is asking to connect to Akada. Sign in first. New to Akada? Create an account below.'
+              : isSignUp
+                ? 'Courses and term dates come next.'
+                : 'Your courses, tasks and hours, where you left them.'}
           </p>
         </div>
+
+        {confirmed && !isSignUp && (
+          <p role="status" className="m-0 mb-7 border-l-2 border-line-strong pl-3.5 font-serif text-[15px] leading-[1.55] text-ink">
+            Your email is confirmed. Sign in with the password you just chose, here or on
+            the device you signed up on.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]" aria-busy={state === 'loading'}>
           {isSignUp && (
@@ -256,7 +293,7 @@ export default function AuthPage() {
               autoComplete={isSignUp ? 'new-password' : 'current-password'}
             />
             {isSignUp && (
-              <p className="mt-2 mb-0 text-[11.5px] text-muted-soft">
+              <p className="mt-2 mb-0 text-[13px] text-muted">
                 At least {MIN_PASSWORD_LENGTH} characters.
               </p>
             )}
@@ -264,12 +301,7 @@ export default function AuthPage() {
 
           <button
             type="submit"
-            disabled={
-              state === 'loading' ||
-              !email.trim() ||
-              (isSignUp ? password.length < MIN_PASSWORD_LENGTH : password.length === 0) ||
-              (isSignUp && !name.trim())
-            }
+            disabled={state === 'loading'}
             className="mt-2.5 w-full min-h-[56px] py-4 rounded-2xl bg-primary text-primary-contrast text-[15px] font-medium tracking-[0.01em] disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
           >
             {state === 'loading'

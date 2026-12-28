@@ -35,7 +35,7 @@ import { outlinePrompt } from '@/lib/claude-asks';
 import BetweenTerms from '@/components/today/BetweenTerms';
 import LooseEnds from '@/components/today/LooseEnds';
 import { atRest } from '@/lib/terms';
-import { isOverdue, isPastExam } from '@/lib/derive';
+import { awaitsDate, isOverdue, isPastExam } from '@/lib/derive';
 import { useTerm } from '@/lib/use-term';
 import CourseSearchInput from '@/components/CourseSearchInput';
 import type { Course, Task } from '@/lib/data';
@@ -839,6 +839,7 @@ function DashboardPageContent() {
 
             <LooseEnds
               satExams={tasks.filter((t) => isPastExam(t, today))}
+              undated={tasks.filter(awaitsDate)}
               courses={courses}
               onTickExams={handleTickExams}
             />

@@ -30,6 +30,8 @@ import { isLoggableDuration } from '@/lib/session-safety';
 import { downloadSessionsCsv } from '@/lib/sessions-csv';
 import { usePreferences } from '@/lib/preferences';
 import { totalSeconds } from '@/lib/utils';
+import { useClaudeConnected } from '@/lib/use-claude-connected';
+import { useTimerState } from '@/lib/timer-context';
 import {
   deleteAccountAndData,
   resetAllData,
@@ -114,6 +116,8 @@ export default function SettingsPage() {
   const [dailyGoal, setDailyGoal] = useState(4);
   const [confirming, setConfirming] = useState<'reset' | 'signOut' | 'delete' | null>(null);
   const [email, setEmail] = useState('');
+  const claudeConnected = useClaudeConnected(section === 'claude');
+  const timerRunning = Boolean(useTimerState().active);
 
   useEffect(() => {
     if (settings) {
@@ -269,7 +273,9 @@ export default function SettingsPage() {
       <ConfirmSheet
         open={confirming === 'signOut'}
         title="Sign out?"
-        body={email ? `${email}, on this device only.` : 'On this device only.'}
+        body={`${email ? `${email}, on this device only.` : 'On this device only.'}${
+          timerRunning ? ' The clock is still running, and it keeps running on your account. Sign back in to take it over, or finish it first.' : ''
+        }`}
         confirmLabel="Sign out"
         cancelLabel="Stay"
         onCancel={() => setConfirming(null)}
@@ -460,7 +466,13 @@ export default function SettingsPage() {
                   it. Hand it a course outline and every deadline goes in, ask it what to
                   start first, or have it quiz you on your recall.
                 </p>
-                <SettingRow label="How to connect it, and what to ask" href="/claude" />
+                {claudeConnected && (
+                  <p className="m-0 border-t border-line px-[18px] py-4 font-serif text-[14px] leading-[1.6] text-ink">
+                    You have connected Claude to this account. If you removed it there since,
+                    the steps connect it again.
+                  </p>
+                )}
+                <SettingRow label={claudeConnected ? 'The steps, and what to ask' : 'How to connect it, and what to ask'} href="/claude#setup" />
                 <SettingRow label="Everything the connector can do" href="/docs" />
                 <SettingRow label="What happens to your data" href="/privacy#assistants" />
               </SettingGroup>

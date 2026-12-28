@@ -87,7 +87,7 @@ export function ComingPanel({
         <p className="eyebrow m-0 text-ink-soft">Coming</p>
         {coming.length > 0 && (
           <span className="font-serif text-[12.5px] italic text-muted">
-            next {coming.length === 1 ? 'one' : coming.length}
+            next {coming.length === 1 ? 'one' : coming.length} that count{coming.length === 1 ? 's' : ''}
           </span>
         )}
       </div>
@@ -126,6 +126,9 @@ export function ComingPanel({
             >
               {task.dueDate ? Number(task.dueDate.slice(8, 10)) : '—'}
             </span>
+            {/* Past a week out a weekday and a number is three possible
+                months, so the month is said. */}
+            {days > 7 && <span className="eyebrow text-muted">{month(task.dueDate)}</span>}
           </span>
           <span className="min-w-0 flex-1">
             {/* Course, what it is and what it is worth all ride the eyebrow,
@@ -184,6 +187,11 @@ export function ComingPanel({
 function weekday(date: string | null): string {
   if (!date) return '';
   return new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
+}
+
+function month(date: string | null): string {
+  if (!date) return '';
+  return new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' });
 }
 
 /* ── Today's hours ─────────────────────────────────────────────────────── */

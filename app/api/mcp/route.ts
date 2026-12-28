@@ -43,6 +43,7 @@ import { checkResource, MCP_SCOPES, mcpSupabase, mcpUrl, readStudentSettings, si
 import {
   describeFailure,
   isMissingTable,
+  NO_TERM,
   result,
   toolCrashed,
   toolError,
@@ -236,7 +237,7 @@ async function loadOwnTasks(
       .in('id', ids),
   );
   const semesterId = await activeSemesterId(token, supabase);
-  if (!semesterId) return { ok: false, error: toolError('No active semester is set in Akada.') } as const;
+  if (!semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
   const { data: courses, error: coursesError } = await supabase
     .from('courses')
     .select('id, code, name')
@@ -272,7 +273,7 @@ async function loadOwnCourse(
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   const semesterId = await activeSemesterId(token, supabase);
-  if (!semesterId) return { ok: false, error: toolError('No active semester is set in Akada.') } as const;
+  if (!semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
   const { data, error } = await supabase
     .from('courses')
     .select('*')
@@ -435,7 +436,7 @@ export async function getWeeklyStats(
   try {
     const { settings, day } = await studentToday(token, supabase);
     const semesterId = settings.semesterId;
-    if (!semesterId) return result({ courses: [], message: 'No active semester is set in Akada.' });
+    if (!semesterId) return result({ courses: [], message: NO_TERM });
     // Monday-first, the same week the app's own weekBounds draws, and on the
     // student's own day, so a number read here at 1am on a Monday and a
     // number read on the Stats screen agree.
@@ -613,7 +614,7 @@ export async function createTasks(
 ) {
   try {
     const semesterId = await activeSemesterId(token, supabase);
-    if (!semesterId) return toolError('No active semester is set in Akada.');
+    if (!semesterId) return toolError(NO_TERM);
     const { data: course, error: courseError } = await supabase
       .from('courses')
       .select('id, code, name')
@@ -672,8 +673,13 @@ export async function createTasks(
     const withKind = toInsert.some((row) => row.kind !== 'task');
     const withWeight = toInsert.some((row) => row.weight !== null);
     const withPages = toInsert.some((row) => row.pages !== null);
-    const rowsToInsert = toInsert.map(({ description, subtasks, kind, weight, pages, ...task }) => ({
+    // One insert stamps every row with the same instant, which left undated
+    // readings in no order at all: week five's chapter could come up before
+    // week one's. A millisecond apart keeps the order the outline gave.
+    const filedAt = Date.now();
+    const rowsToInsert = toInsert.map(({ description, subtasks, kind, weight, pages, ...task }, index) => ({
       ...task,
+      created_at: new Date(filedAt + index).toISOString(),
       ...(withNotes ? { description } : {}),
       ...(withSubtasks ? { subtasks } : {}),
       ...(withKind ? { kind } : {}),
@@ -786,7 +792,7 @@ async function loadRecall(
   today: string,
   dayOf?: (instant: Date) => string,
 ) {
-  if (!semesterId) return { ok: false, error: toolError('No active semester is set in Akada.') } as const;
+  if (!semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
   const [coursesRead, tasksRead, recallRead] = await Promise.all([
     supabase.from('courses').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
     supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
@@ -1212,7 +1218,7 @@ export async function logStudySession(
     const scoreRefused = (score !== undefined || score_out_of !== undefined) && !practice;
     const { settings, day } = await studentToday(token, supabase);
     const semesterId = settings.semesterId;
-    if (!semesterId) return toolError('No active semester is set in Akada.');
+    if (!semesterId) return toolError(NO_TERM);
     const { data: course, error: courseError } = await supabase
       .from('courses')
       .select('id, code, name')
@@ -1318,7 +1324,7 @@ export async function updateStudySession(
 ) {
   try {
     const semesterId = await activeSemesterId(token, supabase);
-    if (!semesterId) return toolError('No active semester is set in Akada.');
+    if (!semesterId) return toolError(NO_TERM);
     const notFound = toolError('That study session is not in your active Akada semester. Check the id against get_overview’s recent_sessions, or the id log_study_session returned.');
     // `*` for the same reason as everywhere else here: an un-migrated
     // project still answers.
@@ -1707,7 +1713,7 @@ export async function deleteStudySession(
 ) {
   try {
     const semesterId = await activeSemesterId(token, supabase);
-    if (!semesterId) return toolError('No active semester is set in Akada.');
+    if (!semesterId) return toolError(NO_TERM);
     const notFound = toolError('That study session is not in your active Akada semester. Check the id against get_overview’s recent_sessions, or the id log_study_session returned.');
     // Ownership the same two steps updateStudySession takes: the row is the
     // student's, and its course is in the term they are studying.
@@ -1786,7 +1792,7 @@ export async function reorderCourses(
   try {
     if (new Set(course_ids).size !== course_ids.length) return toolError('A course is named twice. Name each course once.');
     const semesterId = await activeSemesterId(token, supabase);
-    if (!semesterId) return toolError('No active semester is set in Akada.');
+    if (!semesterId) return toolError(NO_TERM);
     const { data, error } = await supabase
       .from('courses')
       .select('*')
@@ -1968,7 +1974,7 @@ export async function listStudySessions(
     const after = cursor ? decodeSessionCursor(cursor) : null;
     if (cursor && !after) return toolError('That cursor is not one list_study_sessions gave out. Leave it out to start from the newest session.');
     const semesterId = await activeSemesterId(token, supabase);
-    if (!semesterId) return result({ sessions: [], meta: { total: 0, count: 0 }, message: 'No active semester is set in Akada.' });
+    if (!semesterId) return result({ sessions: [], meta: { total: 0, count: 0 }, message: NO_TERM });
 
     // `*` for the same reason as everywhere else here: an un-migrated project
     // still answers. Scoped by user and semester like get_overview; ordering
@@ -2052,7 +2058,7 @@ export async function getReadingBacklog(
   try {
     const { settings, day } = await studentToday(token, supabase);
     const semesterId = settings.semesterId;
-    if (!semesterId) return result({ readings: [], message: 'No active semester is set in Akada.' });
+    if (!semesterId) return result({ readings: [], message: NO_TERM });
     const today = day.today;
     if (by_date && by_date < today) return toolError(`${by_date} has already passed. Give a date from today on.`);
 
@@ -2201,7 +2207,7 @@ export function createServer(token: AuthenticatedToken) {
     async ({ query }) => {
       try {
         const semesterId = await activeSemesterId(token);
-        if (!semesterId) return result({ courses: [], message: 'No active semester is set in Akada.' });
+        if (!semesterId) return result({ courses: [], message: NO_TERM });
         const { data, error } = await mcpSupabase(token.supabaseAccessToken)
           .from('courses')
           .select('id, code, name, credits, weekly_goal_hours')
@@ -2252,7 +2258,7 @@ export function createServer(token: AuthenticatedToken) {
         const filtered = Boolean(due_after || due_before || priority || kind);
         const semesterId = await activeSemesterId(token);
         if (!semesterId) return result(TasksReadResponseSchema.parse({
-          schema_version: 'akada.tasks.v1', tasks: [], meta: { include_completed, course_id: course_id ?? null, count: 0 }, message: 'No active semester is set in Akada.',
+          schema_version: 'akada.tasks.v1', tasks: [], meta: { include_completed, course_id: course_id ?? null, count: 0 }, message: NO_TERM,
         }));
         const supabase = mcpSupabase(token.supabaseAccessToken);
         // Deliberately the same request shape the app itself uses
@@ -2355,7 +2361,7 @@ export function createServer(token: AuthenticatedToken) {
         const settings = await readStudentSettings(token, supabase);
         const semesterId = settings.semesterId;
         const live = startRead(readCurrentSession(token, supabase, settings.liveSitting));
-        if (!semesterId) return result({ courses: [], recent_sessions: [], current_session: (await live)?.current ?? null, message: 'No active semester is set in Akada.' });
+        if (!semesterId) return result({ courses: [], recent_sessions: [], current_session: (await live)?.current ?? null, message: NO_TERM });
         const [{ data: courses, error: coursesError }, { data: tasks, error: tasksError }, { data: sessions, error: sessionsError }] = await Promise.all([
           // `*` so the dashboard order (sort_order, an additive column) is
           // read where it exists and simply absent where it does not.
@@ -2592,7 +2598,7 @@ export function createServer(token: AuthenticatedToken) {
         const supabase = mcpSupabase(token.supabaseAccessToken);
         const { settings, day } = await studentToday(token, supabase);
         const semesterId = settings.semesterId;
-        if (!semesterId) return toolError('No active semester is set in Akada.');
+        if (!semesterId) return toolError(NO_TERM);
         // Hours of the student's day, off their stored zone unless told
         // otherwise. Only the zone: the late night cutoff moves which date a
         // sitting counts on, not what the clock on the wall said.
@@ -2874,7 +2880,7 @@ export function createServer(token: AuthenticatedToken) {
     async ({ course_id }) => {
       try {
         const semesterId = await activeSemesterId(token);
-        if (!semesterId) return toolError('No active semester is set in Akada.');
+        if (!semesterId) return toolError(NO_TERM);
         const supabase = mcpSupabase(token.supabaseAccessToken);
         const { data: course, error: courseError } = await supabase
           .from('courses')
@@ -2972,7 +2978,7 @@ export function createServer(token: AuthenticatedToken) {
     {
       title: 'Propose how an Akada course is graded',
       description:
-        'Record how one of the signed-in student’s courses is graded, read off a course outline or syllabus the student has given you. Do not call this from the course code alone or from what the course usually looks like: only call it against an outline the student has actually attached. Cover every graded component with what it is worth as a percentage of the course, say whether the course is graded absolutely or relatively, and give a drop rule wherever not every item counts (put those items in a shared `group` and name that group in `drop_rules`). An item under a drop rule carries what one counted item is worth: "best 5 of 7 response papers, 30%" is seven papers at 6 each with keep 5, so the weights come to 100 counting only the kept items. When revising a scheme the student already accepted, keep each component’s label as it is, because marks already entered move across by label. This does NOT take effect on its own: it lands as a proposal on the course page and the student has to accept it before Akada projects anything from it. Tell the student to go and look at it. Calling this again replaces any proposal not yet accepted, and never touches a scheme the student already accepted.',
+        'Record how one of the signed-in student’s courses is graded, read off a course outline or syllabus the student has given you. Do not call this from the course code alone or from what the course usually looks like: only call it against an outline the student has actually attached. Cover every graded component with what it is worth as a percentage of the course, say whether the course is graded absolutely or relatively (when the outline does not say, pass absolute and say in `note` that it was assumed), and give a drop rule wherever not every item counts (put those items in a shared `group` and name that group in `drop_rules`). An item under a drop rule carries what one counted item is worth: "best 5 of 7 response papers, 30%" is seven papers at 6 each with keep 5, so the weights come to 100 counting only the kept items. When revising a scheme the student already accepted, keep each component’s label as it is, because marks already entered move across by label. This does NOT take effect on its own: it lands as a proposal on the course page and the student has to accept it before Akada projects anything from it. Tell the student to go and look at it. Calling this again replaces any proposal not yet accepted, and never touches a scheme the student already accepted.',
       inputSchema: z.object({
         course_id: z.string().uuid(),
         components: z

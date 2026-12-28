@@ -12,6 +12,15 @@ import { daysBetween, isoDate } from './utils';
  */
 
 /**
+ * Something graded, still to come, whose date nobody has said yet: a final
+ * the registrar has not scheduled, a presentation "in week 14". It can never
+ * be counted down to until somebody gives it a day.
+ */
+export function awaitsDate(t: Pick<Task, 'completed' | 'dueDate' | 'kind' | 'weight'>): boolean {
+  return !t.completed && !t.dueDate && (t.kind === 'exam' || (t.weight ?? 0) > 0);
+}
+
+/**
  * An open exam whose day has gone. It was sat, or it was missed, and either
  * way it is not work running late: nobody can do Tuesday's midterm on
  * Thursday. So it is never counted as overdue or pulled onto today; it waits

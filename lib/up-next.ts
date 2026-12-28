@@ -3,6 +3,7 @@ import { compareTaskOrder } from './data/task-order';
 import { compareCourseOrder, sortCourses } from './data/course-order';
 import { preparesFor } from './recall';
 import { shiftDate, weekOf } from './student-day';
+import { awaitsDate } from './derive';
 import { daysBetween } from './utils';
 import { LIVE_SESSION_PREFIX } from './live-session';
 import { DAY_QUALIFY_SECONDS, HABIT_MIN_SITTINGS } from './progression/constants';
@@ -41,6 +42,12 @@ import { examName } from './up-next-copy';
  *   how mastery trackers and undated readings come up when nothing is dated.
  * - `later`: dated eight to twenty-one days out, or more than a week late,
  *   which is a loose end rather than the next thing.
+ *
+ * Undated work that carries a weight (a presentation "in week 14", an essay
+ * whose date is still to come) is graded work waiting on its date, not the
+ * next thing on a list, so it never takes the list slot while its course has
+ * dated work still ahead or an unweighted item on the list. An outline read
+ * in before term used to open Today on the week 14 presentation.
  *
  * Inside a tier the order is: what has not had its full sitting today, what
  * is heavy (outside eve and run-up, where every candidate is there for a
@@ -410,6 +417,14 @@ function ownTier(task: Task, today: string): UpNextTier | null {
   return null;
 }
 
+/**
+ * Graded work whose date is not known yet. Placed by hand, it is the
+ * student's own order and keeps it.
+ */
+function waitsOnDate(task: Task): boolean {
+  return awaitsDate(task) && typeof task.position !== 'number';
+}
+
 /** What one pass over the logged record says, keyed the way the ranking asks. */
 interface Tally {
   todayByTask: Map<string, number>;
@@ -664,7 +679,13 @@ export function readUpNext(input: UpNextInput): UpNextReading {
     list.push(x);
     listed.set(x.task.courseId, list);
   }
-  for (const list of listed.values()) {
+  // A course with dated work still ahead knows what is next in it, however
+  // far out that is; its undated graded pieces are waiting on a date.
+  const datedAhead = new Set(work.filter((t) => t.dueDate && t.dueDate >= today).map((t) => t.courseId));
+  for (const [courseId, all] of listed) {
+    const plain = all.filter((x) => !waitsOnDate(x.task));
+    const list = plain.length > 0 ? plain : datedAhead.has(courseId) ? [] : all;
+    if (list.length === 0) continue;
     list.sort((a, b) => (a.full !== b.full ? (a.full ? 1 : -1) : compareTaskOrder(a.task, b.task)));
     list[0].tier = 'list';
   }

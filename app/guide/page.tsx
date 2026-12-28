@@ -209,9 +209,12 @@ export default function GuidePage() {
       <Section id="claude" title="Letting Claude fill it in">
         <p>
           If you use Claude, connect Akada to it once and from then on just talk to it. It
-          can read your planner and write into it. In Claude, open{' '}
-          <strong>Customize</strong>, then <strong>Connectors</strong>, search for{' '}
-          <strong>Akada</strong>, press <strong>Connect</strong>{' '}and sign in.
+          can read your planner and write into it. It takes about five minutes, a free Claude
+          account is enough, and the{' '}
+          <Link className="hand-underline text-ink" href="/claude#setup">
+            steps are here
+          </Link>
+          , with everything you need to paste.
         </p>
         <p>
           Then attach a course outline and ask it to put everything into Akada. Every quiz,

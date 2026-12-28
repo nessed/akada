@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { db } from '@/lib/data';
 import { createClient } from '@/lib/supabase';
 import AkadaMark from '@/components/notebook/AkadaMark';
@@ -38,6 +38,7 @@ import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
 import { isoDate, PASTEL_PALETTE, resolveTint, seasonLabel } from '@/lib/utils';
 import { termRange, upcomingTerms } from '@/lib/terms';
+import { clearSetupDraft, readSetupDraft, saveSetupDraft, type DraftCourse } from '@/lib/setup-draft';
 
 type Step = 'welcome' | 'courses' | 'term' | 'deadlines';
 
@@ -49,18 +50,6 @@ type Step = 'welcome' | 'courses' | 'term' | 'deadlines';
  * only what the planner cannot guess and ends on getting the deadlines in.
  */
 const STEPS: Step[] = ['welcome', 'courses', 'term', 'deadlines'];
-
-interface DraftCourse {
-  code: string;
-  name: string;
-  credits: number;
-  section: string | null;
-  instructor: string | null;
-  meetingTime: string | null;
-  color: string;
-  tint: string;
-  weeklyGoalHours: number;
-}
 
 export default function OnboardingPage() {
   return (
@@ -83,7 +72,14 @@ function OnboardingContent() {
   const searchParams = useSearchParams();
   const newSemesterMode = searchParams.get('newSemester') === '1';
   const setupSteps: Step[] = newSemesterMode ? ['courses', 'deadlines'] : STEPS;
-  const [step, setStep] = useState<Step>(() => (newSemesterMode ? 'courses' : 'welcome'));
+  // The step is in the URL, so the browser's own Back goes one step back
+  // rather than out of setup, and a refresh stays where it was.
+  const asked = searchParams.get('step') as Step | null;
+  const step: Step = asked && setupSteps.includes(asked) ? asked : setupSteps[0];
+  const goTo = (next: Step, how: 'push' | 'replace' = 'push') =>
+    router[how](`/onboarding?${newSemesterMode ? 'newSemester=1&' : ''}step=${next}`);
+  /** Setup has been written. Nothing behind the last step may run it again. */
+  const [written, setWritten] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [courses, setCourses] = useState<DraftCourse[]>([]);
   const [start, setStart] = useState('');
@@ -129,12 +125,43 @@ function OnboardingContent() {
         // Local mode or unauthenticated edge: the name can be set in Settings.
       }
 
+      // What was picked before a refresh, a dropped phone tab or a wander off
+      // to the inbox. A whole list of courses used to go with any of them.
+      const draft = newSemesterMode ? null : readSetupDraft();
+      if (active && draft) {
+        setCourses((current) => (current.length ? current : draft.courses));
+        if (draft.start && draft.end) {
+          setStart(draft.start);
+          setEnd(draft.end);
+        }
+      }
+
       if (active) setGate('open');
     })();
     return () => {
       active = false;
     };
   }, [newSemesterMode, router]);
+
+  useEffect(() => {
+    if (gate !== 'open' || newSemesterMode || written) return;
+    saveSetupDraft({ courses, start, end });
+  }, [gate, newSemesterMode, written, courses, start, end]);
+
+  // Back out of the last step, or a link straight to a later one. The last
+  // step has to have been on screen first: between writing the planner and the
+  // URL changing, `written` is true while the step still says 'term'.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (gate !== 'open') return;
+    if (step === 'deadlines') arrived.current = true;
+    if (written) {
+      if (step !== 'deadlines' && arrived.current) router.replace('/dashboard');
+    }
+    else if (!written && (step === 'deadlines' || (step === 'term' && courses.length === 0))) {
+      router.replace(`/onboarding?${newSemesterMode ? 'newSemester=1&' : ''}step=courses`);
+    }
+  }, [gate, written, step, courses.length, newSemesterMode, router]);
 
   // The term already under way is the one nearly everybody is setting up
   // for, so it is chosen before the step is reached. Changing it is a tap.
@@ -154,14 +181,15 @@ function OnboardingContent() {
     ? semesters.find((s) => s.isActive)?.label
     : upcomingTerms(isoDate()).find((term) => term.start === start)?.label;
 
-  function addCourse(course: Omit<DraftCourse, 'color' | 'tint'>) {
-    setCourses((prev) => {
-      const used = new Set(prev.map((c) => c.color));
-      const next =
-        PASTEL_PALETTE.find((p) => !used.has(p.value)) ||
-        PASTEL_PALETTE[prev.length % PASTEL_PALETTE.length];
-      return [...prev, { ...course, color: next.value, tint: next.tint }];
-    });
+  /** Returns the list with it in, for a caller about to act on the whole list. */
+  function addCourse(course: Omit<DraftCourse, 'color' | 'tint'>): DraftCourse[] {
+    const used = new Set(courses.map((c) => c.color));
+    const next =
+      PASTEL_PALETTE.find((p) => !used.has(p.value)) ||
+      PASTEL_PALETTE[courses.length % PASTEL_PALETTE.length];
+    const list = [...courses, { ...course, color: next.value, tint: next.tint }];
+    setCourses(list);
+    return list;
   }
 
   function removeCourse(i: number) {
@@ -171,8 +199,8 @@ function OnboardingContent() {
   const valid = courses.length >= 1 && !hasDuplicateCourseCodes(courses);
   const canFinishSemester = isIsoDate(start) && isIsoDate(end) && end >= start;
 
-  async function finish() {
-    if (!valid || (!newSemesterMode && !canFinishSemester)) return;
+  async function finish(list: DraftCourse[] = courses) {
+    if (list.length === 0 || hasDuplicateCourseCodes(list) || (!newSemesterMode && !canFinishSemester)) return;
     try {
       // Use the optimistic helpers so the SWR cache is hot before we navigate
       // to /dashboard, otherwise the dashboard would briefly read a stale
@@ -196,7 +224,7 @@ function OnboardingContent() {
           endDate: end,
         });
       }
-      for (const c of courses) {
+      for (const c of list) {
         await addCourseOptimistic({
           code: c.code,
           name: c.name,
@@ -210,7 +238,9 @@ function OnboardingContent() {
         });
       }
       await markOnboardingComplete();
-      setStep('deadlines');
+      setWritten(true);
+      clearSetupDraft();
+      goTo('deadlines', 'replace');
     } catch (err: unknown) {
       console.error('Onboarding setup failed:', err);
       notify(err instanceof Error ? err.message : 'Setup did not finish.');
@@ -248,7 +278,7 @@ function OnboardingContent() {
       </div>
 
       <div className="flex-1 flex flex-col mx-auto w-full max-w-xl">
-        {step === 'welcome' && <Welcome onNext={() => setStep('courses')} />}
+        {step === 'welcome' && <Welcome onNext={() => goTo('courses')} />}
         {step === 'courses' && (
           <CoursesStep
             courses={courses}
@@ -257,8 +287,8 @@ function OnboardingContent() {
             valid={valid}
             finishing={newSemesterMode}
             term={catalogTerm}
-            onBack={() => (newSemesterMode ? router.replace('/dashboard') : setStep('welcome'))}
-            onNext={() => (newSemesterMode ? finish() : setStep('term'))}
+            onBack={() => (newSemesterMode ? router.replace('/dashboard') : goTo('welcome'))}
+            onNext={(list) => (newSemesterMode ? finish(list) : goTo('term'))}
           />
         )}
         {step === 'term' && (
@@ -268,8 +298,8 @@ function OnboardingContent() {
             setStart={setStart}
             setEnd={setEnd}
             canFinish={canFinishSemester}
-            onBack={() => setStep('courses')}
-            onNext={finish}
+            onBack={() => goTo('courses')}
+            onNext={() => finish()}
           />
         )}
         {step === 'deadlines' && (
@@ -311,7 +341,7 @@ function Welcome({ onNext }: { onNext: () => void }) {
 
       <div className="mt-6">
         <HandNote color="var(--peach)" size={22} rotate={-3}>
-          ~ two minutes
+          ~ about two minutes, then your deadlines
         </HandNote>
       </div>
 
@@ -341,7 +371,7 @@ function CoursesStep({
   onNext,
 }: {
   courses: DraftCourse[];
-  addCourse: (course: Omit<DraftCourse, 'color' | 'tint'>) => void;
+  addCourse: (course: Omit<DraftCourse, 'color' | 'tint'>) => DraftCourse[];
   removeCourse: (i: number) => void;
   valid: boolean;
   /** Adding a new term's courses ends here rather than going on to dates. */
@@ -349,7 +379,7 @@ function CoursesStep({
   /** The semester the courses are for, whose catalog is searched. */
   term?: string;
   onBack: () => void;
-  onNext: () => void | Promise<void>;
+  onNext: (list: DraftCourse[]) => void | Promise<void>;
 }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<CatalogCourse | null>(null);
@@ -360,8 +390,8 @@ function CoursesStep({
   const nextColor =
     PASTEL_PALETTE.find((p) => !courses.some((c) => c.color === p.value)) ?? PASTEL_PALETTE[0];
 
-  function resolve() {
-    if (picked) return courseFromCatalog(picked, section);
+  function resolve(sectionId = section) {
+    if (picked) return courseFromCatalog(picked, sectionId);
     const parsed = parseCourseInput(query);
     const name = cleanCourseName(typedName || parsed.name);
     return {
@@ -380,19 +410,34 @@ function CoursesStep({
   const canAdd = Boolean(draft.code && draft.name);
   const duplicate = canAdd && courses.some((c) => c.code === draft.code) ? draft.code : '';
 
-  function add() {
-    if (!canAdd || duplicate) return;
-    addCourse({ ...draft, weeklyGoalHours: weeklyGoalForCredits(draft.credits) });
+  function add(sectionId = section): DraftCourse[] {
+    if (!canAdd || duplicate) return courses;
+    const course = resolve(sectionId);
+    const list = addCourse({ ...course, weeklyGoalHours: weeklyGoalForCredits(course.credits) });
     setQuery('');
     setPicked(null);
     setSection('');
     setTypedName('');
+    setLeftOver(false);
+    return list;
   }
 
+  /** Text in the field that is not a course yet, said when Continue is pressed. */
+  const [leftOver, setLeftOver] = useState(false);
+
   async function next() {
+    // A course found in the list and not yet added still counts: choosing it
+    // was the choice. Four of six students lost one here to a button they
+    // had not seen. Half-typed text is only asked about, never guessed at.
+    const list = picked && !duplicate ? add() : courses;
+    if (!picked && query.trim()) {
+      setLeftOver(true);
+      return;
+    }
+    if (list.length === 0) return;
     setSaving(true);
     try {
-      await onNext();
+      await onNext(list);
     } finally {
       setSaving(false);
     }
@@ -408,8 +453,9 @@ function CoursesStep({
           Your courses
         </h2>
         <p className="mt-2 font-serif text-[15px] text-ink-soft leading-[1.55]">
-          Search by code or name and pick your section. The instructor and class time
-          come with it. Not on the list? Type the name and press Add.
+          Search by code or name and choose your section, and it goes on your list below.
+          Not sure of the section? Press Add without one. Not listed? Type the code and
+          name, then Add.
         </p>
       </div>
 
@@ -423,6 +469,7 @@ function CoursesStep({
               onQueryChange={(v) => {
                 setQuery(v);
                 setTypedName('');
+                setLeftOver(false);
               }}
               picked={picked}
               onPick={(course) => {
@@ -430,15 +477,21 @@ function CoursesStep({
                 setSection('');
               }}
               section={section}
-              onSectionChange={setSection}
+              onSectionChange={(id) => {
+                setSection(id);
+                // Choosing a listed section is the last thing there is to say
+                // about a course, so it goes on the list there and then. A
+                // section typed by hand waits for Add.
+                if (id && picked?.sections?.some((s) => s.id === id)) add(id);
+              }}
               accent={nextColor.value}
               accentTint={resolveTint(nextColor.value, nextColor.tint)}
-              onSubmit={add}
+              onSubmit={() => add()}
             />
           </div>
           <button
             type="button"
-            onClick={add}
+            onClick={() => add()}
             disabled={!canAdd || Boolean(duplicate)}
             className="h-[46px] shrink-0 rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint disabled:opacity-30"
           >
@@ -462,6 +515,11 @@ function CoursesStep({
             placeholder="Course name"
             className="w-full bg-paper border border-line rounded-[10px] px-4 py-3 text-sm font-serif italic text-ink outline-none focus:border-line-strong animate-fade-in"
           />
+        )}
+        {leftOver && query.trim() && (
+          <p role="alert" className="m-0 font-serif text-[13px] italic text-priority">
+            &ldquo;{query.trim()}&rdquo; is not on your list yet. Press Add, or clear it to go on.
+          </p>
         )}
         {duplicate && (
           <p role="alert" className="m-0 font-serif text-[13px] italic text-priority">
@@ -514,7 +572,7 @@ function CoursesStep({
       <div className="px-7 pt-8 pb-7 mt-auto">
         <button
           type="button"
-          disabled={!valid || saving}
+          disabled={(!valid && !(picked && !duplicate)) || saving}
           onClick={next}
           className="w-full py-4 rounded-2xl bg-primary text-primary-contrast text-[15px] font-medium disabled:opacity-30 disabled:cursor-not-allowed"
         >
@@ -525,7 +583,7 @@ function CoursesStep({
             </span>
           ) : finishing ? (
             'Add these courses'
-          ) : courses.length === 0 ? (
+          ) : courses.length === 0 && !picked ? (
             'Add a course to continue'
           ) : (
             'Continue'
@@ -585,8 +643,10 @@ function SemesterStep({
           Your term
         </h2>
         <p className="mt-2 font-serif text-[15px] text-ink-soft leading-[1.55]">
-          Week numbers and countdowns run off these dates. The one under way is
-          already picked.
+          Week numbers and countdowns run off these dates.{' '}
+          {semesters[0] && semesters[0].start > isoDate()
+            ? `${semesters[0].label} is next, so it is already picked.`
+            : 'The one under way is already picked.'}
         </p>
       </div>
 
@@ -651,7 +711,7 @@ function SemesterStep({
             Term length
           </p>
           <p className="mt-1.5 mb-0 font-serif font-medium italic text-[22px]">
-            {weeks !== null ? `${weeks} weeks ahead` : 'Select a term'}
+            {weeks !== null ? `${weeks} weeks` : 'Select a term'}
           </p>
         </div>
       </div>
@@ -705,14 +765,14 @@ function DeadlinesStep({
       <div className="px-7 pt-7 flex flex-col gap-3">
         <DeadlineChoice
           title="Hand Claude your course outlines"
-          body="Connect Akada to Claude once, attach an outline, and ask it to put everything in. Every quiz, assignment and exam goes in with its date and weight. A few minutes for the whole term."
+          body="Claude is an AI app, like ChatGPT, and a free account is enough. Connect it to Akada once, attach an outline, and every quiz, assignment and exam goes in with its date and weight. About ten minutes the first time."
           action="Show me how"
           onClick={onClaude}
           primary
         />
         <DeadlineChoice
           title="Add them yourself"
-          body="Type each one in. Give readings their page count and exams their weight, and Akada can do more with them."
+          body="No Claude needed, and nothing in Akada is missing without it. Type each one in. Give readings their page count and exams their weight, and Akada can do more with them."
           action="Add the first one"
           onClick={onManual}
         />

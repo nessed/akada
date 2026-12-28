@@ -32,6 +32,7 @@ import {
   type AuthenticatedToken,
   type McpSupabaseClient,
   type QueryFailure,
+  NO_TERM,
 } from './_tool-kit';
 
 /**
@@ -526,7 +527,7 @@ export async function getBriefingTool(
   try {
     const settings = await readStudentSettings(token, supabase);
     if (!settings.semesterId) {
-      return result({ schema_version: 'akada.briefing.v1', message: 'No active semester is set in Akada. The student sets one up in the app first.' });
+      return result({ schema_version: 'akada.briefing.v1', message: NO_TERM });
     }
     const semesterId = settings.semesterId;
     const day = studentDay({ timeZone: settings.timeZone, dayEndingHour: settings.dayEndingHour });

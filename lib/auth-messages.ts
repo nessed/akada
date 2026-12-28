@@ -11,7 +11,9 @@ export function authRedirectErrorMessage(code: string): string {
     case 'missing_code':
       return 'That link is missing its confirmation code. Try signing in instead.';
     case 'link_expired':
-      return 'That link has expired or has already been used. Request a new one and try again.';
+      return 'That link has already been used, or is too old. If you opened it before, your email is confirmed: sign in with your password. If not, create the account again and we will send a new one.';
+    case 'reset_elsewhere':
+      return 'Open the reset link in the same browser you asked for it from, or tap “Forgot password?” here to get a new one.';
     case 'supabase_not_configured':
       return 'Sign-in is not configured for this build. Please contact support.';
     case 'callback_failed':
@@ -28,7 +30,7 @@ export function authRedirectErrorMessage(code: string): string {
  */
 export function friendlyAuthError(
   raw: string,
-  context: 'signin' | 'signup' | 'reset',
+  context: 'signin' | 'signup' | 'reset' | 'resend',
 ): string {
   const message = raw.toLowerCase();
 
@@ -76,6 +78,8 @@ export function friendlyAuthError(
   switch (context) {
     case 'signup':
       return 'We could not create that account. Please try again.';
+    case 'resend':
+      return 'We could not send it again just now. Wait a minute and try once more.';
     case 'reset':
       return 'We could not update your password. Please try again.';
     default:

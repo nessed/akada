@@ -182,3 +182,16 @@ test('mcp: a token minted for another resource is refused even with a live sessi
   const mismatch = await POST(new NextRequest(MCP, { method: 'POST', headers: { Authorization: `Bearer ${wrongUser}` }, body: '{}' }));
   assert.equal(mismatch.status, 401);
 });
+
+test('a confirmation link opened on another device says confirmed, not expired', async () => {
+  supabase = () => json({ code: 400, error_code: 'bad_code_verifier', msg: 'code challenge does not match' }, 400);
+  const { GET } = await import('@/app/auth/callback/route');
+  const open = async (query: string, cookie?: string) =>
+    (await GET(new NextRequest(`${SITE}/auth/callback?code=abc${query}`, cookie ? { headers: { cookie } } : undefined))).headers.get('location');
+  assert.equal(await open(''), `${SITE}/auth?confirmed=1`);
+  // A connection to Claude started on the other device is finished there.
+  assert.equal(await open('&next=%2Fapi%2Fmcp%2Fauthorize%3Fx%3D1'), `${SITE}/auth?confirmed=1`);
+  assert.equal(await open('&next=%2Fauth%2Freset'), `${SITE}/auth?error=reset_elsewhere`);
+  // The browser that signed up does hold the verifier, so there the link really is spent.
+  assert.equal(await open('', 'sb-supabase-auth-token-code-verifier=xyz'), `${SITE}/auth?error=link_expired`);
+});

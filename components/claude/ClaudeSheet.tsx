@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { CLAUDE_PAGE } from '@/lib/claude-page';
+import ConnectSteps from '@/components/claude/ConnectSteps';
 import { useLeaving } from '@/components/Leaving';
+import { useClaudeConnected } from '@/lib/use-claude-connected';
 
 /**
  * What a Claude button hands over: one line on what Claude will do with it,
@@ -30,11 +32,13 @@ const ClaudeSheetContext = createContext<ClaudeSheetApi | null>(null);
  * prompt first", a button that silently copied. None of them said what would
  * happen, or that any of it needs the connector. This sheet says what this
  * one will do in a line, shows the exact prompt it is about to copy, and
- * carries one fixed footer about connecting, so after the first time a
+ * says what has to be true for it to work, so after the first time a
  * reader knows what every Claude button in the app does.
  *
- * The app cannot see whether an account is connected, so the footer is always
- * there rather than guessing.
+ * An account that has never let Claude in gets the connecting steps first and
+ * the prompt second, because the big Copy used to come first and a prompt
+ * pasted into a Claude that has no Akada does nothing. An account that has
+ * gets the prompt, and a line back to the steps.
  */
 export default function ClaudeSheetProvider({ children }: { children: React.ReactNode }) {
   const [current, setCurrent] = useState<ClaudeAsk | null>(null);
@@ -58,6 +62,9 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
   const promptRef = useRef<HTMLPreElement | null>(null);
   const [shown, leaving] = useLeaving(request);
   const view = request ?? shown;
+  const connected = useClaudeConnected(Boolean(view));
+  const [already, setAlready] = useState(false);
+  const first = connected !== true && !already;
 
   useEffect(() => {
     if (request) setCopied(null);
@@ -113,14 +120,36 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
           {view.does}
         </h3>
 
-        <p className="eyebrow m-0 mt-5">What gets copied</p>
+        <div className="app-scroll -mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
+        {first && (
+          <section className="mt-5 border-t border-line pt-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <p className="eyebrow m-0 text-ink-soft">First, and only once: connect Claude to Akada</p>
+              <button
+                type="button"
+                onClick={() => setAlready(true)}
+                className="hand-underline shrink-0 bg-transparent py-1 font-serif text-[13px] text-muted"
+              >
+                already done
+              </button>
+            </div>
+            <div className="legal-prose mt-3 [&_li]:!text-[15px]">
+              <ConnectSteps />
+            </div>
+          </section>
+        )}
+
+        <p className="eyebrow m-0 mt-5 text-ink-soft">
+          {first ? 'Then paste this into a new chat in Claude' : 'What gets copied'}
+        </p>
         <pre
           ref={promptRef}
           tabIndex={0}
-          className="app-scroll m-0 mt-2 max-h-[34vh] min-h-[96px] overflow-y-auto overscroll-contain whitespace-pre-wrap rounded-[10px] border border-line bg-paper px-4 py-3 font-serif text-[13.5px] leading-[1.6] text-ink-soft"
+          className="app-scroll m-0 mt-2 max-h-[34vh] min-h-[96px] overflow-y-auto whitespace-pre-wrap rounded-[10px] border border-line bg-paper px-4 py-3 font-serif text-[13.5px] leading-[1.6] text-ink-soft"
         >
           {view.prompt}
         </pre>
+        </div>
 
         <div className="mt-4 flex gap-2.5">
           <button
@@ -135,7 +164,7 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
             onClick={copy}
             className="flex-1 rounded-[10px] bg-primary py-3.5 text-sm font-medium text-primary-contrast"
           >
-            {copied === 'yes' ? 'Copied' : 'Copy'}
+            {copied === 'yes' ? 'Copied' : first ? 'Copy the message' : 'Copy'}
           </button>
         </div>
         {copied === 'failed' && (
@@ -144,13 +173,31 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
           </p>
         )}
 
-        {/* One footer, the same under every prompt in the app. */}
-        <p className="m-0 mt-5 border-t border-line pt-4 font-serif text-[13px] italic leading-[1.55] text-muted">
-          Akada is a connector in Claude. Connect it once (Claude › Customize › Connectors ›
-          Akada), then paste this into a chat with Akada switched on.{' '}
-          <Link href={CLAUDE_PAGE} onClick={onClose} className="hand-underline not-italic text-ink">
-            How to connect
-          </Link>
+        <p className="m-0 mt-4 border-t border-line pt-3.5 font-serif text-[13px] italic leading-[1.55] text-muted">
+          {copied === 'yes' ? (
+            <>
+              Now open{' '}
+              <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="hand-underline not-italic text-ink">
+                a new chat in Claude
+              </a>{' '}
+              and paste it. If Claude says it cannot reach Akada, press <span className="not-italic">+</span>, then
+              Connectors, and switch Akada on.
+            </>
+          ) : first ? (
+            <>
+              Switching between tabs?{' '}
+              <Link href={CLAUDE_PAGE} onClick={onClose} className="hand-underline not-italic text-ink">
+                The same steps on a page of their own
+              </Link>
+            </>
+          ) : (
+            <>
+              Paste it into a Claude chat with Akada switched on.{' '}
+              <Link href={`${CLAUDE_PAGE}#setup`} onClick={onClose} className="hand-underline not-italic text-ink">
+                How to connect
+              </Link>
+            </>
+          )}
         </p>
       </section>
     </div>
