@@ -69,7 +69,7 @@ const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
   {
     id: 'timer',
     label: 'Timer',
-    standfirst: 'How a sitting runs: the break after a block, the pomodoro, the chime, and what grows while you work.',
+    standfirst: 'How a sitting runs: the break after a block, the pomodoro and the chime.',
   },
   {
     id: 'courses',
@@ -84,7 +84,7 @@ const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
   {
     id: 'look',
     label: 'Look & feel',
-    standfirst: 'The paper, the type, how tight the page sits, and the sounds under your finger.',
+    standfirst: 'The paper, the type, how tight the page sits, and the small sounds.',
   },
   {
     id: 'claude',
@@ -424,8 +424,8 @@ export default function SettingsPage() {
                     want either without the other. */}
                 <SettingGroup label="Sound">
                   <SettingToggleRow
-                    label="Sounds under your finger"
-                    sub="Wood for a tap or a tick, paper for something put away"
+                    label="Small sounds"
+                    sub="When you finish a task, use the timer, turn a switch or answer in Recall"
                     value={prefs.uiSounds}
                     onChange={(v) => setPrefs({ uiSounds: v })}
                   />

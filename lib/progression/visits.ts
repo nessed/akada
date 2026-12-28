@@ -1,19 +1,11 @@
-'use client';
-
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { useCourses, useSessions, useTasks } from '../data-hooks';
-import { sortCourses } from '../data/course-order';
-import { isoDate } from '../utils';
-import { readProgression, type Progression } from './index';
+import type { Progression } from './index';
 
 /**
  * What the record looked like the last time the reader opened it.
  *
  * Record is read now and then rather than every day, so the useful thing it
  * can say on arrival is what has changed since: the marks inked, the pages
- * bound, the rungs struck and the weeks added while the reader was away. That
- * is also the only honest reason to come back to it, and the nav says so with
- * a quiet ink dot when there is something new, never a count and never red.
+ * bound, the rungs struck and the weeks added while the reader was away.
  *
  * Kept on the device, the way the Next Mark ledger is. It is a convenience:
  * lose it and the record simply has nothing to say since, until the next
@@ -21,7 +13,6 @@ import { readProgression, type Progression } from './index';
  */
 
 const KEY = 'akada.record.lastSeen';
-const EVENT = 'akada:record-seen';
 
 export interface RecordSnapshot {
   at: string;
@@ -111,39 +102,4 @@ export function writeSnapshot(snapshot: RecordSnapshot) {
   } catch {
     // Private mode or storage full: the record just has nothing to say since.
   }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-function subscribe(onChange: () => void) {
-  window.addEventListener(EVENT, onChange);
-  window.addEventListener('storage', onChange);
-  return () => {
-    window.removeEventListener(EVENT, onChange);
-    window.removeEventListener('storage', onChange);
-  };
-}
-
-/**
- * Whether anything has been earned since the reader last opened Record, for
- * the dot on the nav. Reads the logged record only, not the sitting on the
- * clock, so the dot means something landed rather than that a timer is
- * running, and the nav is not re-reading the term every second of a sitting.
- */
-export function useRecordHasNews(): boolean {
-  const { courses: rawCourses, isLoading: a } = useCourses();
-  const { sessions, isLoading: b } = useSessions();
-  const { tasks, isLoading: c } = useTasks();
-  const loading = a || b || c;
-  const today = isoDate();
-  const logged = useMemo(
-    () => (loading ? null : readProgression(sortCourses(rawCourses), sessions, tasks, today)),
-    [loading, rawCourses, sessions, tasks, today],
-  );
-  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
-  const [news, setNews] = useState(false);
-  useEffect(() => {
-    const before = parse(raw);
-    setNews(Boolean(before && logged && diffRecord(before, logged).any));
-  }, [raw, logged]);
-  return news;
 }

@@ -37,7 +37,7 @@ export interface Preferences {
    */
   sessionSound: boolean;
   /**
-   * The small sounds under a finger: wood for a tap or a tick, a bubble for
+   * The small sounds under a finger: wood for a tick or a switch, a bubble for
    * something turned on, paper for something put away (lib/sounds.ts).
    * Separate from the chime, which has something to announce; these only
    * answer a press, and a reader can want one without the other.

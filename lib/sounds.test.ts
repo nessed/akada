@@ -72,8 +72,8 @@ beforeEach(() => {
   wall += 1000;
 });
 
-test('a handler that plays its own sound wins over the plain tap', async () => {
-  queueSound('tap');
+test('a handler that plays its own sound wins over the one the control asked for', async () => {
+  queueSound('paper');
   playSound('knock');
   await settle();
   const knockOnly = ctx.started.length;
@@ -82,13 +82,13 @@ test('a handler that plays its own sound wins over the plain tap', async () => {
   ctx.started = [];
   wall += 1000;
   playSound('knock');
-  playSound('tap');
+  playSound('paper');
   await settle();
   assert.ok(ctx.started.length > knockOnly, 'two sounds played outright both go out');
 });
 
-test('a tap with nothing more particular to say still sounds', async () => {
-  queueSound('tap');
+test('a control that asked for a sound gets it', async () => {
+  queueSound('paper');
   assert.equal(ctx.started.length, 0, 'not before the handlers have had their turn');
   await settle();
   assert.ok(ctx.started.length > 0);
@@ -96,7 +96,7 @@ test('a tap with nothing more particular to say still sounds', async () => {
 
 test('turned off in Settings, nothing sounds, except an audition', async () => {
   store.set('akada.preferences.v1', JSON.stringify({ uiSounds: false }));
-  queueSound('tap');
+  queueSound('paper');
   playSound('tick');
   await settle();
   assert.equal(ctx.started.length, 0);

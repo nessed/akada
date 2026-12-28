@@ -9,22 +9,18 @@ import { useProgression } from '@/lib/progression/use-progression';
 /**
  * A note in the margin, in the reader's own hand.
  *
- * One sentence about how this reader studies, drawn from their own rows
+ * One sentence about how this reader studies a course, drawn from their own rows
  * (lib/progression/observations.ts), set in the handwriting face the app
  * keeps for marginalia. It says nothing until the term has taught it
- * something, changes as the term does, and prefers the present moment when
- * there is something true about it: "this is usually your hour".
- *
- * Given a course, it speaks only about that course. Given none, it speaks
- * about the reader.
+ * something, and changes as the term does.
  */
 export default function Marginalia({
-  courseId = null,
+  courseId,
   className = '',
   size = 17,
   rotate = -2,
 }: {
-  courseId?: string | null;
+  courseId: string;
   className?: string;
   size?: number;
   rotate?: number;

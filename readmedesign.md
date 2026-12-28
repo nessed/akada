@@ -176,7 +176,7 @@ is the whole screen, as it always was.
   pencil underline a task title draws; the keyboard gets a thin ink ring, the
   task list's cursor. Three marks, never confused. A course page swipes its
   course and leaves Courses in ink, so a page has one mark. Tasks carries the
-  open count in mono; Record carries the news dot.
+  open count in mono.
 - **The courses**, in the order they were dragged into, each a 3px spine in
   its colour with its code and open count. A press and hold on a spine lifts
   it, through the same `ReorderList` the dashboard's own course cards use,
@@ -2226,7 +2226,7 @@ tell it by.
 Outside the Record, the app says **session** (never "sitting" or
 "journal"), **task**, **course**, **reading** and **exam**, one word per
 thing, the same everywhere: the log sheet, Stats, the start popover, the
-marginalia on Today and a course page, the quiz shelf (a quiz is taken in
+marginalia on a course page, the quiz shelf (a quiz is taken in
 **attempts**). The Record keeps its own vocabulary (tallies, pages bound,
 impressions struck, margin days), because it is the one screen that is
 meant to be a game, and Next Mark's lines carry a word of it ("tally") to
@@ -2353,15 +2353,13 @@ The app uses it in five places, and says it back in three.
   verb, the same shape as the week beside a typical week.
 
 Said back: **marginalia**. `observations.ts` turns the habits into single
-sentences in the Next Mark voice ("your sittings mostly land in the evening",
-"MATH runs past the block more often than not · 5 of 7", "a 5 minute break of
-yours usually runs to 10") and `Marginalia` sets one of them under the Today
-title and under a course's title, in Caveat, rotated. A note about the
-present moment ("this is usually your hour", on a day nothing has been
-logged yet) wins outright; otherwise
-the choice rotates by date among the best few, so the margin reads
-differently tomorrow. None of it says "you should" and none of it counts what
-was missed. A note that stops being true simply goes.
+sentences about one course ("MATH runs past the block more often than not · 5
+of 7", "MATH blocks run about 35 minutes") and `Marginalia` sets one of them
+under a course's title, in Caveat, rotated. A note about the present moment
+wins outright; otherwise the choice rotates by date among the best few. None
+of it says "you should" and none of it counts what was missed. A note that
+stops being true simply goes. Today carries none: it is the first screen read
+each day and there was nothing to act on.
 
 And the **How you study** panel on the Record lays the habits out so they
 can be seen filling in: a figure in mono beside a sentence once a habit has
@@ -2661,9 +2659,7 @@ opens onto the small hours as a strip from midnight to noon drawn the way
 Today's day ledger draws them: the hours that still belong to the day before
 in pencil (`ink-soft` at 45%), a dashed `ink-soft` line where the new day
 starts, mono hour marks under the edges. Tapping an hour moves the line there,
-and the arrow keys walk it. It answers each hour in the margin, in
-`HandNote`, with a line of its own ("ambitious" at 4am, "nearly noon" at 11);
-the hour is the only thing that changes it. It used to be a row of bare digits
+and the arrow keys walk it. It used to be a row of bare digits
 with nothing saying which side of the pick was which.
 `BreakLengthPicker` and `TimerDrawingPicker` are written in the same idiom: a
 sentence about the reader's own habit, with the marks appearing only once the
@@ -2673,8 +2669,8 @@ or "Done", because a sentence with no mark on it gave no sign it could be
 touched at all.
 
 ### Sounds under a finger
-A press makes a small sound, the way a pencil makes one on a desk. All of it is
-synthesised on the Web Audio clock in `lib/sounds.ts`, no files, so nothing is
+A few presses make a small sound, the way a pencil makes one on a desk. Plain
+buttons, links and tabs are silent. All of it is synthesised on the Web Audio clock in `lib/sounds.ts`, no files, so nothing is
 ever late or a download.
 
 **Nothing is a tone.** There is no oscillator in the file. Every sound is a
@@ -2686,9 +2682,7 @@ read as a synth, because a pure tone at a steady pitch is a beep however it is
 shaped. That is the rule now: if it should sound like a thing, it goes on
 `body()` or `hiss()`, never on an oscillator.
 
-- **Wood** for something done to the page. `tap` is the default for anything
-  pressed, a pencil tip set down, the smallest and quietest sound in the set.
-  `knock` is a knuckle on the lid of a small box: a toggle turned on, "hazy"
+- **Wood** for something done to the page. `knock` is a knuckle on the lid of a small box: a toggle turned on, "hazy"
   in recall. `tick` is a task done or a card remembered clearly, a pencil
   stroke across the paper landing on the desk. `untick` is a softer, duller
   knock, for undoing and for a toggle turned off, because undoing is not a
@@ -2707,13 +2701,13 @@ because noise that short swung one knock to four times the last on luck. All
 of it is over inside a sixth of a second, where the chime rings for a second
 and a half.
 
-One capture-phase click listener (`components/TapSounds.tsx`) gives every
-button, link and switch the plain `tap`, so a new control is never silent. A
-control that wants something else says so with `data-sound` on itself or an
-ancestor (`data-sound="none"` for quiet); a handler that plays its own sound
-wins over both, because the listener's tap is deferred a turn and cleared by
-any `playSound` in between. Settings › Look & feel has its own toggle (apart from the
-chime's, which is under Timer) and a "Listen" row to audition the palette.
+One capture-phase click listener (`components/TapSounds.tsx`) plays a sound
+only for a control that asks for one with `data-sound` on itself or an
+ancestor. It used to click for every button and link, dozens of times an
+evening in a library. A handler that plays its own sound wins, because the
+listener's is deferred a turn and cleared by any `playSound` in between.
+Settings › Look & feel has "Small sounds" (apart from the chime's switch, which
+is under Timer) and a "Listen" row to audition the palette.
 
 ### Marks, not chips
 The app does not use pills. A capsule with a tinted fill is how software says
@@ -3541,13 +3535,8 @@ headers, the one screen that still looked like a settings panel.
   only, and nothing about what was missed; a visit with nothing new shows
   nothing. Only the marks inked since draw themselves in, and an impression
   struck since gets the `warn` "New" stamp brought down (`.stamp-down`), the
-  same one loud moment Stats allows a new record. The baseline is rewritten
+  one loud moment on the page. The baseline is rewritten
   on every visit, so the news belongs to that visit.
-- **The dot.** While there is news, the Record item in the rail, and the
-  Stats tab in the bottom bar (the way to the Record on a phone), carry a 6px
-  `ink` dot, never a count and never red. It reads
-  the logged record, not the sitting on the clock, and clears the moment the
-  page opens. This is the reason to come back to the Record.
 - **Impressions** are rubber stamps on one deckle sheet, drawn in SVG as
   the mark each leaves: the ladder's name set round the rim like a postmark
   (uppercase sans on a `textPath`), its own emblem and pastel (hours peach,
@@ -3834,5 +3823,5 @@ Movement in the app is soft and deliberate:
 - **Sheets leave the way they came.** Every bottom sheet used to slide up and then vanish in a frame. `useLeaving` (and `<Leaving>` for a sheet written inline as `{value && ...}`) holds the last value on screen for `220ms` while `.sheet-leaving` fades the scrim and drops the panel 32px. The panel must be the wrapper's last child. A value that comes back mid-exit cancels it.
 - **A tick is written in.** Ticking a task on a row fills the box with a small press (`.check-press`) and writes the `HandCheck` in a beat later (`drawn`, `.check-draw`), and the row fades to its done opacity over `300ms`. The toggle itself lands `420ms` after the tap, because Today's lists drop finished work and took the row away in the same frame it was ticked, so the check was never seen. Leaving the screen in that moment still saves it. A task that loads already done is drawn done, with no animation.
 - **Hour strokes.** `HourStrokes` is drawn full at once, and a part hour rises in place while the clock runs (`.stroke-fill`).
-- **The tab mark draws.** The rule under the current tab in `BottomNav` is drawn out from the middle as the screen changes (`.nav-mark`), a tab gives a `0.94` press, and the Record news dot pops on (`.pop-in`) in the bar and the rail.
+- **The tab mark draws.** The rule under the current tab in `BottomNav` is drawn out from the middle as the screen changes (`.nav-mark`), and a tab gives a `0.94` press.
 - **Finish** holds the last frame of the sitting still behind the log sheet as it rises. Stopping empties the timer, and a block screen with no target left used to flip to open mode's night paper at 00:00 under the sheet.
