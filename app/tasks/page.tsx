@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
 import { useNotice } from '@/components/Notice';
-import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
+import { deletedUndo, finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import SelectField from '@/components/SelectField';
 import HandCheck from '@/components/notebook/HandCheck';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
@@ -531,44 +531,7 @@ function TasksPageContent() {
     setSelected(new Set());
     try {
       await Promise.all(batch.map((t) => deleteTaskOptimistic(t.id)));
-      offerUndo({
-        label: `Deleted ${batch.length} ${batch.length === 1 ? 'task' : 'tasks'}`,
-        restore: async () => {
-          // A deleted row cannot come back with its old id, so undo writes
-          // the same task again rather than pretending nothing happened.
-          //
-          // Everything else about it does come back. This used to send six
-          // fields and drop the three that say what the task is: an exam
-          // worth 30% returned as a plain task worth nothing, and a reading
-          // lost its page count. An undo that quietly keeps some of a row is
-          // worse than one that refuses, because nothing says what went.
-          await Promise.all(
-            batch.map(async (t) => {
-              const written = await addTaskOptimistic({
-                courseId: t.courseId,
-                title: t.title,
-                description: t.description,
-                subtasks: t.subtasks,
-                dueDate: t.dueDate,
-                priority: t.priority,
-                kind: t.kind,
-                weight: t.weight,
-                pages: t.pages,
-              });
-              // A finished task comes back finished. Adding a task always
-              // writes it open, so the tick is put back on the row that was
-              // actually written.
-              if (t.completed) {
-                await updateTaskOptimistic(written.id, {
-                  completed: true,
-                  completedAt: t.completedAt,
-                  completedVia: t.completedVia ?? null,
-                });
-              }
-            }),
-          );
-        },
-      });
+      offerUndo(deletedUndo(batch));
     } catch (error) {
       console.error('Failed to delete tasks:', error);
       notify('Some of those are still here.');
@@ -630,9 +593,11 @@ function TasksPageContent() {
     }
   }
 
-  async function deleteTask(id: string) {
+  /** Undoable: a swipe on the wrong row deletes it. */
+  async function deleteTask(task: Task) {
     try {
-      await deleteTaskOptimistic(id);
+      await deleteTaskOptimistic(task.id);
+      offerUndo(deletedUndo([task]));
     } catch (error) {
       console.error('Failed to delete task:', error);
       notify('That task is still here. It did not delete.');
@@ -1144,7 +1109,7 @@ function TasksPageContent() {
                       onReschedule={snoozeTask}
                       onOpenEnded={openEndTask}
                       onSkip={skipTask}
-                      onDelete={(t) => deleteTask(t.id)}
+                      onDelete={deleteTask}
                     />
                   ))}
                   {addingFor && addingAt === group.key ? (
@@ -1669,7 +1634,7 @@ function TasksPageContent() {
                     : ''}
               </p>
 
-              {/* The three things a task can become. Done is the work done;
+              {/* The things a task can become. Done is the work done;
                   Skip takes it off the list without claiming it was, so
                   nothing that counts finished work ever counts it; a finished
                   or skipped task can be put back. */}
@@ -1711,6 +1676,18 @@ function TasksPageContent() {
                     </button>
                   </>
                 )}
+                {/* On a phone a delete was only a swipe on the row, which
+                    nothing on screen says. It can be undone like the rest. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void deleteTask(viewingTask);
+                    setViewingTask(null);
+                  }}
+                  className="hand-underline ml-auto bg-transparent px-0.5 text-warn"
+                >
+                  Delete
+                </button>
               </p>
 
               <div className="mt-5 flex gap-2.5">

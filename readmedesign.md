@@ -1846,8 +1846,10 @@ only ever grows, it never runs backwards, and none of it touches progress.
   the timer's header, drawn only in the deep, in the soft ink and not the faint one so it can be found
   on either paper, with a dot in the course colour while anything plays. One
   click plays or stops the tank (that first click is the gesture the browser
-  wants, so there is never a second one in the way). Press and hold, or right
-  click, or ArrowDown, opens a small paper card under the button: a switch for the tank, and
+  wants, so there is never a second one in the way). Under a finger a tap
+  plays it and opens the card at once, since nothing tells a finger to hold;
+  another tap closes the card. With a mouse, press and hold, right click, or
+  ArrowDown opens it, a small paper card under the button: a switch for the tank, and
   under it a volume line, a pencil rule that fills with ink as it
   rises, a round paper knob, and the level as mono digits. The line is
   `.pl-volume` in `globals.css`; it takes the card's ink, track and knob as
@@ -2816,8 +2818,10 @@ so neither is drawn on a touch screen, where there are no keys to name.
 ### Undo
 One slip, app wide (`components/Undo.tsx`, mounted in the root layout). A
 tick on any task row, on Today, Tasks or a course page, leaves "Done: <title>"
-with an Undo on it for eight seconds, and so does every bulk move and the
-open-ended date on Tasks. `Z` or `⌘Z` takes it from the keyboard, from any
+with an Undo on it for eight seconds, and so does every bulk move, the
+open-ended date on Tasks, and every delete of a task: "Deleted: <title>". A
+swipe can delete the wrong row, and the swipe is never the only way: the
+task's sheet carries **Delete** beside Mark done and Skip it. `Z` or `⌘Z` takes it from the keyboard, from any
 screen, but only while the slip is up, so the key is never bound to nothing.
 A tick's slip also carries **Log time**, and `Enter` reaches it from the
 keyboard while the slip is up: it opens `LogTimeSheet` on that task's course

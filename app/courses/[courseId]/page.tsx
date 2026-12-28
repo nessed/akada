@@ -22,7 +22,7 @@ import HourStrokes from '@/components/HourStrokes';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import Stamp from '@/components/notebook/Stamp';
 import { useNotice } from '@/components/Notice';
-import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
+import { deletedUndo, finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import CourseSessionLog from '@/components/course/CourseSessionLog';
 import LogTimeSheet from '@/components/LogTimeSheet';
 import CourseGoal from '@/components/course/CourseGoal';
@@ -167,7 +167,7 @@ export default function CoursePage() {
         onOpen={openTask}
         onOpenEnded={openEndTask}
         onSkip={skipTask}
-        onDelete={(t) => removeTask(t.id)}
+        onDelete={removeTask}
         ground="page"
       />
     );
@@ -253,9 +253,10 @@ export default function CoursePage() {
     }
   }
 
-  async function removeTask(id: string) {
+  async function removeTask(task: Task) {
     try {
-      await deleteTaskOptimistic(id);
+      await deleteTaskOptimistic(task.id);
+      offer(deletedUndo([task]));
     } catch (error) {
       console.error('Failed to delete task:', error);
       notify('That task is still here. It did not delete.');
@@ -572,7 +573,7 @@ export default function CoursePage() {
                       onToggle={toggleTask}
                       onStartTimer={(t, el) => setStartTarget({ task: t, course, anchor: el })}
                       onOpen={openTask}
-                      onDelete={(t) => removeTask(t.id)}
+                      onDelete={removeTask}
                       ground="page"
                     />
                   </div>
