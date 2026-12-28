@@ -249,7 +249,9 @@ Its section list is one flat list of seven, each named for what a reader
 comes looking for: **Goals** (the daily goal, when the day ends, and the
 week's goal as a row that goes to Courses, since it is only their sum),
 **Timer** (break length, the pomodoro, the chime), **Courses**,
-**Term**, **Look & feel** (paper, accent, heading font, density, the sounds
+**Semester** (its dates, which **Change the dates** edits: the last day has
+to be after the first, and sessions outside the new dates are counted on the
+form and kept; the section's id is still `term`), **Look & feel** (paper, accent, heading font, density, the sounds
 under a finger with their Listen row, and the Stats heatmap's weekends),
 **Claude**, and **Account** (name and photo, the CSV export, sign out, and
 the two Careful rows). Every section opens the same way: its name in the

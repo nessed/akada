@@ -725,6 +725,11 @@ export async function createSemesterOptimistic(input: NewSemesterInput): Promise
   return created;
 }
 
+export async function updateSemesterDates(id: string, startDate: string, endDate: string) {
+  await db.updateSemesterDates(id, startDate, endDate);
+  await Promise.all([mutate(KEY.semesters), mutate(KEY.activeSemester)]);
+}
+
 export async function deleteSemesterOptimistic(id: string) {
   await db.deleteSemester(id);
   await Promise.all([

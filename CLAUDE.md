@@ -97,7 +97,9 @@ Saves searching. If one of these moves, fix the line here in the same commit.
 - **Terms** (their dates, which are still ahead, whether the active one is on,
   not begun or over, and `CATALOG_TERM`, the term the landing page names) are
   `lib/terms.ts`, read in components through `useTerm` (`lib/use-term.ts`).
-  Each term's course list is `lib/catalog/<term>.ts`, wired up in
+  What makes a
+  semester's edited dates wrong is `termDatesProblem` there (the form is in
+  `components/SemesterManager.tsx`). Each term's course list is `lib/catalog/<term>.ts`, wired up in
   `lib/catalog/search.ts`, built by `scripts/build-catalog.py`.
 - **The link preview** is `app/opengraph-image.tsx`, its two fonts in
   `app/fonts/og/`.
