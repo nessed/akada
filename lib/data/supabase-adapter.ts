@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NOT_SIGNED_IN, type DataProvider } from './data-provider';
 import { sortCourses } from './course-order';
+import { AlreadyLoggedError } from './already-logged';
 import { claimDeviceStorage } from '@/lib/session-cleanup';
 import type {
   Course,
@@ -883,8 +884,10 @@ export class SupabaseAdapter implements DataProvider {
       ({ data, error } = await insert(practice ? { ...plain, score: practice.score, score_out_of: practice.outOf } : plain));
       if (error && practice && (isMissingColumn(error) || error.code === '23514')) ({ data, error } = await insert(plain));
     }
-    // Already logged: the same sitting saved from another device's sheet.
-    // That row is the record, and handing it back closes this sheet as saved.
+    // Already logged. The same words and the same length are this save
+    // arriving twice, from a try whose answer never came back, and that is
+    // saved. Anything else was logged from another device's sheet, and which
+    // one stands is for the reader to say.
     if (error && error.code === '23505' && sittingId) {
       const { data: existing } = await this.supabase
         .from('sessions')
@@ -892,7 +895,15 @@ export class SupabaseAdapter implements DataProvider {
         .eq('user_id', uid)
         .eq('sitting_id', sittingId)
         .maybeSingle();
-      if (existing) return rowToSession(existing as SessionRow);
+      if (existing) {
+        const logged = rowToSession(existing as SessionRow);
+        const same =
+          logged.durationSeconds === row.duration_seconds &&
+          (logged.note ?? '') === (row.note ?? '') &&
+          (!practice || logged.score === practice.score);
+        if (same) return logged;
+        throw new AlreadyLoggedError(logged);
+      }
     }
     if (error) throw error;
     const session = rowToSession(data as SessionRow);

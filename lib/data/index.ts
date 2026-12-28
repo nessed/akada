@@ -35,6 +35,7 @@ export const db: DataProvider =
     ? new SupabaseAdapter()
     : new (require('./local-adapter') as typeof import('./local-adapter')).LocalAdapter();
 
+export { AlreadyLoggedError } from './already-logged';
 export type { DataProvider } from './data-provider';
 export type {
   Assessment,

@@ -2229,7 +2229,11 @@ tell it by.
   a running clock is taken over held at its last word, since the hours it
   sat shut are not known to be study. Only the holding device logs, and the
   database keeps one session per timer sitting (`sessions.sitting_id`) for
-  the rare case where both end up stopping it.
+  the rare case where both end up stopping it. The second one saved is told
+  what is there ("Already logged: 1h 50m") and asked: **Keep it**, the main
+  button, or **Replace it** with the length and note on this sheet. The
+  longer one is never taken for them, since a laptop that slept through the
+  session often holds the wrong length.
 
 ### One word for each thing
 Outside the Record, the app says **session** (never "sitting" or

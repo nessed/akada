@@ -5,12 +5,14 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   addSessionOptimistic,
+  deleteSessionOptimistic,
   updateTaskOptimistic,
   useNotes,
   useQuizzes,
   useSessions,
   useTasks,
 } from '@/lib/data-hooks';
+import { AlreadyLoggedError, type Session } from '@/lib/data';
 import { loadQuizDraft } from '@/lib/quiz/draft';
 import { sittingSuggestions, sittingWindow } from '@/lib/session-suggestions';
 import { settled } from '@/lib/progression';
@@ -23,6 +25,8 @@ import { LONG_SITTING_SECONDS, lengthToLog, type LoggedLength } from '@/lib/time
 import { useGoalLine } from '@/lib/use-goal-line';
 import { useNotice } from './Notice';
 import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
+import ConfirmSheet from './ConfirmSheet';
+import { useLeaving } from './Leaving';
 import SessionLogModal from './SessionLogModal';
 import HandCheck from './notebook/HandCheck';
 import SavePicture from './SavePicture';
@@ -87,6 +91,10 @@ export default function PendingSessionLogSheet() {
   const [pictureOpen, setPictureOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  // What another device already logged for this session, while the reader says
+  // which of the two to keep, and the save that found it.
+  const [conflict, setConflict] = useState<{ logged: Session; save: SaveArgs } | null>(null);
+  const [shownConflict] = useLeaving(conflict);
   const [online, setOnline] = useState(true);
   // Whether to log the sitting in full or cut where it went quiet. Null while
   // the reader still has to say which, and nothing is saved until they do.
@@ -141,6 +149,7 @@ export default function PendingSessionLogSheet() {
     setPictureOpen(false);
     setSaveError('');
     setSaving(false);
+    setConflict(null);
   }, [pendingLog]);
 
   useEffect(() => {
@@ -161,12 +170,12 @@ export default function PendingSessionLogSheet() {
     }
   }, [clearPendingLog, gone, pendingLog]);
 
-  async function handleSave(
-    note: string,
-    markTaskDone: boolean,
-    keep: string,
-    practice: { score: number; outOf: number } | null,
-  ) {
+  /**
+   * `settle` answers for a session another device logged first: `logged` leaves
+   * that one as it is, `this` puts the one on this sheet in its place.
+   */
+  async function handleSave(save: SaveArgs, settle?: { logged: Session; keep: 'logged' | 'this' }) {
+    const [note, markTaskDone, keep, practice] = save;
     if (!pendingLog || !chosen) return;
     setSaveError('');
     if (!online) {
@@ -184,12 +193,14 @@ export default function PendingSessionLogSheet() {
     }
     setSaving(true);
     try {
-      const saved = await addSessionOptimistic({
+      if (settle?.keep === 'this') await deleteSessionOptimistic(settle.logged.id);
+      const saved = settle?.keep === 'logged' ? settle.logged : await addSessionOptimistic({
         courseId: pendingLog.courseId,
         taskId: pendingLog.taskId,
         date: pendingLog.date || isoDate(),
         durationSeconds,
-        note,
+        // Nothing written here leaves the note the other device had.
+        note: note.trim() ? note : settle?.logged.note ?? note,
         breakSeconds: chosen.breakSeconds,
         segments: chosen.segments,
         ...(recovery ? { recovery } : {}),
@@ -198,12 +209,12 @@ export default function PendingSessionLogSheet() {
       });
       // It is on last term's record, not in the list this term's screens read.
       if (otherTerm) void readSessions();
-      const goal = otherTerm ? null : goalLineFor(saved);
+      const goal = otherTerm || settle?.keep === 'logged' ? null : goalLineFor(saved);
       if (goal) notify(`${formatHM(durationSeconds)} logged. ${goal}`);
       // A score the database had nowhere to put: the sitting is saved and the
       // score is not, which is said once rather than left to vanish from the
       // list a moment after it was typed.
-      if (practice && saved && saved.score == null) {
+      if (practice && !settle && saved.score == null) {
         notify('Saved, without the score. Run the latest supabase/schema.sql once to keep practice scores.');
       }
       // The session is what must not be lost, so it is written first and a
@@ -233,11 +244,22 @@ export default function PendingSessionLogSheet() {
       setOpen(false);
       clearPendingLog();
     } catch (error) {
+      if (error instanceof AlreadyLoggedError) {
+        void readSessions();
+        setConflict({ logged: error.session, save });
+        return;
+      }
       console.error('Failed to save session:', error);
       setSaveError('Did not save. Kept on this device.');
     } finally {
       setSaving(false);
     }
+  }
+
+  function settleConflict(keep: 'logged' | 'this') {
+    if (!conflict) return;
+    setConflict(null);
+    void handleSave(conflict.save, { logged: conflict.logged, keep });
   }
 
   function handleDiscard() {
@@ -280,7 +302,7 @@ export default function PendingSessionLogSheet() {
         suggestions={suggestions}
         effect={chosen && sitting?.courseId === pendingLog?.courseId ? sitting : null}
         usualSeconds={chosen && usual && settled(usual) ? usual.median : null}
-        saving={saving}
+        saving={saving || conflict !== null}
         notice={
           pendingLog && course ? (
             <LogNotice
@@ -298,7 +320,18 @@ export default function PendingSessionLogSheet() {
             : '')
         }
         onCancel={handleDiscard}
-        onSave={handleSave}
+        onSave={(...save) => void handleSave(save)}
+      />
+      <ConfirmSheet
+        open={conflict !== null}
+        title={`Already logged: ${lengthOf(shownConflict?.logged.durationSeconds ?? 0)}`}
+        body={`Another device saved this session first. Keep that, or replace it with the ${lengthOf(chosen?.durationSeconds ?? 0)} from here?`}
+        confirmLabel="Keep it"
+        cancelLabel="Back"
+        altLabel="Replace it"
+        onCancel={() => setConflict(null)}
+        onConfirm={() => settleConflict('logged')}
+        onAlt={() => settleConflict('this')}
       />
       {diveKey && pendingLog && (
         <SavePicture
@@ -320,6 +353,8 @@ export default function PendingSessionLogSheet() {
   );
 }
 
+/** What the sheet hands over: the note, whether to tick the task, the line to keep, the score. */
+type SaveArgs = Parameters<React.ComponentProps<typeof SessionLogModal>['onSave']>;
 type PendingLog = NonNullable<ReturnType<typeof useTimerState>['pendingLog']>;
 
 function clockOf(ms: number): string {
