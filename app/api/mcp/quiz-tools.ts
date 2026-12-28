@@ -106,8 +106,8 @@ async function refsFor(supabase: McpSupabaseClient, userId: string, rows: QuizRo
 export const SendQuizInput = z.object({
   quiz: z.string().trim().min(1).max(QUIZ_TEXT_MAX),
   course_id: idParam().optional(),
-  task_id: idParam().optional(),
-  note_id: idParam().optional(),
+  task_id: idParam().optional().describe('The task or reading it tests.'),
+  note_id: idParam().optional().describe('The note it tests.'),
   timer_minutes: z.number().int().min(1).max(180).optional(),
 });
 
@@ -122,7 +122,7 @@ export const DeleteQuizInput = z.object({ quiz_id: idParam() });
 
 export const GradeQuizInput = z.object({
   quiz_id: idParam(),
-  attempt_at: z.string().max(64).optional(),
+  attempt_at: z.string().max(64).optional().describe('An earlier sitting to mark. The latest, if left out.'),
   grades: z
     .array(z.object({ number: z.number().int().min(1).max(50), score: z.number().min(0).max(20), feedback: z.string().trim().max(FEEDBACK_MAX) }))
     .min(1)
@@ -339,21 +339,30 @@ export async function deleteQuizTool(
 
 /* ── Registration ───────────────────────────────────────────────────── */
 
-const GET_QUIZ_FORMAT_DESCRIPTION = 'Get the exact text format Akada parses multiple-choice quizzes from. Call this before send_quiz the first time in a conversation, whenever the student asks to be quizzed and wants to take it in Akada. This tool never changes Akada data.';
+const GET_QUIZ_FORMAT_DESCRIPTION = 'Read the full rules of the text format send_quiz takes. send_quiz carries the short version.';
 
-const SEND_QUIZ_DESCRIPTION = `Send a quiz, multiple-choice questions with their answer key and optionally written questions with a model answer, to the student's Akada, where they take it on the Notes screen and get marked. Use this when the student asks to be quizzed or tested on material (a book chapter, a reading, lecture slides, one of their notes) and wants to do it in Akada rather than in chat. Do not reveal the answers in chat. Write the quiz in this format exactly and pass the whole text as \`quiz\`:
+const SEND_QUIZ_DESCRIPTION = `Send a quiz the student takes and has marked in Akada. For a quiz they want to sit in the app; questions asked one by one in chat need no tool. The answers stay hidden until they hand it in. Plain text, 1 to 50 questions, a blank line between them:
 
-${QUIZ_FORMAT_RULES}
+# Title
+One optional line of context.
 
-File it: course_id from find_course, task_id from get_tasks when it tests one chapter or reading task, note_id from list_notes when it tests a note. A task or note fills in its course. If the text does not parse, the reply lists what to fix; fix it and send again. The reply includes a url the student opens.
+1. A question
+A) First option
+B) Second option
+Answer: B
+Why: Why B is right and the tempting one is wrong.
 
-Pass \`timer_minutes\` (1 to 180) when the quiz should run against a clock: a mock exam, past-paper conditions, or the student asking to be timed. Judge it from the paper itself, roughly a minute per multiple-choice question and three to four per written one, rounded to something sensible. Leave it out for an untimed quiz, which is the right default for ordinary revision. The student can still turn a timer off in Akada before or during the sitting; it runs out the clock and hands the paper in on their behalf if they let it.`;
+2. A written question, with no options
+Model answer: What earns full marks.
+Marks: 4
 
-const LIST_QUIZZES_DESCRIPTION = 'List the quizzes in the student’s Akada, newest first, with what each is filed under, the last and best multiple-choice marks, and `awaiting_marking` when their latest sitting has written answers for you to mark. When the student says they have finished a quiz or asks you to check or grade it, start here. Optionally narrow to a course or task. This tool never changes Akada data.';
+Two to six options and one right answer each, no "all of the above", $LaTeX$ is fine. Multiple choice is marked on the spot; written answers are marked later with grade_quiz. If the text does not parse, the reply says what to fix. \`timer_minutes\` is for exam conditions only.`;
 
-const GRADE_QUIZ_DESCRIPTION = 'Mark the written answers on a quiz the student has handed in. Read them first with get_quiz (each written question has `student_answer`, `model_answer` and `marks`). Give every written question a `score` from 0 to its marks and `feedback`: what they got right, what was missing against the model answer, one line on how to get full marks. A blank answer scores 0. Marks the latest sitting unless `attempt_at` names another. Multiple-choice questions are already marked by Akada and cannot be marked here. After marking, go over the whole sitting with the student in one place: the multiple-choice mark, which ones they missed and why, and the written marks. After marking, call record_weak_points with one item per distinct confusion found in the MCQ misses and written answers.';
+const LIST_QUIZZES_DESCRIPTION = 'List the student’s quizzes, newest first, with last and best marks, and `awaiting_marking` on any whose written answers are not marked yet. For "I finished the quiz" and "check my answers".';
 
-const GET_QUIZ_DESCRIPTION = 'Read one quiz from Akada with its answer key and the student’s latest sitting: for multiple choice, what they picked and whether it was right; for written questions, what they wrote, the model answer, the marks available and any mark already given. Also every past mark. A multiple-choice question the student flagged as unclear (`last_unclear`, and `unclear` numbers in history) is left out of their mark: treat it as a sign the question was badly worded, say what it was getting at, and reword it if you send another quiz. Use it after they have taken it, before grade_quiz, and to go over what they missed. This tool never changes Akada data.';
+const GRADE_QUIZ_DESCRIPTION = 'Mark the written answers on a quiz the student handed in, read with get_quiz. Each gets a `score` out of its marks and `feedback` on what was right and what was missing. Multiple choice is already marked. What they mixed up can be kept with record_weak_points.';
+
+const GET_QUIZ_DESCRIPTION = 'Read one quiz with its answer key and what the student answered last time: which choices were right, what they wrote beside each model answer, and past marks. A question they flagged unclear is left out of the mark.';
 
 const DELETE_QUIZ_DESCRIPTION = 'Permanently delete a quiz and its marks from Akada. Only when the student clearly asks for that quiz to be deleted.';
 

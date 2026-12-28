@@ -45,7 +45,8 @@ async function connect(scope: string) {
 test('the server introduces itself with a map, and get_briefing is the first tool', async () => {
   const { init, call } = await connect(`${READ_SCOPE} ${WRITE_SCOPE}`);
   const instructions = String(init.result?.instructions ?? '');
-  assert.match(instructions, /Start with get_briefing/);
+  assert.match(instructions, /get_briefing answers most open questions/);
+  assert.match(instructions, /add_courses first, then the outline/);
   assert.match(instructions, /complete_tasks/);
   const tools = (await call('tools/list')).result?.tools as { name: string }[];
   assert.equal(tools[0].name, 'get_briefing');

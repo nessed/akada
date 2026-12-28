@@ -58,7 +58,7 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 
 **Data handling.** The API is Akada's own. No health data, no sponsored content, no payments, no image, video or audio generation.
 
-**Test & launch.** The connector has 45 tools. 43 were run against a full local copy (real schema, real OAuth) in December 2026 and answered; wrong ids and dates came back as explained errors. `add_courses` and `update_course` came after that and have only their own tests behind them, so run them on a full copy too. The form asks you to confirm you have run them yourself, so use Akada in Claude on the live site first.
+**Test & launch.** The connector has 45 tools. 43 were run against a full local copy (real schema, real OAuth) in December 2026 and answered; wrong ids and dates came back as explained errors. `add_courses` and `update_course` came after that, and `find_course` and `delete_course` were rewritten. Those four have only their own tests behind them, so run them on a full copy too. The form asks you to confirm you have run them yourself, so use Akada in Claude on the live site first.
 
 **Compliance.** Seven acknowledgments, for the owner to read and tick.
 

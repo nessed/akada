@@ -130,11 +130,15 @@ Three things reach Claude before it calls a single tool, and they are what
 turn forty tools into something that behaves like one planner.
 
 **Instructions.** The `initialize` reply carries a short playbook
-(`app/api/mcp/instructions.ts`): start with `get_briefing`, where ids come
-from, the loops and the tool that closes each (outline in, work finished,
-sitting done, recall, written quiz, marks back), how dates work, and that
-deletes are permanent. Anything that belongs to one tool stays in that tool's
-description; this is only the map.
+(`app/api/mcp/instructions.ts`): what `get_briefing` answers, where ids come
+from, the loops and the tool that closes each (a new course, outline in, work
+finished, sitting done, recall, quiz, marks back), what is done in the app
+instead, how dates work, and that only what was asked for is deleted. How
+Claude should behave belongs here. A tool's description says what that tool
+does and nothing about when to reach for it, which is a rule of Claude's
+directory, and it is kept short: the whole list is sent with every
+conversation. `app/api/mcp/tool-list.test.ts` checks both the wording and that
+ids go out as plain strings, not with their pattern.
 
 **`get_briefing` first.** It is registered first so it is the first tool a
 client lists. See below.
@@ -392,7 +396,7 @@ after it, and record the verdict the attempt earned without rounding up.
 
 ### Notes: `save_note`, `list_notes`, `get_note`, `update_note`, `record_note_checks`, `delete_note`
 
-Notes live in the `notes` table (see `supabase/schema.sql`), are not scoped to a semester, and are what the Notes screen reads. `save_note` carries Markd's format rules in its description (`lib/notes/format.ts`), so an assistant writes a note in the same shape the copy-paste AI prompt asks for, without the student pasting anything.
+Notes live in the `notes` table (see `supabase/schema.sql`), are not scoped to a semester, and are what the Notes screen reads. `save_note` carries a short form of Markd's format rules (`lib/notes/format.ts`) in its description, so an assistant writes a note in the same shape the copy-paste AI prompt asks for, without the student pasting anything.
 
 - **`save_note`** (`destructiveHint: false`): `markdown` (the whole note, up to 200,000 chars), optional `title` (read off the `#` heading when left out) and `course_id`. Stored with `source: "mcp"`. Returns the note's id, tally of checks and a `url` to open it.
 - **`list_notes`** (`readOnlyHint: true`): optional `query` (title or text), `course_id`, `limit` (1-50, default 20). Newest first.

@@ -1,6 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { FORMAT_RULES } from '@/lib/notes/format';
 import { cleanChecks, extractChecks, type CheckResult } from '@/lib/notes/checks';
 import { NOTE_MARKDOWN_MAX, NOTE_TITLE_MAX, cleanNoteMarkdown, cleanNoteTitle } from '@/lib/notes/limits';
 import { mcpSupabase, siteUrl } from './_shared';
@@ -362,17 +361,22 @@ export async function deleteNoteTool(
 
 /* ── Registration ───────────────────────────────────────────────────── */
 
-const SAVE_NOTE_DESCRIPTION = `Save a study note straight to the student's Notes shelf in Akada, where it is read with callouts, self-check questions and a contents column. Use this whenever the student asks for notes, a summary, a study guide or a cheat sheet to be put in Akada, instead of pasting the markdown into chat. Write the note in Markd format, following these rules exactly:
+const SAVE_NOTE_DESCRIPTION = `Save a new study note to the student’s Notes in Akada and return its link. For notes, summaries, study guides and cheat sheets the student wants kept. Markdown, laid out like this:
+- "# Title", then one line of context (course, chapter, source).
+- Numbered sections: "## 1. Name". Short paragraphs, **bold** for a key term the first time, ==highlight== for the one line that matters most in a section.
+- LaTeX for math: $inline$, $$display$$.
+- Callouts, each a blockquote starting with its tag: > [!DEF] a term, > [!EXAMPLE] a worked case, > [!EXAM] how it is asked, > [!TRAP] a common mistake, > [!STEPS] a numbered method, > [!ARGUMENT] a claim and its counter-claim, > [!SOURCE] where to read it.
+- Ends with "## Quick check": two to four of
+> [!CHECK] A question
+>
+> **Answer:** the answer
+No HTML, emoji or other tags.`;
 
-${FORMAT_RULES}
+const LIST_NOTES_DESCRIPTION = 'List the student’s study notes, newest first, with ids. `query` searches titles and text.';
 
-Link it to a course with course_id (from find_course) when the material belongs to one. The reply includes a url the student can open.`;
+const GET_NOTE_DESCRIPTION = 'Read one study note in full, with its self-check questions and answers.';
 
-const LIST_NOTES_DESCRIPTION = 'List the student’s study notes in Akada, newest first, with each note’s course, length and how their self-checks have gone. Optionally search by text or narrow to a course. This tool never changes Akada data.';
-
-const GET_NOTE_DESCRIPTION = 'Read one study note from Akada: its markdown and its [!CHECK] questions with answers and how the student did on each (got, not_yet, or null for untried). Use it to answer questions about the note, to quiz the student, or before update_note. When quizzing, ask one question at a time and do not show the answer until they have tried. This tool never changes Akada data.';
-
-const UPDATE_NOTE_DESCRIPTION = 'Change a study note in Akada. Pass `markdown` to replace the whole note, or `append` to add a section to the end (for example, more [!CHECK] questions or a section the student asked for). Also sets `title`, or links it to a course with `course_id` (null to unlink). Keep to the Markd format that save_note describes.';
+const UPDATE_NOTE_DESCRIPTION = 'Change a study note: `append` adds a section to the end, `markdown` replaces the whole text, `title` renames it, `course_id` files it under a course (null for none). Same layout as save_note.';
 
 const RECORD_NOTE_CHECKS_DESCRIPTION = 'Record how the student did on a note’s [!CHECK] questions after quizzing them in chat. `index` is the check’s position from get_note’s check_questions. `got` means they had it, `not_yet` means they missed it or only half had it, `clear` wipes a result. The strokes on the note page in Akada fill in from this.';
 

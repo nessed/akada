@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
+import { FORMAT_RULES } from '@/lib/notes/format';
+import { isWritten, parseQuiz } from '@/lib/quiz/format';
+import { SERVER_INSTRUCTIONS } from './instructions';
 import { createServer } from './route';
 import { READ_SCOPE, WRITE_SCOPE } from './scopes';
 
@@ -45,4 +48,37 @@ test('an id is a plain string in the list, and still checked when it arrives', (
   }
   const printed = JSON.stringify(tools.map(([, tool]) => tool.inputSchema && z.toJSONSchema(tool.inputSchema, { io: 'input' })));
   assert.doesNotMatch(printed, /"format":"uuid"|0-9a-fA-F/);
+});
+
+test('descriptions say what a tool does, not when Claude must reach for it', () => {
+  for (const [name, tool] of tools) {
+    // Claude's directory turns down descriptions that steer it.
+    assert.doesNotMatch(tool.description ?? '', /start here|call this (at|before|first)|always (call|use|start)|before reaching for/i, name);
+  }
+});
+
+test('every tool named in a description or the instructions exists', () => {
+  const names = new Set(tools.map(([name]) => name));
+  const texts = [['the instructions', SERVER_INSTRUCTIONS], ...tools.map(([name, tool]) => [name, tool.description ?? ''])];
+  const verbs = [...names].map((name) => name.split('_')[0]);
+  for (const [where, said] of texts) {
+    for (const word of said.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []) {
+      // A field such as due_after starts with no tool's verb.
+      if (verbs.includes(word.split('_')[0])) assert.ok(names.has(word), `${where} names ${word}`);
+    }
+  }
+});
+
+test('the quiz drawn in send_quiz is one Akada can read', () => {
+  const said = tools.find(([name]) => name === 'send_quiz')?.[1].description ?? '';
+  const sample = said.slice(said.indexOf('# Title'), said.indexOf('Marks: 4') + 'Marks: 4'.length);
+  const parsed = parseQuiz(sample);
+  if (!parsed.ok) return assert.fail(parsed.errors.join('\n'));
+  assert.deepEqual(parsed.quiz.questions.map(isWritten), [false, true]);
+});
+
+test('save_note names the callouts the notes page draws, and no others', () => {
+  const tags = (said: string) => [...new Set(said.match(/\[!([A-Z]+)\]/g))].sort();
+  const said = tools.find(([name]) => name === 'save_note')?.[1].description ?? '';
+  assert.deepEqual(tags(said), tags(FORMAT_RULES));
 });

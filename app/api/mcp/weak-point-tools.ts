@@ -92,11 +92,15 @@ function shape(row: WeakPointRow, quizTitles: Map<string, string>, taskTitles: M
 /* ── Inputs ─────────────────────────────────────────────────────────── */
 
 const WeakPointItem = z.object({
-  section: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('Where it is in the material, as the book or slides number it: "1.3". Empty if unknown.'),
-  page_ref: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('The pages to reread: "p.22-24". Empty if unknown.'),
-  summary: z.string().trim().min(1).max(WEAK_POINT_SUMMARY_MAX).describe('One line on what the student gets wrong: "Swaps the 3 core values with the 3 objectives".'),
-  confusion: z.string().trim().max(WEAK_POINT_CONFUSION_MAX).optional().describe('The two things being mixed up, "core values vs objectives". This is what repeats are matched on, so name them the same way each time.'),
-  error_type: z.enum(WEAK_POINT_ERROR_TYPES),
+  section: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('e.g. "1.3"'),
+  page_ref: z.string().trim().max(WEAK_POINT_REF_MAX).default('').describe('e.g. "p.22-24"'),
+  summary: z.string().trim().min(1).max(WEAK_POINT_SUMMARY_MAX).describe('One line on what goes wrong.'),
+  confusion: z.string().trim().max(WEAK_POINT_CONFUSION_MAX).optional().describe('"X vs Y", worded the same way each time.'),
+  error_type: z
+    .enum(WEAK_POINT_ERROR_TYPES)
+    .describe(
+      'concept: the idea itself. assumption: used where it does not hold. algebra: the working. graph: read or drawn wrong. evidence: weak support. command_word: answered a different question. careless: a slip.',
+    ),
 });
 
 export const RecordWeakPointsInput = z.object({
@@ -300,11 +304,11 @@ export async function deleteWeakPointsTool(
 
 /* ── Registration ───────────────────────────────────────────────────── */
 
-const RECORD_DESCRIPTION = `Write down what the student keeps getting wrong in a course, after you have marked a quiz (grade_quiz, or going over a multiple-choice sitting from get_quiz). One item per distinct confusion across the multiple-choice misses and the written answers, not one per question: three questions missed for the same mix-up is one item. Give each its \`section\` and \`page_ref\` from the material the quiz tested, a one-line \`summary\` of what goes wrong, the \`confusion\` as "X vs Y" when two things are being mixed up, and an \`error_type\`: concept (doesn't understand the idea), assumption (applies it where it doesn't hold), algebra (the working goes wrong), graph (reads or draws a graph wrong), evidence (claim without support, or the wrong support), command_word (answers a different question than asked, "describe" for "evaluate"), careless (knew it, slipped). A confusion already recorded for the course counts again on its row instead of adding another, and one marked fixed opens again, so name the same confusion the same way each time. Pass quiz_id, and task_id when the quiz tests one task.`;
+const RECORD_DESCRIPTION = 'Record what the student gets wrong in a course, from a marked quiz, a retest, or their own words: one item per confusion, not per question. The same confusion again counts on the one already there, and reopens it if it was fixed.';
 
-const GET_DESCRIPTION = 'Read the student’s weak points in a course, most often missed first, then most recently: each with its section, pages, what goes wrong, the confusion, how many times it has been missed, and the quiz and task it came from. Use it before an exam, when the student asks what to revise, or before writing a quiz, so the quiz retests what keeps going wrong. `status` is open by default; `section` narrows to one part of the material. This tool never changes Akada data.';
+const GET_DESCRIPTION = 'Read what the student keeps getting wrong in one course, most often missed first, with the section, pages and times missed. For "what should I revise", "test me on what I get wrong" and exam prep.';
 
-const RESOLVE_DESCRIPTION = 'Mark a weak point fixed. Only after the student has got that confusion right on a retest (a quiz or a question you asked them), not because they say they understand it now. It opens again on its own if record_weak_points finds it again.';
+const RESOLVE_DESCRIPTION = 'Mark a weak point fixed once the student has got it right when tested again. One that was never theirs is removed with delete_weak_points.';
 
 const REOPEN_DESCRIPTION = 'Open a weak point marked fixed again, when the student gets it wrong again or asks for it back on the list.';
 
