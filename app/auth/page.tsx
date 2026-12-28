@@ -277,7 +277,7 @@ export default function AuthPage() {
               id="email"
               value={email}
               onChange={setEmail}
-              placeholder="you@school.edu"
+              placeholder="you@example.com"
               type="email"
               autoComplete="email"
               autoFocus={!isSignUp}
