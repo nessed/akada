@@ -1,10 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
 import { useNotes } from '@/lib/data-hooks';
-import { minutesForNote, readingPace } from '@/lib/notes/reads';
-import { readProgress, readSection, wordCount } from '@/lib/notes/store';
+import { minutesFor, readProgress, readSection, wordCount } from '@/lib/notes/store';
 
 /**
  * On a task's sheet, the note it is studied from: where it was left and the
@@ -13,13 +11,12 @@ import { readProgress, readSection, wordCount } from '@/lib/notes/store';
  */
 export default function TaskNoteLine({ taskId }: { taskId: string }) {
   const { notes } = useNotes();
-  const pace = useMemo(() => readingPace(notes), [notes]);
   const linked = notes.filter((n) => n.taskId === taskId);
   if (!linked.length) return null;
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2">
       {linked.map((note) => {
-        const minutes = minutesForNote(note, wordCount(note.markdown), pace);
+        const minutes = minutesFor(wordCount(note.markdown));
         const done = readProgress(note.id);
         const section = readSection(note.id);
         const started = done > 0.03 && done < 0.98;
@@ -35,9 +32,7 @@ export default function TaskNoteLine({ taskId }: { taskId: string }) {
               {started
                 ? `${section ? `in ${section} · ` : ''}${left} min left`
                 : done >= 0.98
-                  ? note.reads.length
-                    ? `read in ${Math.max(1, Math.round(note.reads[note.reads.length - 1].seconds / 60))} min`
-                    : 'finished'
+                  ? 'finished'
                   : `about ${minutes} min`}
             </span>
             <span className="flex gap-3 font-sans touch:gap-5 text-[12.5px]">

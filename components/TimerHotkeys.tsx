@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTimerState } from '@/lib/timer-context';
 import ConfirmSheet from './ConfirmSheet';
 import { isLogSheetMounted } from './PendingSessionLogSheet';
@@ -55,6 +55,7 @@ function blinkPage() {
 
 export default function TimerHotkeys() {
   const router = useRouter();
+  const onTimer = usePathname() === '/timer';
   const { active, onBreak, endBreak, startBreak, pause, resume, stop, cancel, start, restartBlock } = useTimerState();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
@@ -90,6 +91,8 @@ export default function TimerHotkeys() {
         // Both ask a question, and never on top of a sheet already asking one.
         return;
       } else if (key === 'k') {
+        // The timer screen answers it there, the same way it answers F.
+        if (onTimer) return;
         // Ends the sitting, so it asks first.
         event.preventDefault();
         setConfirmingFinish(true);
@@ -103,7 +106,7 @@ export default function TimerHotkeys() {
 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, onBreak, endBreak, startBreak, pause, resume]);
+  }, [active, onBreak, onTimer, endBreak, startBreak, pause, resume]);
 
   // Once a break has gone by, a reset can go back to where it ended rather
   // than throwing the blocks already done away with this one. On a break

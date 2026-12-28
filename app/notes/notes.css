@@ -558,20 +558,11 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .study-just { display: block; margin-top: 14px; }
 .notes .nf-tools .study-pop { top: 44px; }
 
-.notes .standfirst .timing { color: var(--ink-soft); }
-
 .notes .nf-resume { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 9px 9px 9px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--paper) 96%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(6px); font: 13px/1.4 var(--font-sans); color: var(--muted); transform: translateX(-50%); animation: nf-chip .4s .3s cubic-bezier(.2, .7, .2, 1) both; }
 .notes .nf-resume em { color: var(--ink); }
 .notes .nf-resume button { flex: none; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--bg-tint); font: 500 12.5px/1 var(--font-sans); color: var(--ink); cursor: pointer; }
-.notes .nf-timing { margin-left: 14px; color: var(--muted); }
 @keyframes nf-chip { from { opacity: 0; transform: translate(-50%, 10px); } }
 
-/* What the timed reads have taught, above the keys. */
-.notes .pace-line { margin: 36px 0 0; font: 13px/1.5 var(--font-sans); color: var(--muted); }
-.notes .pace-known { display: grid; gap: 6px; }
-.notes .pace-known p { margin: 0; font: 13px/1.5 var(--font-sans); color: var(--ink-soft); }
-.notes .pace-known b { font: 500 12.5px var(--font-mono); font-style: normal; color: var(--ink); }
-.notes .pace-line + .keys-foot { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .notes .nf-resume { animation: none; } }
 
 /* The reader's head carries eight actions now; the standfirst gets the full
@@ -598,16 +589,6 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes.quiz article { max-width: 720px; }
 .notes .quiz-context { margin: 8px 0 0; font: 13px/1.5 var(--font-sans); color: var(--muted); }
 
-/* The timer the assistant judged the paper should take. It runs from the
-   moment the paper opens; turning it off is a quiet link, the same
-   hand as "unclear?" below, not a switch. Time running low is a warm color
-   shift on the digits themselves, never a flashing or shaking indicator. */
-.notes .quiz-timer { display: flex; align-items: center; gap: 16px; margin: 6px 0 24px; }
-.notes .quiz-timer-face { font-family: var(--font-mono); font-size: 21px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); font-variant-numeric: tabular-nums; transition: color .3s; }
-.notes .quiz-timer[data-urgent] .quiz-timer-face { color: var(--peach); }
-.notes .quiz-timer-toggle { padding: 0; border: 0; background: none; font: 13px/1.4 var(--font-sans); color: var(--muted); cursor: pointer; transition: color .15s; }
-:where(:root:not([data-input='touch'])) .notes .quiz-timer-toggle:hover { color: var(--ink-soft); }
-.notes .quiz-timer-toggle[aria-checked='false'] { color: var(--ink-soft); text-decoration: underline wavy var(--line-strong); text-underline-offset: 4px; }
 .notes .quiz-mark { display: flex; align-items: center; gap: 28px; margin: -4px 0 28px; animation: notes-fade-up .35s cubic-bezier(.2, .7, .2, 1) both; }
 .notes .quiz-mark .strokes { margin-top: 0; }
 .notes .quiz-mark .strokes-label em { color: var(--ink-soft); }
@@ -743,10 +724,22 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
   :root[data-input='touch'] .notes .insert { flex: none; }
 }
 :root[data-input='touch'] .notes .btn-icon { width: 44px; }
-/* Eight tools over a note keep to one line on a phone, sharing its width. */
+/* The tools over a note say what they are wherever nothing hovers: the word
+   under the icon, four to a line on a phone. */
+.notes .tool-word { display: none; }
+:root[data-input='touch'] .notes .page-head .actions .btn-icon { flex-direction: column; gap: 3px; height: 52px; width: 76px; }
+:root[data-input='touch'] .notes .tool-word { display: block; font: 11px/1.2 var(--font-sans); white-space: nowrap; }
 @media (max-width: 767px) {
-  :root[data-input='touch'] .notes .page-head .actions > :is(.btn-icon, div:has(> .btn-icon)) { min-width: 0; width: auto; flex: 1 1 36px; }
-  :root[data-input='touch'] .notes .page-head .actions > div > .btn-icon { min-width: 0; width: 100%; }
+  .notes .page-head .actions .btn-icon { flex-direction: column; gap: 3px; height: 52px; }
+  .notes .tool-word { display: block; font: 11px/1.2 var(--font-sans); white-space: nowrap; }
+  .notes .reader .page-head .actions { margin-inline: -10px; }
+  .notes .page-head .actions > :is(.btn-icon, div:has(> .btn-icon)), :root[data-input='touch'] .notes .page-head .actions > .btn-icon { width: auto; min-width: 0; flex: 0 0 calc(25% - 3px); }
+  .notes .nf-tool:has(> .tool-word) { align-content: center; gap: 3px; min-width: 40px; }
+  .notes :is(.btn-icon, .nf-tool)[aria-pressed='true']:has(> .tool-word) { background-size: 32px 4px; background-position: center calc(100% - 3px); }
+  /* No room for the pens' words in the bar: they are switched on from the
+     note, where they have them, and only one that is on shows here. */
+  .notes .nf-pen[aria-pressed='false'] { display: none; }
+  .notes .page-head .actions > div > .btn-icon, :root[data-input='touch'] .notes .page-head .actions > div > .btn-icon { min-width: 0; width: 100%; }
 }
 /* Under 16px an iPhone zooms the page into a field and leaves it there. */
 :root[data-input='touch'] .notes :is(input, textarea) { font-size: 16px; }

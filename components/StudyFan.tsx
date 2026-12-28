@@ -709,8 +709,6 @@ export default function StudyFan({
     <canvas
       ref={canvasRef}
       aria-hidden
-      // A hand on the drawing is the drawing's, never the margin doodle's.
-      data-no-doodle
       className={className}
       onPointerDown={physics ? grab : undefined}
       onPointerMove={physics ? drag : undefined}

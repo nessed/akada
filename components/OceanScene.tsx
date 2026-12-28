@@ -687,9 +687,9 @@ export default function OceanScene({
 
   return (
     <div ref={boxRef} data-ocean-scene className={`relative ${className}`}>
-      <canvas ref={backRef} aria-hidden data-no-doodle className="pointer-events-none absolute inset-0 h-full w-full" />
+      <canvas ref={backRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
       <JellyAtContext.Provider value={jellyAt}>{children}</JellyAtContext.Provider>
-      <canvas ref={frontRef} aria-hidden data-no-doodle className="pointer-events-none absolute inset-0 h-full w-full" />
+      <canvas ref={frontRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
       {/* The zone's name, in the hand, for a few seconds after crossing into it. */}
       <span
         ref={markRef}

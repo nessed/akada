@@ -230,7 +230,7 @@ export function UpNext({
   const course = pick.course;
   const onClock = active !== null && active.courseId === course.id && active.taskId === (task?.id ?? null);
   const session = sizeOf(pick, now);
-  const plan = planFor(pick, session, { weakPoints });
+  const plan = planFor(pick, { weakPoints });
   const line = pickLine(pick, today);
   // Mirrors the order of the reason's first half (lib/up-next-copy.ts): a
   // course key and a lifted task say something else first, so only then is
@@ -511,9 +511,7 @@ function OrPlay({
 /** Why the session is the length it is, when there is something worth saying. */
 function SessionSuffix({ session }: { session: UpNextSession }) {
   const note =
-    session.basis === 'finishes' ? (
-      'finishes it'
-    ) : session.basis === 'fits' && session.stopLabel ? (
+    session.basis === 'fits' && session.stopLabel ? (
       <>
         before <Hour label={session.stopLabel} />
       </>
@@ -533,31 +531,10 @@ function spentWhen(lastSat: string, today: string): string {
 
 /** One line of the plan, as a noun phrase. */
 function PlanText({ move }: { move: PlanMove }) {
-  if (move.kind === 'weak-point') {
-    return (
-      <>
-        {move.summary}
-        {move.where && <span className="text-muted"> · {move.where}</span>}
-      </>
-    );
-  }
-  const r = move.reading;
-  const pace = `at ${r.measured ? 'your' : 'the usual'} pace`;
-  if (r.finishes) {
-    if (r.pagesLeft === 1) return <>{move.spent ? 'the last page' : 'its one page'}, {pace}</>;
-    return (
-      <>
-        {move.spent ? 'the last' : 'all'} <Figure>{r.pagesLeft}</Figure> pages, {pace}
-      </>
-    );
-  }
-  return move.spent ? (
+  return (
     <>
-      about <Figure>{r.pagesThisSession}</Figure> of the <Figure>{r.pagesLeft}</Figure> pages left, {pace}
-    </>
-  ) : (
-    <>
-      about <Figure>{r.pagesThisSession}</Figure> of its <Figure>{r.pages}</Figure> pages, {pace}
+      {move.summary}
+      {move.where && <span className="text-muted"> · {move.where}</span>}
     </>
   );
 }

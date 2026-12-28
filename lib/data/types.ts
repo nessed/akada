@@ -249,15 +249,13 @@ export interface Task {
    */
   weight?: number | null;
   /**
-   * Pages, for a reading: a whole number from 1 to 10000, or null. What turns
-   * the backlog into hours. Bounds match the check on `tasks.pages`.
+   * Pages, for a reading: a whole number from 1 to 10000, or null. Bounds match the check on `tasks.pages`.
    */
   pages?: number | null;
   /**
-   * Where this task sits in its course's list, smallest first, once the
-   * student has dragged it there or the MCP has placed it. Optional the way
-   * Course.position is: an unplaced task follows the placed ones in the
-   * "what matters" order. See lib/data/task-order.ts.
+   * Where this task sits in its course's list, smallest first, once an order
+   * has been saved for it. Optional the way Course.position is: an unplaced
+   * task follows the placed ones, by date and then weight. See lib/data/task-order.ts.
    */
   position?: number;
 }

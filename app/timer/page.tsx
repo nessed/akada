@@ -8,7 +8,6 @@ import { useAquariumSound } from '@/lib/use-aquarium-sound';
 import SoundMenu from '@/components/SoundMenu';
 import SavePicture from '@/components/SavePicture';
 import {
-  BLOCK_NOTE_MAX,
   BREAK_LENGTHS,
   clampSessionSeconds,
   isLoggableDuration,
@@ -38,7 +37,7 @@ import { useSittingCourse } from '@/lib/use-sitting-course';
 import { clockFace, formatHM } from '@/lib/utils';
 import { hasEarlierBlock, stretchFace } from '@/lib/timer-face';
 import { readRound } from '@/lib/pomodoro';
-import { NIGHT_UNDERLINE, usePreferences } from '@/lib/preferences';
+import { usePreferences } from '@/lib/preferences';
 
 /* The deep is fetched only by someone who has chosen it. */
 const OceanScene = dynamic(() => import('@/components/OceanScene'), { ssr: false });
@@ -119,13 +118,11 @@ export default function TimerPage() {
     focusSeconds: liveFocus,
     onBreak: liveOnBreak,
     breakTarget: liveBreakTarget,
-    lastBlockNote,
     extend,
     startBreak,
     endBreak,
     setBreakLength,
     setPomodoro,
-    noteLastBlock,
     pause,
     resume,
     cancel,
@@ -347,12 +344,15 @@ export default function TimerPage() {
 
   /* Space pauses, F finishes, Escape goes back. Typed into a field they mean
      what the field means, so the handler stands down for one, and for any
-     sheet in front of the timer (the K and R questions among them). Space on
+     sheet in front of the timer (R's question among them). Space on
      a button reached with the keyboard presses that button. B is not here:
-     it takes a break from every screen, so it lives in TimerHotkeys. */
+     it takes a break from every screen, so it lives in TimerHotkeys. K does
+     too, and is F's twin here: TimerHotkeys leaves it to this handler, so
+     the clock is always stopped by handleStop. */
   useEffect(() => {
     if (!liveActive) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       if (asking || document.querySelector('[aria-modal="true"]')) return;
@@ -365,7 +365,7 @@ export default function TimerPage() {
         if (onBreak) endBreak();
         else if (liveActive.isPaused) resume();
         else pause();
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (/^[fk]$/i.test(e.key)) {
         e.preventDefault();
         setAsking('finish');
       } else if (e.key === 'Escape') {
@@ -762,45 +762,6 @@ export default function TimerPage() {
     </div>
   );
 
-  /* The question asked where the answer still is.
-     A sitting's own note is written at the end, by which point the first
-     block is two hours and two breaks ago and gets remembered as "algorithms,
-     I think". A break is five minutes with nothing to do in them, so the
-     block that just ended is asked about here instead.
-
-     A line to write on rather than a field to fill in: no box, no label, the
-     question itself set faintly in the serif on the hand-drawn rule. There is
-     nothing to save and nothing to submit, because every keystroke is already
-     on the block it belongs to.
-
-     Only drawn when there is a block to attach it to. Tapping Break the
-     instant a session starts leaves a focus stretch too short to record, and
-     a line that silently swallowed what was typed into it would be worse than
-     no line. */
-  const blockNoteLine =
-    resting && blocksDone > 0 ? (
-      <input
-        type="text"
-        value={lastBlockNote}
-        onChange={(event) => noteLastBlock(event.target.value)}
-        maxLength={BLOCK_NOTE_MAX}
-        placeholder="What did you study?"
-        aria-label="What the block you just finished covered"
-        className="hand-underline w-full max-w-[340px] bg-transparent text-center font-serif text-[14px] leading-[1.5] outline-none placeholder:text-muted"
-        style={
-          night
-            ? ({
-                color: '#EFE9DC',
-                // The open screen inverts with literal values, and the rule's
-                // ink lives inside a data URI, so the night paper's url is
-                // swapped in whole.
-                '--underline-svg': NIGHT_UNDERLINE,
-              } as React.CSSProperties)
-            : undefined
-        }
-      />
-    ) : null;
-
   const header = (
     <div className="flex items-center justify-between pl-[max(env(safe-area-inset-left),12px)] pr-[max(env(safe-area-inset-right),12px)] pt-[max(env(safe-area-inset-top),12px)] md:px-5 md:pt-5 turned:pl-[max(env(safe-area-inset-left),12px)] turned:pr-[max(env(safe-area-inset-right),12px)] turned:pt-2">
       <button
@@ -1080,8 +1041,6 @@ export default function TimerPage() {
                 </span>
               )}
 
-              {blockNoteLine ? <div className="mt-5 max-w-[280px]">{blockNoteLine}</div> : null}
-
               {resting && liveChain.length > 1 ? (
                 <SessionChain
                   segments={liveChain}
@@ -1256,14 +1215,11 @@ export default function TimerPage() {
 
         {controls}
 
-        {/* On a break, what the session has come to so far. */}
-        {blockNoteLine}
-
         {resting && liveChain.length > 1 ? (
           <SessionChain
             segments={liveChain}
             color={color}
-            className={`w-full max-w-[340px] ${blockNoteLine ? '' : '-mt-4'}`}
+            className="-mt-4 w-full max-w-[340px]"
           />
         ) : null}
 

@@ -6,8 +6,7 @@ import HandCheck from '@/components/notebook/HandCheck';
 import Icon from './Icon';
 import { NoQuizzesYet, QuizRow, quizDone, quizHref, quizStatus, quizTouched } from './QuizShelf';
 import { countChecks, getMarkdownHeadings } from './markdown-outline';
-import { noteColor, readLastRead, readProgress, readStore, relativeLabel, wordCount, writeStore, type CheckResult } from '@/lib/notes/store';
-import { minutesForNote, readingPace, type ReadingPace } from '@/lib/notes/reads';
+import { minutesFor, noteColor, readLastRead, readProgress, readStore, relativeLabel, wordCount, writeStore, type CheckResult } from '@/lib/notes/store';
 import type { NoteRead } from '@/lib/data';
 import { resolveTint } from '@/lib/utils';
 import type { Course, Quiz } from '@/lib/data';
@@ -121,8 +120,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
 
   const courseOf = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
   const taskOf = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
-  const pace = useMemo(() => readingPace(notes), [notes]);
-  const minutesOf = (note: ShelfEntry) => minutesForNote(note, wordCount(note.markdown), pace);
+  const minutesOf = (note: ShelfEntry) => minutesFor(wordCount(note.markdown));
 
   // Reading positions live in this browser, so they are read on the client
   // only; the shelf does not render before the page's own prefs are in.
@@ -141,11 +139,11 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
     let minutes = 0;
     let revisit = 0;
     for (const note of notes) {
-      minutes += minutesForNote(note, wordCount(note.markdown), pace);
+      minutes += minutesFor(wordCount(note.markdown));
       revisit += Object.values(note.checks).filter((r) => r === 'miss').length;
     }
     return { minutes, revisit };
-  }, [notes, pace]);
+  }, [notes]);
 
   const items = useMemo<Item[]>(() => [
     ...notes.map((note): Item => ({ kind: 'note', id: note.id, title: note.title, at: note.updatedAt, courseId: note.courseId, done: (reading.get(note.id) ?? 0) >= 0.98, note })),
@@ -299,7 +297,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
               {Array.from({ length: total }, (_, k) => <span key={k} data-r={note.checks[String(k)] ?? ''} />)}
             </span>
           )}
-          <span className="mins" title={note.reads.length ? `About ${minutes} min, from ${note.reads.length === 1 ? 'the one timed read' : `the ${note.reads.length} timed reads`}` : read >= 0.98 ? 'Read through' : read > 0.03 ? `${minutes} min in all` : undefined}>
+          <span className="mins" title={read >= 0.98 ? 'Read through' : read > 0.03 ? `${minutes} min in all` : undefined}>
             {read >= 0.98 ? <span className="read-through"><HandCheck size={14} /></span>
               : read > 0.03 ? <>{Math.max(1, Math.round(minutes * (1 - read)))}m <em>left</em></>
                 : <>{minutes}m</>}
@@ -354,7 +352,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
         </section>
       )}
 
-      {last && <LeadBand pace={pace} note={last.note} section={last.section} at={last.at} progress={reading.get(last.note.id) ?? 0} course={last.note.courseId ? courseOf.get(last.note.courseId) : undefined} onOpen={onOpen} onFocus={onFocus} />}
+      {last && <LeadBand note={last.note} section={last.section} at={last.at} progress={reading.get(last.note.id) ?? 0} course={last.note.courseId ? courseOf.get(last.note.courseId) : undefined} onOpen={onOpen} onFocus={onFocus} />}
 
       <div className="fold" />
 
@@ -436,7 +434,6 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
         <p className="quiz-hint"><span className="eyebrow">Quizzes</span> <NoQuizzesYet /></p>
       )}
 
-      <PaceLine pace={pace} />
 
       <div className="keys keys-foot" aria-label="Keyboard shortcuts">
         <span><span className="kbd">↑</span><span className="kbd">↓</span> move</span>
@@ -456,8 +453,7 @@ export default function Shelf({ notes, courses, onOpen, onFocus, onDelete, onNew
  * draws a week: "four of seven" is where you are in a note, a bar would only
  * say how much.
  */
-function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }: {
-  pace: ReadingPace;
+function LeadBand({ note, section, at, progress, course, onOpen, onFocus }: {
   note: ShelfEntry;
   section: string;
   at: number;
@@ -468,7 +464,7 @@ function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }
 }) {
   const sections = useMemo(() => getMarkdownHeadings(note.markdown).filter((h) => h.level === 2), [note.markdown]);
   const at2 = sections.findIndex((s) => s.text === section);
-  const minutes = minutesForNote(note, wordCount(note.markdown), pace);
+  const minutes = minutesFor(wordCount(note.markdown));
   const left = Math.max(0, Math.round(minutes * (1 - progress)));
   const finished = progress >= 0.98;
   const excerpt = useMemo(() => {
@@ -529,30 +525,5 @@ function LeadBand({ pace, note, section, at, progress, course, onOpen, onFocus }
         )}
       </div>
     </section>
-  );
-}
-
-/**
- * What the timed reads have taught, said back in a line. Before any read has
- * been timed it says how that happens, once, since otherwise the minutes on
- * every row are a guess nobody knows how to improve.
- */
-function PaceLine({ pace }: { pace: ReadingPace }) {
-  if (!pace.timed) {
-    return (
-      <p className="pace-line">
-        Reading times are for 200 words a minute. Time yourself reading a note to get your own.
-      </p>
-    );
-  }
-  return (
-    <div className="pace-line pace-known">
-      <span className="eyebrow">Your reading</span>
-      <p>
-        {pace.personal ? <>About <b>{Math.round(pace.wpm)}</b> words a minute · </> : null}
-        One note takes you <b>{Math.max(1, Math.round(pace.medianMinutes))}</b> min · timed <b>{pace.timed}</b> {pace.timed === 1 ? 'time' : 'times'} on <b>{pace.notesTimed}</b> {pace.notesTimed === 1 ? 'note' : 'notes'}
-        {!pace.personal && <> · time one more note to get your own reading times</>}
-      </p>
-    </div>
   );
 }

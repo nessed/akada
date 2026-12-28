@@ -421,16 +421,6 @@ export class LocalAdapter implements DataProvider {
     return tasks[idx];
   }
 
-  async reorderTasks(orderedIds: string[]): Promise<void> {
-    if (orderedIds.length === 0) return;
-    const rank = new Map(orderedIds.map((id, index) => [id, index]));
-    const tasks = read<StoredTask[]>(KEYS.tasks, []).map((task) => {
-      const position = rank.get(task.id);
-      return position === undefined ? task : { ...task, position };
-    });
-    write(KEYS.tasks, tasks);
-  }
-
   async deleteTask(id: string): Promise<void> {
     const tasks = read<Task[]>(KEYS.tasks, []).filter((t) => t.id !== id);
     write(KEYS.tasks, tasks);

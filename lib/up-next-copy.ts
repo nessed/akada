@@ -144,7 +144,8 @@ function whenPart(c: UpNextCandidate, today: string): LinePart | null {
 }
 
 /**
- * The reason, in its halves: why and when. Weight is never here, and neither is a count of days to the exam: the
+ * The reason, in its halves: why, and when.
+ * Weight is never here, and neither is a count of days to the exam: the
  * exam is named by its title only, as what the work is for.
  */
 export function reasonParts(

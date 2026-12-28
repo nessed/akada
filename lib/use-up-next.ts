@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useCourses, useSessions, useTasks } from '@/lib/data-hooks';
-import { readingRateDetail } from '@/lib/derive';
 import { usePreferences } from '@/lib/preferences';
 import { readHabits } from '@/lib/progression/habits';
 import { isLoggableDuration } from '@/lib/session-safety';
@@ -159,21 +158,14 @@ export function useUpNext(): UpNextView {
   );
 
   // Read straight off the record rather than through useProgression, so the
-  // rail gains no fetch for its start, and with no notes, the same pace the
-  // MCP briefing reads, so the two size a reading alike.
+  // rail gains no fetch for its start.
   const habits = useMemo(() => readHabits(courses, logged, tasks), [courses, logged, tasks]);
-  const pace = useMemo(() => {
-    const detail = readingRateDetail(tasks, logged);
-    return { pagesPerHour: detail.pagesPerHour, measured: detail.measured };
-  }, [tasks, logged]);
-
   const dayEndingHour = prefs.dayEndingHour;
   const returning = reading.returning;
   const sizeOf = useCallback(
     (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>, now: number | null) =>
       sizeSession(c, {
         habits,
-        pace,
         // Floored here rather than trusted to the caller: the rail hands in
         // Date.now(), and half a minute past the one Today is showing is a
         // minute less of evening, which floor5 can turn into five.
@@ -182,7 +174,7 @@ export function useUpNext(): UpNextView {
         lastUsedMinutes: readLastLength(),
         returning,
       }),
-    [habits, pace, today, dayEndingHour, returning],
+    [habits, today, dayEndingHour, returning],
   );
 
   return useMemo(() => ({ reading, today, sizeOf }), [reading, today, sizeOf]);

@@ -24,13 +24,11 @@ import {
   screenShape,
 } from '@/lib/wallpaper';
 
-export type PictureSubject = 'moment' | 'sitting';
+type PictureSubject = 'moment' | 'sitting';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  /** Which picture the sheet opens on, when both are on offer. */
-  initial?: PictureSubject;
   /** Where the live scene's layers are, for "this moment". Without it, or
       with nothing registered there, the moment is not offered. */
   momentRoot?: () => HTMLElement | null;
@@ -84,9 +82,9 @@ function pencilRect(x: number, y: number, w: number, h: number, seed: number): s
  * point. On a phone it then goes to the share sheet, from a fresh tap, since
  * a share needs one; elsewhere it downloads.
  */
-export default function SavePictureSheet({ open, onClose, initial = 'moment', momentRoot, sitting, night, name }: Props) {
+export default function SavePictureSheet({ open, onClose, momentRoot, sitting, night, name }: Props) {
   const [shown, leaving] = useLeaving(open);
-  const [subject, setSubject] = useState<PictureSubject>(initial);
+  const [subject, setSubject] = useState<PictureSubject>('moment');
   const [paper, setPaper] = useState<PaperName>(night ? 'night' : 'cream');
   const [size, setSize] = useState<SizeId>('screen');
   const [phase, setPhase] = useState<Phase>({ at: 'choose' });
@@ -101,7 +99,7 @@ export default function SavePictureSheet({ open, onClose, initial = 'moment', mo
     if (!open) return;
     const moment = hasWallpaperLayers(momentRoot?.());
     setHasMoment(moment);
-    setSubject(initial === 'sitting' && sitting ? 'sitting' : moment ? 'moment' : 'sitting');
+    setSubject(moment ? 'moment' : 'sitting');
     setPaper(night ? 'night' : 'cream');
     setPhase({ at: 'choose' });
     setPrints(printChoices(navigator.language));

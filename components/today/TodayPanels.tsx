@@ -16,8 +16,7 @@ import {
 } from '@/lib/utils';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
-import { useNotes } from '@/lib/data-hooks';
-import { backlogPages, comingUp, readingBacklog, readingRateDetail } from '@/lib/derive';
+import { backlogPages, comingUp, readingBacklog } from '@/lib/derive';
 import HourStrokes from '@/components/HourStrokes';
 
 /**
@@ -37,8 +36,7 @@ import HourStrokes from '@/components/HourStrokes';
 
 /**
  * The next dated work, with a place kept for the next exam or weighted piece
- * (`comingUp`), and what reading has piled up behind it, in pages and in the
- * hours those pages have historically cost.
+ * (`comingUp`), and what reading has piled up behind it, in pages.
  *
  * It draws nothing at all when nothing has a date. Today does not grow an
  * empty box to prove a feature exists.
@@ -46,23 +44,18 @@ import HourStrokes from '@/components/HourStrokes';
 export function ComingPanel({
   tasks,
   courses,
-  sessions,
   onOpen,
 }: {
   tasks: Task[];
   courses: Course[];
-  sessions: Session[];
   onOpen?: (task: Task) => void;
 }) {
   const today = isoDate();
   const coming = useMemo(() => comingUp(tasks, courses, today), [tasks, courses, today]);
   const backlog = useMemo(() => readingBacklog(tasks), [tasks]);
   const pages = useMemo(() => backlogPages(tasks), [tasks]);
-  const { notes } = useNotes();
-  const pace = useMemo(() => readingRateDetail(tasks, sessions, notes), [tasks, sessions, notes]);
-  const rate = pace.pagesPerHour;
-  // A reading with no page count cannot be turned into hours, so it is named
-  // rather than quietly left out of the sum.
+  // A reading with no page count is named rather than quietly left out of
+  // the sum.
   const unpaged = backlog.filter((t) => !t.pages).length;
   const paged = backlog.length - unpaged;
 
@@ -132,9 +125,7 @@ export function ComingPanel({
             coming.length > 0 ? 'mt-3.5 border-t border-line-soft pt-3.5' : 'mt-3'
           }`}
         >
-          {pages} pages left to read in {paged} {paged === 1 ? 'reading' : 'readings'}, about{' '}
-          {formatHM(Math.round((pages / rate) * 3600))}
-          {pace.measured ? ' at your speed' : ''}.
+          {pages} pages left to read in {paged} {paged === 1 ? 'reading' : 'readings'}.
           {unpaged > 0 && <> {unpaged} more {unpaged === 1 ? 'has' : 'have'} no page count.</>}
         </p>
       )}

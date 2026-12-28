@@ -9,7 +9,6 @@ import PageShell from '@/components/PageShell';
 import { useNotice } from '@/components/Notice';
 import SwipeRow from '@/components/SwipeRow';
 import PageLoading from '@/components/PageLoading';
-import SavePicture from '@/components/SavePicture';
 import Heatmap from '@/components/Heatmap';
 import GradeWeighting from '@/components/term/GradeWeighting';
 import type { Course, Session, Task } from '@/lib/data';
@@ -106,10 +105,6 @@ export default function StatsPage() {
   const [against, setAgainst] = useState<PaceAgainst>('last');
   const [prefs] = usePreferences();
   const [deletedSession, setDeletedSession] = useState<Session | null>(null);
-  /* A past sitting's picture, painted again from its record. Only for a
-     sitting that kept its stretches and was ended by the reader: the same
-     rule as the recap. */
-  const [pictureOf, setPictureOf] = useState<{ session: Session; color: string } | null>(null);
   const undoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -608,15 +603,6 @@ export default function StatsPage() {
                       session={entry.session}
                       course={entry.course}
                       onDelete={deleteSession}
-                      onPicture={
-                        entry.session.segments?.length && !entry.session.recovery
-                          ? () =>
-                              setPictureOf({
-                                session: entry.session,
-                                color: entry.course?.color ?? '#A8B89B',
-                              })
-                          : undefined
-                      }
                     />
                   ) : entry.kind === 'tasks-added' ? (
                     <AddedLine key={entry.id} count={entry.count} />
@@ -631,24 +617,6 @@ export default function StatsPage() {
       </section>
         </>
       )}
-
-      <SavePicture
-        open={pictureOf != null}
-        onClose={() => setPictureOf(null)}
-        initial="sitting"
-        sitting={
-          pictureOf
-            ? {
-                courseId: pictureOf.session.courseId,
-                color: pictureOf.color,
-                segments: pictureOf.session.segments ?? [],
-                tzOffset: new Date().getTimezoneOffset(),
-              }
-            : null
-        }
-        night={prefs.darkMode}
-        name={`akada-session-${pictureOf?.session.date ?? 'past'}`}
-      />
 
       {deletedSession && (
         <div
@@ -784,13 +752,10 @@ function SessionEntry({
   session,
   course,
   onDelete,
-  onPicture,
 }: {
   session: Session;
   course?: Course;
   onDelete: (id: string) => void;
-  /** Paint this sitting as a picture, when it can be. */
-  onPicture?: () => void;
 }) {
   return (
     <SwipeRow
@@ -813,8 +778,8 @@ function SessionEntry({
           <p className="eyebrow m-0 !text-ink-soft">
             {course?.code || 'Session'}
           </p>
-          {/* Figures first, then the name and the note, then the two small
-              buttons: on a phone the figures share the code's line, so the
+          {/* Figures first, then the name and the note, then the delete
+              button: on a phone the figures share the code's line, so the
               words keep the row's width. */}
           <div className="flex shrink-0 items-center gap-1.5 md:row-span-2 md:h-7 md:self-start">
             {/* A practice paper's score, when the sitting had one: quieter
@@ -842,20 +807,6 @@ function SessionEntry({
             )}
           </div>
           <div className="-my-2 flex shrink-0 items-start md:my-0 md:col-start-3 md:row-start-1 md:row-span-2 md:gap-1.5 md:self-start">
-            {onPicture && (
-              <button
-                type="button"
-                onClick={onPicture}
-                aria-label="Save the picture of this session"
-                title="Keep the picture"
-                className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
-              >
-                <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="4" y="3.5" width="16" height="17" rx="2" />
-                  <path d="M4 15.5l4.5-4 3.5 3 3-2.5 5 4.5" />
-                </svg>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => onDelete(session.id)}

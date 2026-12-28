@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Course, Session, Task } from '@/lib/data/types';
-import { readingRateDetail } from '@/lib/derive';
 import { readHabits } from '@/lib/progression/habits';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { shiftDate } from '@/lib/student-day';
@@ -274,11 +273,9 @@ async function todayReads(tables: Record<string, Row[]>, today: string) {
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const reading = readUpNext({ today, courses, tasks, sessions: logged });
   const habits = readHabits(courses, logged, tasks);
-  const detail = readingRateDetail(tasks, logged);
   const minutes = (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>) =>
     sizeSession(c, {
       habits,
-      pace: { pagesPerHour: detail.pagesPerHour, measured: detail.measured },
       tonight: null,
       lastUsedMinutes: null,
       returning: reading.returning,

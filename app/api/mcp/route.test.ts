@@ -1170,8 +1170,8 @@ test('reorder_tasks puts the named tasks first and keeps the rest in the order t
   const db = arrangeable();
   const output = (await reorderTasks(TOKEN, { course_id: COURSE_ID, task_ids: [T3] }, fakeSupabase(db, ARRANGED_SCHEMA))) as Reply;
   assert.equal(output.isError, undefined, output.content[0].text);
-  assert.deepEqual(placed(db), ['Read ch. 4', 'Midterm prep', 'Problem set']);
-  assert.deepEqual((output.structuredContent!.tasks as Row[]).map((t) => t.title), ['Read ch. 4', 'Midterm prep', 'Problem set']);
+  assert.deepEqual(placed(db), ['Read ch. 4', 'Problem set', 'Midterm prep']);
+  assert.deepEqual((output.structuredContent!.tasks as Row[]).map((t) => t.title), ['Read ch. 4', 'Problem set', 'Midterm prep']);
   assert.equal(db.tasks.find((t) => t.id === T_DONE)!.sort_order, undefined);
   assert.equal(db.tasks.find((t) => t.id === T_OTHER)!.sort_order, undefined);
 

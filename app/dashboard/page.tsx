@@ -729,7 +729,6 @@ function DashboardPageContent() {
               <ComingPanel
                 tasks={tasks}
                 courses={courses}
-                sessions={sessions}
                 onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
               />
               {tasks.length > 0 && (
