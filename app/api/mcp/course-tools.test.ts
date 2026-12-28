@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shiftDate } from '@/lib/student-day';
 import { nextTerm, upcomingTerms } from '@/lib/terms';
-import { AddCoursesInput, UpdateCourseInput, addCoursesTool, updateCourseTool } from './course-tools';
+import { AddCoursesInput, UpdateCourseInput, addCoursesTool, deleteCourseTool, updateCourseTool } from './course-tools';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -318,4 +318,59 @@ test('update_course refuses no change, a code already there, and a course that i
   db.tables.courses[0].user_id = ME;
   await update(db, { course_id: id(0), code: 'MATH101' });
   assert.equal(db.tables.courses[0].code, 'MATH101');
+});
+
+/* delete_course */
+
+const drop = async (db: unknown, course_id: string) => (await deleteCourseTool(token, { course_id }, db as never)) as Reply;
+
+test('delete_course takes a course with nothing logged in it, and its tasks', async () => {
+  const tables = withIds(onTerm(current.label, current, ['MATH 101', 'CS 200']));
+  tables.courses[0].assessments = [{ id: 'a', label: 'Final', weight: 100, score: null, outOf: 100 }];
+  tables.tasks = [{ id: 'k1', user_id: ME, course_id: id(0) }, { id: 'k2', user_id: ME, course_id: id(1) }];
+  const db = fakeDb(tables);
+  const reply = await drop(db, id(0));
+  assert.equal(text(reply), JSON.stringify(reply.structuredContent));
+  assert.equal(reply.structuredContent?.message, 'Deleted MATH 101 and its 1 task.');
+  assert.deepEqual(db.tables.courses.map((c) => c.code), ['CS 200']);
+  assert.deepEqual(db.tables.tasks.map((t) => t.id), ['k2']);
+  // One statement, so there is no halfway.
+  assert.deepEqual(db.writes, ['courses.delete']);
+});
+
+test('delete_course keeps a course with hours or marks, and says what would go', async () => {
+  const tables = withIds(onTerm(current.label, current, ['SS 330']));
+  tables.sessions = [3600 * 20, 3600 * 6].map((duration_seconds, i) => ({ id: `s${i}`, user_id: ME, course_id: id(0), duration_seconds }));
+  tables.tasks = [{ id: 'k1', user_id: ME, course_id: id(0) }, { id: 'k2', user_id: ME, course_id: id(0) }];
+  const db = fakeDb(tables);
+  const reply = await drop(db, id(0));
+  assert.equal(reply.isError, true);
+  assert.equal(
+    text(reply),
+    'Nothing was deleted. SS 330 still has 26 hours logged in 2 sessions, 2 tasks, and all of it would go with the course. The student can remove it in Akada: Settings, Courses.',
+  );
+
+  tables.sessions = [];
+  tables.courses[0].assessments = [{ id: 'a', label: 'Quiz 1', weight: 10, score: 0, outOf: 10 }];
+  // A zero is a mark.
+  assert.match(text(await drop(db, id(0))), /still has 1 mark, 2 tasks/);
+
+  tables.courses[0].assessments = [];
+  const now = new Date().toISOString();
+  tables.user_settings[0].live_sitting = { id: 'l', course_id: id(0), date: today, phase: 'focus', running: true, written_at: now, started_at: now, focus_seconds: 600, break_seconds: 0, segments: [] };
+  const live = await drop(db, id(0));
+  assert.match(text(live), /Nothing was deleted\. The timer in Akada is on SS 330/);
+  assert.deepEqual(db.writes, []);
+  assert.equal(db.tables.courses.length, 1);
+});
+
+test('delete_course that fails, or cannot check, leaves everything there', async () => {
+  const tables = withIds(onTerm(current.label, current));
+  tables.tasks = [{ id: 'k1', user_id: ME, course_id: id(0) }];
+  const db = fakeDb(tables, { fail: { 'courses.delete': { code: '57014', message: 'timeout' } } });
+  assert.match(text(await drop(db, id(0))), /could not delete that course\. Nothing was deleted\./);
+  assert.equal(tables.courses.length + tables.tasks.length, 2);
+  tables.courses[0].user_id = 'user-2';
+  assert.equal((await drop(fakeDb(tables), id(0))).isError, true);
+  assert.equal(tables.courses.length, 1);
 });

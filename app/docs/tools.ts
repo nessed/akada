@@ -23,7 +23,7 @@ export const GROUPS: { id: string; title: string; tools: Tool[] }[] = [
       { name: 'reorder_courses', access: 'Changes', does: 'Changes the order your courses sit in on the dashboard.' },
       { name: 'reorder_tasks', access: 'Changes', does: 'Changes the order one course’s open tasks sit in.' },
       { name: 'delete_tasks', access: 'Deletes', does: 'Permanently deletes tasks, for duplicates and mistakes.' },
-      { name: 'delete_course', access: 'Deletes', does: 'Permanently deletes a course with its tasks and sessions.' },
+      { name: 'delete_course', access: 'Deletes', does: 'Permanently deletes a course and its tasks, only while no hours or marks are in it. After that you remove it yourself in Settings, Courses.' },
     ],
   },
   {

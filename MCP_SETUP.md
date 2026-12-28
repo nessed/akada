@@ -99,7 +99,7 @@ The connector provides tools for interacting with courses and tasks in your acti
 - `set_grading_scheme`: Propose how a course is marked, read off its outline.
 - `record_grade`: Write marks that came back into a course's accepted scheme.
 - `get_grade_projection`: Work out the floor, the ceiling, and what the rest needs to reach a target.
-- `delete_course`: Permanently delete a course and its associated tasks and sessions.
+- `delete_course`: Permanently delete a course and its tasks, only while it has no study sessions or marks.
 - `get_recall`: Read what the student is keeping for recall, what is due, and how each thing has gone.
 - `record_recall`: Record how a recall went (clear, hazy or gone) after quizzing the student.
 - `keep_for_recall`: Keep concepts, lines or a task's ticked steps to be recalled at widening gaps.
@@ -601,31 +601,20 @@ come off the pieces still to come.
 
 ### 9. `delete_course`
 - **Title**: Delete an Akada course
-- **Description**: Permanently delete a course from the student's active Akada semester by its `course_id`. Also removes all associated tasks and study sessions.
 - **Annotations**: `destructiveHint: true`
-- **Parameters**:
-  - `course_id` (`string`, UUID): Target course ID to delete.
-- **Output**: Structured confirmation of the deletion:
-  ```json
-  {
-    "deleted": true,
-    "course": {
-      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-      "code": "CS 101",
-      "name": "Intro to Computer Science"
-    },
-    "message": "Deleted course CS 101 (Intro to Computer Science) and all associated tasks and study sessions."
-  }
-  ```
+- **Parameters**: `course_id` (UUID), a course in the active semester.
+- **Output**: `deleted: true`, the `course` (`id`, `code`, `name`) and a `message` saying how many tasks went with it.
 
-#### Safety Considerations & Claude Interaction
-- **Destructive Deletion**: Deleting a course cascades to permanently remove all tasks and logged study sessions attached to that course.
-- **Permission & Destructive Hint**: The tool specifies `{ destructiveHint: true }`. In Claude's connector permissions UI, users can mark this tool as **Needs approval** so Claude will never delete without explicit approval.
-- **Semester & Ownership Isolation**: Operations are strictly authenticated against the user token and locked to the user's `active_semester_id`.
-- **Interaction Pattern**:
-  1. Claude first executes `find_course` to verify the exact course and retrieve its UUID.
-  2. If the user asks to remove a course, Claude must confirm with the user before calling `delete_course`, explicitly mentioning the course code, name, and that tasks and study sessions will also be erased.
-  3. Upon confirmation, Claude calls `delete_course` with the course UUID.
+It deletes a course only while there is nothing in it that cannot be put back.
+With study sessions or marks logged, or with the timer running on it, nothing
+is deleted: the reply says how many hours, marks and tasks would go and that
+the student can remove it in Settings, Courses. Asked to "remove it", Claude
+used to wipe the course and its hours without saying they were there, and the
+approval prompt does not show them either.
+
+The delete is one statement on the course row. Tasks, weak points and recall
+cascade from it in the database, so a failure leaves everything as it was;
+notes and quizzes stay, unfiled.
 
 ### 10. `get_tasks` filters
 `get_tasks` takes, beside `course_id` and `include_completed`:

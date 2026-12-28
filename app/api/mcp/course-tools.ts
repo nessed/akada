@@ -16,7 +16,9 @@ import {
   cleanCredits,
   cleanDisplayName,
   isIsoDate,
+  sanitizeAssessments,
 } from '@/lib/planner-safety';
+import { readLiveSitting } from '@/lib/live-sitting';
 import { studentDay } from '@/lib/student-day';
 import { isElsewhere, planTerm, type StoredTerm } from '@/lib/term-plan';
 import { PASTEL_PALETTE, seasonLabel } from '@/lib/utils';
@@ -392,6 +394,86 @@ export async function updateCourseTool(
   }
 }
 
+/* ── Deleting a course ────────────────────────────────────────────────── */
+
+export const DeleteCourseInput = z.object({ course_id: z.string().uuid() });
+
+const DELETE_COURSE_DESCRIPTION =
+  'Permanently delete a course the student asked to have removed, with its tasks, weak points and recall. It goes only while it has no study sessions or marks in it. After that nothing is deleted, and the reply says what would go and where the student can remove it in Akada.';
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+function timeLogged(seconds: number) {
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? count(minutes, 'minute') : count(Math.round(minutes / 6) / 10, 'hour');
+}
+
+/**
+ * A course with nothing recorded in it, one added by mistake or dropped in
+ * the first week, can go from a chat. One with hours or marks cannot: they
+ * are the one thing here nobody can put back, and the prompt Claude shows
+ * before a delete does not say how many there are.
+ *
+ * One statement does it. The tasks and everything else filed under a course
+ * cascade from its row, so a delete that fails has deleted nothing.
+ */
+export async function deleteCourseTool(
+  token: AuthenticatedToken,
+  { course_id }: z.infer<typeof DeleteCourseInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  const failed = (step: string, error: QueryFailure, message: string) =>
+    queryFailed('delete_course', step, error, `${message} Nothing was deleted.`);
+  try {
+    const term = await termCourses('delete_course', token, supabase);
+    if (!term.ok) return term.error;
+    const row = term.courses.find((course) => course.id === course_id);
+    if (!row) return toolError(COURSE_NOT_IN_TERM);
+    const code = String(row.code ?? '');
+
+    const [sessions, tasks] = await Promise.all([
+      supabase.from('sessions').select('duration_seconds').eq('user_id', token.userId).eq('course_id', course_id),
+      supabase.from('tasks').select('id').eq('user_id', token.userId).eq('course_id', course_id),
+    ]);
+    if (sessions.error) return failed('sessions read', sessions.error, 'Akada could not check what is logged on that course.');
+    if (tasks.error) return failed('tasks read', tasks.error, 'Akada could not check that course’s tasks.');
+
+    const sittings = (sessions.data ?? []) as { duration_seconds?: number | null }[];
+    const marks = sanitizeAssessments(row.assessments).filter((piece) => piece.score !== null).length;
+    const taskCount = (tasks.data ?? []).length;
+    const inApp = 'The student can remove it in Akada: Settings, Courses.';
+    if (sittings.length > 0 || marks > 0) {
+      const seconds = sittings.reduce((sum, sitting) => sum + Number(sitting.duration_seconds ?? 0), 0);
+      const going = [
+        sittings.length > 0 && `${timeLogged(seconds)} logged in ${count(sittings.length, 'session')}`,
+        marks > 0 && count(marks, 'mark'),
+        taskCount > 0 && count(taskCount, 'task'),
+      ].filter(Boolean);
+      return toolError(`Nothing was deleted. ${code} still has ${going.join(', ')}, and all of it would go with the course. ${inApp}`);
+    }
+    // Settings refuses this one too: the sitting would have nowhere to be logged.
+    if (readLiveSitting(term.settings.liveSitting, Date.now())?.course_id === course_id) {
+      return toolError(`Nothing was deleted. The timer in Akada is on ${code}, and that sitting would be lost. ${inApp}`);
+    }
+
+    const { data, error } = await supabase
+      .from('courses')
+      .delete()
+      .eq('id', course_id)
+      .eq('user_id', token.userId)
+      .select('id');
+    if (error) return failed('course delete', error, 'Akada could not delete that course.');
+    if ((data ?? []).length === 0) return toolError(COURSE_NOT_IN_TERM);
+    return result({
+      deleted: true,
+      course: { id: course_id, code, name: String(row.name ?? '') },
+      message: `Deleted ${code}${taskCount > 0 ? ` and its ${count(taskCount, 'task')}` : ''}.`,
+    });
+  } catch (cause) {
+    return toolCrashed('delete_course', cause);
+  }
+}
+
 /* ── Registration ─────────────────────────────────────────────────────── */
 
 export function registerCourseTools(server: McpServer, token: AuthenticatedToken) {
@@ -414,5 +496,15 @@ export function registerCourseTools(server: McpServer, token: AuthenticatedToken
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     async (input) => updateCourseTool(token, input),
+  );
+  server.registerTool(
+    'delete_course',
+    {
+      title: 'Delete an Akada course',
+      description: DELETE_COURSE_DESCRIPTION,
+      inputSchema: DeleteCourseInput,
+      annotations: { destructiveHint: true },
+    },
+    async (input) => deleteCourseTool(token, input),
   );
 }
