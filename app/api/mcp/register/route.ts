@@ -5,6 +5,11 @@ import { registerMcpClient } from '@/lib/mcp-auth';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+// Claude registers one callback and ChatGPT two. The whole list is sealed into
+// client_id and sent back, so an open-ended one made a small request answer
+// with megabytes.
+const MAX_REDIRECT_URIS = 10;
+
 export async function POST(request: NextRequest) {
   let body: { redirect_uris?: unknown; client_name?: unknown };
   try {
@@ -16,6 +21,9 @@ export async function POST(request: NextRequest) {
   const redirectUris = Array.isArray(body.redirect_uris)
     ? body.redirect_uris.filter((uri): uri is string => typeof uri === 'string')
     : [];
+  if (redirectUris.length > MAX_REDIRECT_URIS) {
+    return oauthError('invalid_redirect_uri', `Register at most ${MAX_REDIRECT_URIS} callback URLs.`);
+  }
   const names = redirectUris.map(matchKnownCallback);
   const clientName = redirectUris.length > 0 && names.every((name) => name && name === names[0]) ? names[0] : null;
   if (!clientName) {

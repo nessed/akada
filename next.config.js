@@ -33,10 +33,15 @@ const connectSrc = ["'self'", supabaseOrigin, supabaseOrigin.replace(/^https:/, 
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
+  // No onclick= or onerror= written in markup, which 'unsafe-inline' alone
+  // would allow. React never writes one, and it is what injected HTML uses.
+  "script-src-attr 'none'",
   // React writes inline style attributes, and next/font injects a <style> tag.
   "style-src 'self' 'unsafe-inline'",
-  // Avatars may be https: URLs or base64 data: URLs.
-  "img-src 'self' data: https:",
+  // No other site: a picture's address is enough to carry a student's data
+  // out, and a note's text can come from anywhere. Avatars are data: URLs or
+  // files of ours, and notes show a picture as a link.
+  "img-src 'self' data:",
   "font-src 'self' data:",
   `connect-src ${connectSrc}`,
   "media-src 'self'",

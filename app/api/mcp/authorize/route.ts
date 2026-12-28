@@ -4,6 +4,7 @@ import {
   checkResource,
   hasAllowedScopes,
   htmlEscape,
+  isAuthOutage,
   mcpSupabase,
   mcpUrl,
   oauthError,
@@ -13,6 +14,8 @@ import { WRITE_SCOPE } from '../scopes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const CHECK_FAILED = 'Akada could not check your password just now. Wait a minute and try again.';
 
 type AuthorizationParams = {
   clientId: string;
@@ -188,6 +191,12 @@ export async function POST(request: NextRequest) {
     return oauthError('invalid_request', 'Your Akada account has no email address to confirm.');
   }
   const connector = await mcpSupabase().auth.signInWithPassword({ email: auth.user.email, password });
+  // A right password must not be called wrong because Supabase was busy: every
+  // connection signs in from this server, so they share one rate limit.
+  if (connector.error && isAuthOutage(connector.error)) {
+    console.error('[mcp:authorize] supabase could not check the password', connector.error.status, connector.error.message);
+    return oauthError('temporarily_unavailable', CHECK_FAILED, 503);
+  }
   if (connector.error || !connector.data.session || connector.data.user?.id !== auth.user.id) {
     return oauthError('access_denied', 'That password does not match your Akada account.', 401);
   }
@@ -219,5 +228,7 @@ export async function POST(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   }
-  return withCookies(NextResponse.redirect(redirect), auth.pendingCookies);
+  // 303, so the browser goes there with a GET. The default, 307, sends the
+  // form again, password and all, to the assistant's site.
+  return withCookies(NextResponse.redirect(redirect, 303), auth.pendingCookies);
 }
