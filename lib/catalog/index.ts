@@ -19,8 +19,9 @@ export type { CatalogCourse, CatalogSection } from './types';
  * suggestion still gets a normal course, so the picker never becomes a
  * required step.
  *
- * Splits a leading catalog-style code off the front:
+ * Splits a catalog-style code off the front, or off the end:
  *   "CS 200 Programming Fundamentals" -> { code: "CS 200", name: "Programming…" }
+ *   "Statistics MT2005"               -> { code: "MT 2005", name: "Statistics" }
  *   "CS200"                           -> { code: "CS 200", name: "" }
  *   "Organic Chemistry"               -> { code: "",        name: "Organic Chemistry" }
  * A missing name is the one thing the UI asks for; a missing code is derived
@@ -34,6 +35,14 @@ export function parseCourseInput(raw: string): { code: string; name: string } {
   if (match) {
     const [, subject, number, rest] = match;
     return { code: `${subject.toUpperCase()} ${number.toUpperCase()}`, name: rest.trim() };
+  }
+
+  // Stricter at the end, where "World War 2" and "India, 1857 to 1947" are
+  // names: three digits, and joined up or in capitals.
+  const last = text.match(/^(.*\S)\s+\(?([A-Za-z]{2,6})\s*-?\s*(\d{3,4}[A-Za-z]?)\)?$/);
+  if (last && (last[2] === last[2].toUpperCase() || /[A-Za-z]\d+[A-Za-z]?\)?$/.test(text))) {
+    const [, rest, subject, number] = last;
+    return { code: `${subject.toUpperCase()} ${number.toUpperCase()}`, name: rest.replace(/[\s,:(-]+$/, '') };
   }
 
   return { code: '', name: text };

@@ -432,9 +432,9 @@ function CoursesStep({
           Your courses
         </h2>
         <p className="mt-2 font-serif text-[15px] text-ink-soft leading-[1.55]">
-          Type a course code or name, then choose your section. If you do not know your section
-          yet, press Add. If your course is not in the list, type its code and name, then press
-          Add.
+          At LUMS, search for your course and choose your section. If you do not know your
+          section yet, press Add. At another university, type the code and the name of your
+          course, then press Add.
         </p>
       </div>
 
@@ -626,7 +626,7 @@ function SemesterStep({
           {semesters[0] && semesters[0].start > isoDate()
             ? 'We picked the next one for you.'
             : 'We picked the one that is on now.'}{' '}
-          If your university has different dates, press Other dates.
+          These are the LUMS dates. At another university, press Other dates.
         </p>
       </div>
 
