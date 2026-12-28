@@ -100,7 +100,7 @@ export default function DayEndPicker({
                   tabIndex={selected ? 0 : -1}
                   aria-label={hour === 0 ? 'Midnight' : `${hour}am`}
                   onClick={() => pick(hour)}
-                  className="group relative flex-1 bg-transparent pb-1 pt-2"
+                  className="tap-off group relative flex-1 bg-transparent pb-1 pt-2"
                 >
                   <span
                     aria-hidden

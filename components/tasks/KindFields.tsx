@@ -88,8 +88,7 @@ export default function KindFields({
   compact?: boolean;
 }) {
   const kind = draft.kindFor(title);
-  const h = compact ? 'h-9' : 'h-11';
-  const inner = compact ? 'h-7' : 'h-9';
+  const h = compact ? 'h-9 touch:h-11' : 'h-11';
   const field = `flex ${h} shrink-0 items-center gap-1 rounded-[10px] border border-line bg-paper px-3`;
 
   return (
@@ -97,7 +96,7 @@ export default function KindFields({
       <div
         role="radiogroup"
         aria-label="What this is"
-        className={`flex ${h} min-w-[216px] flex-1 items-center rounded-[10px] border border-line bg-paper p-1`}
+        className={`flex ${h} min-w-[180px] flex-1 items-center rounded-[10px] border border-line bg-paper`}
       >
         {KINDS.map((option) => (
           <button
@@ -106,11 +105,16 @@ export default function KindFields({
             role="radio"
             aria-checked={kind === option.v}
             onClick={() => draft.setKind(option.v)}
-            className={`${inner} flex-1 rounded-[7px] text-[13px] transition-colors ${
-              kind === option.v ? 'bg-bg-tint font-medium text-ink' : 'bg-transparent text-muted hover:text-ink'
-            }`}
+            // The whole height of the box is the press; the tint sits inside it.
+            className="group/kind h-full flex-1 bg-transparent p-1"
           >
-            {option.l}
+            <span
+              className={`flex h-full items-center justify-center rounded-[7px] text-[13px] transition-colors ${
+                kind === option.v ? 'bg-bg-tint font-medium text-ink' : 'text-muted group-hover/kind:text-ink'
+              }`}
+            >
+              {option.l}
+            </span>
           </button>
         ))}
       </div>

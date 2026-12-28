@@ -721,3 +721,30 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 /* The highlighter's marks, painted by the browser under the ink. */
 .notes ::highlight(akada-pen),
 .notes ::highlight(akada-pen-live) { background-color: var(--highlight-yellow); color: inherit; }
+
+/* A finger's sizes. The chips, tabs and tools above are drawn for a cursor;
+   on touch each takes 44px and the gap that keeps a press on the one meant. */
+:root[data-input='touch'] .notes :is(.btn, .mark, .choice, .tab, .insert, .nf-leave, .nf-tool, .nf-clock, .study-actions .btn) { height: 44px; }
+:root[data-input='touch'] .notes :is(.btn-icon, .nf-tool, .mark, .tab, .choice) { min-width: 44px; }
+:root[data-input='touch'] .notes :is(.shelf-row .row-tool) { width: 44px; height: 44px; }
+:root[data-input='touch'] .notes :is(.marks, .choice-row, .tabs, .inserts) { gap: 8px; }
+:root[data-input='touch'] .notes .study-row { min-height: 48px; }
+:root[data-input='touch'] .notes .search input { height: 44px; }
+:root[data-input='touch'] .notes .toc-link { padding: 11px 0; }
+:root[data-input='touch'] .notes .toc-link.level-3 { padding-left: 14px; }
+:root[data-input='touch'] .notes .quiz-options { gap: 8px; }
+:root[data-input='touch'] .notes .quiz-option { min-height: 44px; }
+:root[data-input='touch'] .notes .quiz-flag { margin-top: 18px; }
+:root[data-input='touch'] .notes .nf-size .nf-tool { min-width: 40px; }
+/* The parts to insert are one line that slides, or they fill a small screen
+   before the note has a word in it. */
+@media (max-width: 767px) {
+  :root[data-input='touch'] .notes .inserts { flex-wrap: nowrap; overflow-x: auto; margin-inline: -22px; padding-inline: 22px; scrollbar-width: none; }
+  :root[data-input='touch'] .notes .insert { flex: none; }
+}
+:root[data-input='touch'] .notes .btn-icon { width: 44px; }
+/* Eight tools over a note keep to one line on a phone, sharing its width. */
+@media (max-width: 767px) {
+  :root[data-input='touch'] .notes .page-head .actions > :is(.btn-icon, div:has(> .btn-icon)) { min-width: 0; width: auto; flex: 1 1 36px; }
+  :root[data-input='touch'] .notes .page-head .actions > div > .btn-icon { min-width: 0; width: 100%; }
+}

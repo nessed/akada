@@ -83,7 +83,7 @@ export default function WaitingForMail() {
       )}
       <Link
         href="/auth?mode=signup"
-        className="mt-2 py-2 text-[13px] text-muted transition-colors hover:text-ink"
+        className="tap mt-2 py-2 text-[13px] text-muted transition-colors hover:text-ink"
       >
         Wrong address? Start again
       </Link>

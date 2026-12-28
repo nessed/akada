@@ -580,7 +580,7 @@ export function WeekHours({
       ) : resting ? null : (
         <Link
           href="/settings#courses"
-          className="mt-3 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
+          className="tap mt-3 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           Give your courses a weekly goal →
         </Link>
@@ -629,7 +629,7 @@ export function CourseLine({
         <p className="eyebrow m-0 text-ink-soft">Your courses this week</p>
         <Link
           href="/courses"
-          className="text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
+          className="tap text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
         >
           all courses →
         </Link>

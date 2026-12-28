@@ -118,6 +118,7 @@ export default function Heatmap({ sessions, accent, weeks = 13, hideWeekends }: 
                   <button
                     key={d}
                     type="button"
+                    className="tap-off"
                     aria-label={`${cell.iso} · ${formatHM(cell.sec)}`}
                     onClick={() => setReading({ iso: cell.iso, sec: cell.sec })}
                     style={{

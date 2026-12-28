@@ -426,7 +426,7 @@ export default function StatsPage() {
       {courses.length > 1 && (
         <div className="mb-[var(--density-gap)] flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
           <span className="text-[13px] text-muted">Show</span>
-          <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
+          <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1 touch:gap-y-4">
             <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} label="All courses" />
             {courses.map((c) => (
               <FilterChip

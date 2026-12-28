@@ -113,8 +113,8 @@ export default function DatePicker({
         aria-expanded={open}
         className={`flex w-full items-center justify-between gap-2 border border-line bg-bg-tint text-left text-ink-soft outline-none transition-colors hover:border-line-strong focus:border-primary ${
           compact
-            ? 'rounded-md px-2.5 py-1.5 text-[11px]'
-            : 'rounded-lg px-3 py-2.5 text-xs'
+            ? 'rounded-md px-2.5 py-1.5 text-[11px] touch:min-h-[44px] touch:text-[13px]'
+            : 'rounded-lg px-3 py-2.5 text-xs touch:min-h-[44px] touch:text-[13px]'
         }`}
       >
         <span className={value ? 'text-ink-soft' : 'text-muted'}>

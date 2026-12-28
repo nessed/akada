@@ -48,7 +48,7 @@ export default async function CheckEmailPage({
           </p>
           <Link
             href="/auth"
-            className="mt-9 text-[13px] text-muted transition-colors hover:text-ink"
+            className="tap mt-9 text-[13px] text-muted transition-colors hover:text-ink"
           >
             Back to sign in
           </Link>

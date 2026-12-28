@@ -772,11 +772,17 @@ function TasksPageContent() {
     draftKind.reset();
   }
 
+  /** A form that opens past the foot of a small screen comes up to be seen. */
+  const bringDraftIn = useCallback((form: HTMLDivElement | null) => {
+    form?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
   /** The inline draft, wherever it was asked for. */
   function renderDraft(courseId: string) {
     return (
       <div
-        className="animate-fade-in rounded-[10px] bg-paper px-3 py-2.5"
+        ref={bringDraftIn}
+        className="scroll-mb-4 animate-fade-in rounded-[10px] bg-paper px-3 py-2.5"
         style={{ border: `1px solid ${courses.find((c) => c.id === courseId)?.color ?? 'var(--line)'}` }}
       >
         <input
@@ -797,7 +803,7 @@ function TasksPageContent() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <SelectField
-            className="w-[180px]"
+            className="min-w-[180px] flex-1 md:w-[180px] md:flex-none"
             ariaLabel="Course"
             value={courseId}
             onChange={setAddingFor}
@@ -831,21 +837,23 @@ function TasksPageContent() {
               !! High
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => setAddingFor(null)}
-            className="ml-auto bg-transparent px-1 text-[13px] text-muted hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={savingTask}
-            onClick={() => commitDraft(courseId)}
-            className="hand-underline bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-40"
-          >
-            {savingTask ? 'Adding' : 'Add'}
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAddingFor(null)}
+              className="h-9 rounded-[10px] bg-transparent px-3 text-[13px] text-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingTask}
+              onClick={() => commitDraft(courseId)}
+              className="h-9 rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast disabled:opacity-40"
+            >
+              {savingTask ? 'Adding' : 'Add'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1529,7 +1537,7 @@ function TasksPageContent() {
                 <button
                   type="button"
                   onClick={() => copyBeforeReading(viewingTask)}
-                                    className="hand-underline mt-3 bg-transparent px-0.5 font-serif text-[13px] text-ink"
+                                    className="hand-underline mt-3 touch:my-3 bg-transparent px-0.5 font-serif text-[13px] text-ink"
                 >
                   Questions before you read
                 </button>
@@ -1665,7 +1673,7 @@ function TasksPageContent() {
                   Skip takes it off the list without claiming it was, so
                   nothing that counts finished work ever counts it; a finished
                   or skipped task can be put back. */}
-              <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-serif text-[13.5px]">
+              <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-serif text-[13.5px] touch:mt-6 touch:gap-y-6">
                 {viewingTask.completed ? (
                   <button
                     type="button"

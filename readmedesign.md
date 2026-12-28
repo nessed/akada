@@ -141,7 +141,7 @@ Scales the desktop screens are built on: type 11 / 12 / 13 / 13.5 / 14 /
 17 / 20 / 28 / 36, plus half-steps at 9.5 / 10.5 / 11.5 where mono labels needed
 them back; space 4 / 8 / 12 / 16 / 24 / 32 / 48; radii 4 for marks, 10 for
 fields and buttons, 14 for the few things that still float (popovers,
-sheets). Hit targets are 40px and a task row is 48px.
+sheets). Hit targets are 40px, 44px under a finger, and a task row is 48px.
 
 ### Layout: the rail and the sheet
 The app is one design read at two widths.
@@ -326,10 +326,18 @@ knows a finger is on it.
   does not keep a hover tint that reads as picked. A new `:hover` rule in
   plain CSS takes the same prefix. Hover done in script checks
   `pointerType === 'mouse'`; the rail's name tips do too.
-- **Targets grow to a finger.** Under touch, rail rows go from 40px to 44px,
-  and the handful of 28 to 36px buttons (date picker arrows, a session's
-  delete, the grade dash, Undo, recall and weak-point actions, the notes row
-  tools) come up to 40px with `touch:h-10` and its kin.
+- **Targets grow to a finger.** Under touch nothing pressed is under 44px, and
+  two rules in `globals.css` see to it, so a control does not carry a class for
+  it. A button given `h-7` to `h-10` grows to 44px where it stands. A button or
+  a `.hand-underline` link that is only its words keeps its looks and takes a
+  press 44px square around them; a plain link asks for the same with `.tap`.
+  Because that press reaches past the words, two of them need the room between
+  them: space them out with `touch:gap`, never closer than a finger. What is
+  packed tighter by design (a day in the year's grid, a week's bar, an hour in
+  the day's strip, a grip beside a tick) says `.tap-off` and keeps its own
+  edges, or a press would open its neighbour. A grid that lays a column out by
+  a button uses `var(--tap)`, 40px under a mouse and 44px under a finger. Notes
+  keeps its own sizes at the foot of `notes.css`.
 - **The strip swipes.** From 768 to 1024 a swipe right across the rail lays
   the full rail over the page, a swipe left puts it away; the rail and its
   course list are `touch-pan-y` so the browser leaves a sideways swipe to

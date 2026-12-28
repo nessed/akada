@@ -67,7 +67,7 @@ export default function BeforeExamPanel({ tasks, courses }: { tasks: Task[]; cou
           </ol>
           <Link
             href={`/courses/${encodeURIComponent(course!.id)}`}
-            className="mt-1 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
+            className="tap mt-1 inline-block text-[12.5px] text-muted no-underline transition-colors hover:text-ink"
           >
             {open > top.length ? `All ${open} on ${course!.code} →` : `On ${course!.code} →`}
           </Link>

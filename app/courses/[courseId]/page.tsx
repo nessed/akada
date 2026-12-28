@@ -614,7 +614,7 @@ export default function CoursePage() {
                       type="button"
                       disabled={saving}
                       onClick={commitDraft}
-                      className="hand-underline ml-auto bg-transparent px-0.5 font-serif text-[13px] text-ink disabled:opacity-40"
+                      className="ml-auto h-9 rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast disabled:opacity-40"
                     >
                       {saving ? 'Adding' : 'Add'}
                     </button>
@@ -637,7 +637,7 @@ export default function CoursePage() {
 
             <Link
               href={`/tasks?course=${encodeURIComponent(course.id)}`}
-              className="mt-4 inline-block text-[13px] text-muted no-underline transition-colors hover:text-ink"
+              className="tap mt-4 inline-block text-[13px] text-muted no-underline transition-colors hover:text-ink"
             >
               See all tasks →
             </Link>
@@ -697,7 +697,7 @@ export default function CoursePage() {
             {log.length > 6 && (
               <Link
                 href="/stats"
-                className="mt-2 inline-block text-[13px] text-muted no-underline hover:text-ink"
+                className="tap mt-2 inline-block text-[13px] text-muted no-underline hover:text-ink"
               >
                 All {log.length} on Stats →
               </Link>

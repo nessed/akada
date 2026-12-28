@@ -40,11 +40,11 @@ export default function TaskNoteLine({ taskId }: { taskId: string }) {
                     : 'finished'
                   : `about ${minutes} min`}
             </span>
-            <span className="flex gap-3 font-sans text-[12.5px]">
-              <Link href={href} className="text-ink-soft hover:text-ink">
+            <span className="flex gap-3 font-sans touch:gap-5 text-[12.5px]">
+              <Link href={href} className="tap text-ink-soft hover:text-ink">
                 {started ? 'Resume' : 'Read'}
               </Link>
-              <Link href={`${href}&focus=1&from=saved`} className="text-ink-soft hover:text-ink">
+              <Link href={`${href}&focus=1&from=saved`} className="tap text-ink-soft hover:text-ink">
                 Focus
               </Link>
             </span>

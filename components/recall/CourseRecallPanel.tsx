@@ -238,7 +238,7 @@ export default function CourseRecallPanel({
               Not asked yet, because you logged no time on {waiting.length === 1 ? 'it' : 'them'}
             </p>
             {waiting.slice(0, unfolded ? undefined : FOLDED).map((task) => (
-              <div key={task.id} className="flex items-center gap-3 py-2">
+              <div key={task.id} className="flex items-center gap-3 py-2 touch:py-3.5">
                 <span className="min-w-0 flex-1 truncate font-serif text-[14px] text-ink-soft">
                   {readingPrompt(task.title)}
                 </span>

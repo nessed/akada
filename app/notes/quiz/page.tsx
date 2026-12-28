@@ -37,7 +37,7 @@ function QuizScreen() {
   return (
     <PageShell wide>
       <div className="notes quiz">
-        <Link href="/notes" className="back"><Icon name="back" size={14} />Study</Link>
+        <Link href="/notes" className="back tap"><Icon name="back" size={14} />Study</Link>
         {!available ? (
           <p className="standfirst">Quizzes are not working right now. Please try again later.</p>
         ) : !loaded ? null : !quiz ? (

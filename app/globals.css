@@ -1011,6 +1011,73 @@ input[type='date']::-webkit-calendar-picker-indicator {
   text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 8px var(--paper), 0 0 14px var(--paper);
 }
 
+/* A finger needs 44px and most of the app is drawn for a cursor at 40 or
+   less. Two rules rather than a touch: class on two hundred controls.
+
+   A control given a height by its class (h-10, touch:h-10) grows to it, so
+   what is seen is what can be pressed. A control that is only its words, or
+   an underlined link, keeps its looks and takes a press 44px square around
+   them. What is packed tighter than that by design opts out with .tap-off:
+   a day in the year's grid, a grip beside a tick. Two words set closer than
+   a finger apart would take each other's presses, so they are spaced out
+   where they are, with touch:gap. --tap is the same figure for a grid that
+   lays its columns out by the control. */
+:root {
+  --tap: 40px;
+}
+:root[data-input='touch'] {
+  --tap: 44px;
+}
+:root[data-input='touch'] :is(button, a, summary, label):is(
+    [class~='h-7'],
+    [class~='h-8'],
+    [class~='h-9'],
+    [class~='h-10']
+  ) {
+  min-height: 44px;
+}
+:root[data-input='touch'] :is(button, a):is([class~='w-7'], [class~='w-8'], [class~='w-9'], [class~='w-10']) {
+  min-width: 44px;
+}
+:where(:root[data-input='touch'] :is(button, summary, a.hand-underline, a.tap):not(.tap-off, .scrim)) {
+  position: relative;
+}
+:root[data-input='touch'] :is(button, summary, a.hand-underline, a.tap):not(.tap-off, .scrim)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+:root[data-input='touch'] :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']), select):not(.tap-off) {
+  min-height: 44px;
+}
+/* The slider's line stays 4px; the press on it is a finger tall. */
+:root[data-input='touch'] input[type='range'].pl-range {
+  height: 44px;
+  margin-top: -20px;
+  margin-bottom: -20px;
+  border-radius: 0;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 4px no-repeat;
+}
+:root[data-input='touch'] input[type='range'].pl-volume {
+  height: 44px;
+  margin-block: -8px;
+}
+/* A task's title is cut off with an ellipsis, which would cut its press off
+   too, so its press belongs to the cell around it and fills the row. */
+:root[data-input='touch'] .task-open {
+  position: static;
+}
+:root[data-input='touch'] .task-open::after {
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
 /* iOS zooms the page into any field set under 16px the moment it takes focus,
    and leaves it zoomed. Pinch-zoom stays allowed (see the viewport in
    app/layout.tsx), so the fix is the type, not the viewport: on a touch

@@ -92,7 +92,7 @@ export default function TermWeeks({
               onClick={() => setPicked(w.start)}
               aria-pressed={selected}
               aria-label={`Week ${w.n}, from ${dayLabel(w.start)}: ${formatHM(w.seconds)}`}
-              className="group relative flex h-full flex-col items-center justify-end gap-1 bg-transparent px-[2px] disabled:cursor-default"
+              className="tap-off group relative flex h-full flex-col items-center justify-end gap-1 bg-transparent px-[2px] disabled:cursor-default"
             >
               {showFigure && (
                 <span

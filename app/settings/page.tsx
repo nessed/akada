@@ -343,16 +343,18 @@ export default function SettingsPage() {
                         {dailyGoal}h
                       </span>
                     </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={12}
-                      step={1}
-                      value={dailyGoal}
-                      onChange={(e) => void saveDailyGoal(Number(e.target.value))}
-                      aria-label="Daily study goal in hours"
-                      className="pl-range mt-3 w-full"
-                    />
+                    <div className="mt-3 flex">
+                      <input
+                        type="range"
+                        min={1}
+                        max={12}
+                        step={1}
+                        value={dailyGoal}
+                        onChange={(e) => void saveDailyGoal(Number(e.target.value))}
+                        aria-label="Daily study goal in hours"
+                        className="pl-range w-full"
+                      />
+                    </div>
                   </div>
                   <DayEndPicker
                     value={prefs.dayEndingHour}
@@ -565,14 +567,14 @@ export default function SettingsPage() {
 
           {/* Not settings, so not a section: the way to the guide and the
               small print, on every section's foot. */}
-          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-muted">
-            <Link href="/guide" className="hover:text-ink">How Akada works</Link>
+          <p className="m-0 mt-12 flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-muted touch:gap-x-3 touch:gap-y-6">
+            <Link href="/guide" className="tap hover:text-ink">How Akada works</Link>
             <span aria-hidden>·</span>
-            <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link href="/privacy" className="tap hover:text-ink">Privacy</Link>
             <span aria-hidden>·</span>
-            <Link href="/terms" className="hover:text-ink">Terms</Link>
+            <Link href="/terms" className="tap hover:text-ink">Terms</Link>
             <span aria-hidden>·</span>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-ink">Contact</a>
+            <a href={`mailto:${CONTACT_EMAIL}`} className="tap hover:text-ink">Contact</a>
           </p>
         </div>
       </div>

@@ -596,7 +596,7 @@ export default function ReorderList<T>({
                   aria-keyshortcuts="ArrowUp ArrowDown"
                   title="Drag, or press the up and down arrow keys"
                   onKeyDown={(event) => handleGripKey(event, index)}
-                  className="group/grip relative z-20 w-[22px] shrink-0 bg-transparent p-0"
+                  className="tap-off group/grip relative z-20 w-[22px] shrink-0 bg-transparent p-0"
                   style={{ cursor: carried ? 'grabbing' : 'grab', touchAction: 'none' }}
                 >
                   <span

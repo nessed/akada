@@ -210,11 +210,11 @@ export default function TaskRow({
       } ${done ? 'opacity-50' : ''} ${
         hideDue
           ? hideCourse
-            ? 'grid-cols-[40px_minmax(0,1fr)_40px] md:grid-cols-[40px_minmax(0,1fr)_128px_88px]'
-            : 'grid-cols-[40px_minmax(0,1fr)_40px] md:grid-cols-[40px_minmax(0,1fr)_132px_128px_88px]'
+            ? 'grid-cols-[var(--tap)_minmax(0,1fr)_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
+            : 'grid-cols-[var(--tap)_minmax(0,1fr)_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
           : hideCourse
-            ? 'grid-cols-[40px_minmax(0,1fr)_78px_40px] md:grid-cols-[40px_minmax(0,1fr)_128px_88px]'
-            : 'grid-cols-[40px_minmax(0,1fr)_78px_40px] md:grid-cols-[40px_minmax(0,1fr)_132px_128px_88px]'
+            ? 'grid-cols-[var(--tap)_minmax(0,1fr)_74px_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_128px_calc(var(--tap)*2+8px)]'
+            : 'grid-cols-[var(--tap)_minmax(0,1fr)_74px_var(--tap)] md:grid-cols-[var(--tap)_minmax(0,1fr)_132px_128px_calc(var(--tap)*2+8px)]'
       }`}
       style={{
         boxShadow: focused ? 'inset 0 0 0 1.5px var(--ink)' : undefined,
@@ -264,7 +264,7 @@ export default function TaskRow({
           own gap-x is zeroed at that width (below it, gap-x-2 already does
           the job), and whichever badge — steps, mark or the running clock —
           happens to be last in this row otherwise lands flush against it. */}
-      <span className="min-w-0 md:pr-3.5">
+      <span className="relative flex min-w-0 flex-col justify-center self-stretch md:pr-3.5">
       <span className="flex min-w-0 items-center gap-2">
         {task.priority === 'high' && !task.completed && (
           <span
