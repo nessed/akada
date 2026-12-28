@@ -138,6 +138,10 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   trench's own sightings are `lib/ocean/sightings-hadal.ts`, and the first
   hours' (dolphins, a manta, a whale shark, a sperm whale, a vampire squid)
   `lib/ocean/sightings-early.ts`.
+- **Connecting to Claude** (the button, the steps, and the switch for when
+  Akada is in Claude's directory) is `lib/claude-page.ts` and
+  `components/claude/ConnectSteps.tsx`; the listing's text is
+  `docs/claude-directory.md`.
 - **Audio hooks** are `lib/use-*.ts` (`use-aquarium-sound`). Sounds are synthesised in Web Audio, not shipped as
   files, so they work on iOS and offline.
 - **Celebrations** (the card when a goal is met or a milestone crossed) are

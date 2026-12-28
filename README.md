@@ -171,8 +171,9 @@ from the registrar's enrolment list instead, which is how Spring 2027 was made.
 ## Claude can write into it
 
 Akada is a connector for Claude: a remote MCP endpoint at `/api/mcp` with its
-own OAuth flow. A student adds it to Claude by its address
-(`components/claude/ConnectSteps.tsx` has the steps, with a Copy button), signs in,
+own OAuth flow. A student presses **Open Akada in Claude**, which
+opens Claude with Akada filled in (`components/claude/ConnectSteps.tsx`; the
+directory submission is `docs/claude-directory.md`), signs in,
 and from then on can attach a course outline and say "put
 everything into Akada". It covers the whole planner, forty-one tools across
 tasks, sessions, grading, recall, notes, quizzes and weak points, and every

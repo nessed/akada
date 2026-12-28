@@ -3721,12 +3721,13 @@ backs. It never says "MCP", says "connector" only where Claude's own screens
 do, and names the free plan only to say it is enough.
 
 **The connecting steps are drawn once**, by `components/claude/ConnectSteps.tsx`,
-and `/claude`, `/docs` and the Ask Claude sheet all use it. They follow Claude's
-own buttons in order (Add, Add custom connector, Continue, Add, Connect), since
-Akada is not in Claude's directory and searching for it finds nothing. Anything
-to be pasted is a `CopyField`: a line of its own with a Copy button, never an
-address in the middle of a sentence. If Akada is listed one day, that
-component is the only place to change.
+and `/claude`, `/docs` and the Ask Claude sheet all use it. The first step is a
+button, **Open Akada in Claude**, which lands on Claude's own form with Akada
+filled in, so nobody searches or pastes. The name and address sit under
+"Nothing filled in?", each a `CopyField`: a line of its own with a Copy button,
+never an address in the middle of a sentence. When Akada is listed in Claude's
+directory, `DIRECTORY_SLUG` in `lib/claude-page.ts` is the one thing to set:
+the button goes to the listing and the steps drop to two.
 
  `/docs` stays the reference for every tool, and
 `/privacy#assistants` the policy; both belong to the connector's own work and

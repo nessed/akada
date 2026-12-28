@@ -214,7 +214,7 @@ export default function GuidePage() {
           <Link className="hand-underline text-ink" href="/claude#setup">
             steps are here
           </Link>
-          , with everything you need to paste.
+          , and there is nothing to type but your password.
         </p>
         <p>
           Then attach a course outline and ask it to put everything into Akada. Every quiz,
