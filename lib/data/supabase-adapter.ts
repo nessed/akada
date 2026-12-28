@@ -1747,7 +1747,8 @@ export class SupabaseAdapter implements DataProvider {
       this.supabase.from('deleted_items').delete().eq('user_id', uid).lte('deleted_at', oldest),
     ]);
     if (error) {
-      if (isMissingRecall(error)) return [];
+      // Not run yet on this project: nothing has been kept, and nothing is wrong.
+      if (['PGRST205', '42P01'].includes(error.code)) return [];
       throw error;
     }
     return data.flatMap((row) =>
