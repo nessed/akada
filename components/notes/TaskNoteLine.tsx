@@ -17,7 +17,7 @@ export default function TaskNoteLine({ taskId }: { taskId: string }) {
   const linked = notes.filter((n) => n.taskId === taskId);
   if (!linked.length) return null;
   return (
-    <div className="mt-4 grid gap-2">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2">
       {linked.map((note) => {
         const minutes = minutesForNote(note, wordCount(note.markdown), pace);
         const done = readProgress(note.id);

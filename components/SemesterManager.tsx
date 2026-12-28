@@ -413,7 +413,7 @@ function StartSemesterForm({
             Choose a semester
           </p>
         </div>
-        <div className="mt-2.5 grid gap-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
           {presets.map((preset) => {
             const selected = selectedPreset === preset.label;
             const suggested = preset.label === suggestedPreset.label;

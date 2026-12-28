@@ -175,7 +175,7 @@ export default function ImpressionSheet({
         </filter>
       </svg>
 
-      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         {closest && (
           <div className="flex flex-col items-center border-b border-dashed border-line pb-7 text-center lg:border-b-0 lg:border-r lg:pb-0 lg:pr-8">
             <p className="eyebrow m-0">Closest stamp</p>

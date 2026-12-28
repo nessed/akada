@@ -401,7 +401,7 @@ function LengthChoice({
   return (
     <>
       <p className="m-0">Nothing was touched after {at}. How long did you study? Choose one to save.</p>
-      <div role="group" aria-label="How long did you study?" className="mt-2.5 grid gap-2">
+      <div role="group" aria-label="How long did you study?" className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
         {options.map(({ value, seconds, means }) => (
           <button
             key={value}

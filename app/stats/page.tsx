@@ -443,7 +443,7 @@ export default function StatsPage() {
 
       {/* The chase: another week, the next round number, and the hours of
           the day it all lands in. */}
-      <div className="mb-[var(--density-gap)] grid gap-[var(--density-gap)] md:grid-cols-2 xl:grid-cols-3">
+      <div className="mb-[var(--density-gap)] grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)] md:grid-cols-2 xl:grid-cols-3">
         <ChaseCard title={`This week and ${pace.name}`}>
           <PaceRace
             pace={pace}
@@ -487,7 +487,7 @@ export default function StatsPage() {
             </div>
           </div>
 
-          <div key={`${span}-${filter}`} className="grid gap-[var(--density-gap)] md:grid-cols-2">
+          <div key={`${span}-${filter}`} className="grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)] md:grid-cols-2">
             <div className="deckle border border-line bg-paper px-[var(--density-gutter)] py-5 md:col-span-2">
               <SpanFigures
                 now={spanNow}

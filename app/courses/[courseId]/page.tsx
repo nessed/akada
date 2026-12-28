@@ -492,7 +492,7 @@ export default function CoursePage() {
 
       <div aria-hidden className="fold mt-8" />
 
-      <div className="mt-9 grid items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
         <div className="flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
           {/* Tasks. This course's list, and only this course's, so the rows
               drop the course column they would otherwise all repeat. */}
