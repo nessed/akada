@@ -1088,7 +1088,10 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (current) {
         // Refreshes and accidental closes should preserve the timer. A later
         // hydrate decides whether the absence was short enough to keep running.
-        saveActive({ ...current, lastSeenAt: Date.now() });
+        // Only while it is still stored: signing out wipes the device and then
+        // leaves the page, and writing it back here handed a running clock to
+        // whoever signed in next.
+        saveActiveIfCurrent({ ...current, lastSeenAt: Date.now() });
       }
     };
 
