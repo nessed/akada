@@ -23,7 +23,7 @@ import { useGoalLine } from '@/lib/use-goal-line';
 import { useNotice } from './Notice';
 import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
 import SessionLogModal from './SessionLogModal';
-import SavePicture from './SavePicture';
+import SavePicture, { loadSavePicture } from './LazySavePicture';
 import { usePreferences } from '@/lib/preferences';
 import { courseKey, oceanKeyFromSegments } from '@/lib/ocean/key';
 
@@ -59,6 +59,13 @@ export default function PendingSessionLogSheet() {
   const sittingLive = Boolean(active || pendingLog);
   const { quizzes } = useQuizzes(sittingLive);
   const { notes } = useNotes(sittingLive);
+  // What the sheet will want when the sitting ends is fetched while it runs,
+  // so it is there even if the network has gone by then.
+  useEffect(() => {
+    if (!sittingLive) return;
+    void loadSavePicture().catch(() => {});
+    void import('./DiveRecap').catch(() => {});
+  }, [sittingLive]);
   // The pending sitting is folded into this reading, so `sitting` is what
   // saving it will do to the record, read before the reader decides.
   const { sitting, logged } = useProgression();

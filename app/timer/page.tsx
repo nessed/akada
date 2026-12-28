@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { breakStartsAt, useTimer } from '@/lib/timer-context';
 import { useAquariumSound } from '@/lib/use-aquarium-sound';
 import SoundMenu from '@/components/SoundMenu';
-import SavePicture from '@/components/SavePicture';
+import SavePicture from '@/components/LazySavePicture';
 import {
   BLOCK_NOTE_MAX,
   BREAK_LENGTHS,
