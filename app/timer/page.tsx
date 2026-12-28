@@ -29,9 +29,6 @@ import { QUIET, tankScene } from '@/lib/ocean/tank';
 import { jellyForBlock } from '@/lib/ocean/lineage';
 import { HUES } from '@/lib/ocean/palette';
 import SessionChain from '@/components/SessionChain';
-import TallyMarks from '@/components/progression/TallyMarks';
-import { MARKS_PER_PAGE } from '@/lib/progression';
-import { useProgression } from '@/lib/progression/use-progression';
 import { useTasks } from '@/lib/data-hooks';
 import { useSittingCourse } from '@/lib/use-sitting-course';
 import { clockFace, formatHM } from '@/lib/utils';
@@ -44,8 +41,7 @@ const OceanScene = dynamic(() => import('@/components/OceanScene'), { ssr: false
 
 /* Where the open screen's chrome sits, as shares of it: the header, the face
    and the controls. Animals that wander over them go faint there. */
-/* The block frame's corners: the course code, the time range, the tally.
-   The wash thins to bare paper there and animals keep out. */
+/* The block frame's corners: the course code and the time range. The wash thins to bare paper there and animals keep out. */
 const FRAME_POOLS: ClearRect[] = [
   { x: -0.05, y: -0.1, w: 0.33, h: 0.2 },
   { x: 0.72, y: -0.1, w: 0.33, h: 0.2 },
@@ -136,12 +132,6 @@ export default function TimerPage() {
   const { tasks } = useTasks();
   const { notify } = useNotice();
   const aquarium = useAquariumSound();
-  /* The record with this sitting folded in. The course's open page is drawn
-     in the corner of the frame and fills as the reader sits; a mark that
-     lands mid-block draws itself in there and then, which is the whole
-     point of reading the clock rather than the log. */
-  const { progression, sitting } = useProgression();
-
   /* The hook already refuses to fail silently — but a `title` is a tooltip,
      and a phone has no cursor to hover with, so on the device most likely to
      have the audio blocked the reason reached nobody. It is said out loud
@@ -395,13 +385,6 @@ export default function TimerPage() {
 
   const color = course?.color ?? '#A8B89B';
   const code = course?.code ?? 'Session';
-  const pageRecord = course ? (progression?.pages.get(course.id) ?? null) : null;
-  const tally =
-    sitting && course && sitting.courseId === course.id
-      ? sitting.tally
-      : pageRecord
-        ? { inked: pageRecord.onPage, fresh: 0 }
-        : null;
   /* Two different starts. The frame's window is the stretch on the clock; the
      open screen's "since" is the whole sitting, breaks and all. */
   const sittingStartedAt = active?.sittingStartedAt ?? wallNow;
@@ -913,7 +896,6 @@ export default function TimerPage() {
               progress={progress}
               seed={drawingSeed}
               color={heroColor}
-              species="ocean"
               body={heroBody}
               light
               padTop={96}
@@ -927,13 +909,9 @@ export default function TimerPage() {
             progress={progress}
             seed={fanSeed}
             color={color}
-            species="ocean"
             light
-            depth={10}
-            tripleP={0.3}
-            trunkWidth={15}
-            // The fan reaches up under the header; the jelly's bell hangs
-            // from the top, so it is given the header's height to hang below.
+            // The bell hangs from the top, so it is given the header's
+            // height to hang below.
             padTop={96}
             widthFill={0.94}
             resting={pausedFocus}
@@ -1020,26 +998,6 @@ export default function TimerPage() {
                   <span className="font-serif">in this session</span>
                 </p>
               ) : null}
-              {/* The course's page, the same one the block frame carries in
-                  its margin. It fills as the reader sits and a mark that
-                  lands inks itself in where they can see it. The empty marks
-                  take an explicit dark rule: this screen inverts with literal
-                  values, so the paper's own line would be the daylight one. */}
-              {tally && (
-                <span className="mt-4 flex items-center gap-2.5">
-                  <TallyMarks
-                    inked={tally.inked}
-                    total={MARKS_PER_PAGE}
-                    fresh={tally.fresh}
-                    color={color}
-                    trackColor="#4A4438"
-                    size={14}
-                  />
-                  <span className="font-mono text-[10.5px] tracking-[0.06em]" style={{ color: '#9C9484' }}>
-                    {tally.inked} / {MARKS_PER_PAGE}
-                  </span>
-                </span>
-              )}
 
               {resting && liveChain.length > 1 ? (
                 <SessionChain
@@ -1104,23 +1062,6 @@ export default function TimerPage() {
           <span className="ink-halo absolute right-9 top-4 z-10 font-mono text-[10.5px] tracking-[0.06em] text-muted">
             {hhmm(stretchStartedAt)} to {hhmm(stretchEndsAt)}
           </span>
-          {/* The course's open page, in the margin of the frame. It reads the
-              sitting on the clock, so a mark inked twelve minutes into this
-              block draws itself in twelve minutes into this block. */}
-          {tally && (
-            <span className="absolute bottom-3.5 left-5 z-10 flex items-center gap-2">
-              <TallyMarks
-                inked={tally.inked}
-                total={MARKS_PER_PAGE}
-                fresh={tally.fresh}
-                color={color}
-                size={13}
-              />
-              <span className="font-mono text-[10.5px] tracking-[0.06em] text-muted">
-                {tally.inked} / {MARKS_PER_PAGE}
-              </span>
-            </span>
-          )}
           {/* Standing on a drawn ground, with the rest of its shape sketched
               in pencil above it for the ink to fill. */}
           {sittingKey && timerCourseId ? (
@@ -1140,7 +1081,6 @@ export default function TimerPage() {
               className="!absolute inset-0 h-full w-full"
             >
               <StudyFan
-                species="ocean"
                 body={heroBody}
                 progress={progress}
                 seed={drawingSeed}
@@ -1156,13 +1096,10 @@ export default function TimerPage() {
             </OceanScene>
           ) : (
             <StudyFan
-              species="ocean"
               body={heroBody}
               progress={progress}
               seed={drawingSeed}
               color={heroColor}
-              depth={7}
-              trunkWidth={12}
               padTop={46}
               baseOffset={24}
               sketch

@@ -159,7 +159,7 @@ export function useUpNext(): UpNextView {
 
   // Read straight off the record rather than through useProgression, so the
   // rail gains no fetch for its start.
-  const habits = useMemo(() => readHabits(courses, logged, tasks), [courses, logged, tasks]);
+  const habits = useMemo(() => readHabits(courses, logged), [courses, logged]);
   const dayEndingHour = prefs.dayEndingHour;
   const returning = reading.returning;
   const sizeOf = useCallback(

@@ -12,6 +12,7 @@ import TimerDocumentTitle from '@/components/TimerDocumentTitle';
 import TimerHotkeys from '@/components/TimerHotkeys';
 import TimerEndedNotice from '@/components/TimerEndedNotice';
 import TapSounds from '@/components/TapSounds';
+import ScreenCount from '@/components/ScreenCount';
 import { SITE_URL } from '@/lib/site-url';
 import './globals.css';
 
@@ -182,6 +183,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </TimerProvider>
         </SWRRoot>
         <TapSounds />
+        <ScreenCount />
       </body>
     </html>
   );

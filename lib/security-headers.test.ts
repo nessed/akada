@@ -12,6 +12,12 @@ test('a page can load no picture from another site, which is how a note would le
   assert.equal((await policy())['img-src'], "'self' data:");
 });
 
+test('no request says which page it was made from', async () => {
+  const [{ headers }] = await nextConfig.headers();
+  const referrer = headers.find(({ key }: { key: string }) => key === 'Referrer-Policy');
+  assert.equal(referrer?.value, 'strict-origin');
+});
+
 test('no other site can frame the app, and markup cannot carry its own handlers', async () => {
   const csp = await policy();
   assert.equal(csp['frame-ancestors'], "'none'");

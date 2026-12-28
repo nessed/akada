@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react';
 import type { Rhythm } from '@/lib/stats-lens';
-import { hourLabel } from '@/lib/progression';
+import { hourLabel } from '@/lib/progression/habits';
 import { formatHM } from '@/lib/utils';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

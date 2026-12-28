@@ -3,9 +3,8 @@
  *
  * The timer's own heartbeat keeps a tab alive while it is open, so "the page
  * was seen" says nothing about whether anybody was at it: a laptop left open
- * on the timer through dinner used to log an eight-hour sitting, which then
- * set the longest-sitting record, struck "One sitting 3h" and made its reader
- * a night owl. Input is the better witness. The timer keeps `lastInputAt`
+ * on the timer through dinner used to log an eight-hour sitting that
+ * nobody studied. Input is the better witness. The timer keeps `lastInputAt`
  * (a pointer, a key, a scroll, a touch, the page coming back into view, any
  * timer action) apart from `lastSeenAt`, and these rules read it.
  *

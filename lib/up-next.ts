@@ -5,7 +5,7 @@ import { shiftDate, weekOf } from './student-day';
 import { awaitsDate, preparesFor } from './derive';
 import { daysBetween } from './utils';
 import { LIVE_SESSION_PREFIX } from './live-session';
-import { DAY_QUALIFY_SECONDS, HABIT_MIN_SITTINGS } from './progression/constants';
+import { HABIT_MIN_SITTINGS } from './progression/constants';
 import { examName } from './up-next-copy';
 
 /**
@@ -91,7 +91,7 @@ export const RUNUP_DAYS = 14;
  */
 export const RUNUP_GAP_TENTHS = 3;
 /** Twenty minutes on a course in a day counts as that day's session on it. */
-export const RUNUP_COUNTS_SECONDS = DAY_QUALIFY_SECONDS;
+export const RUNUP_COUNTS_SECONDS = 20 * 60;
 /** Worth this per cent or more sorts ahead inside a tier. Never shown. */
 export const HEAVY_WEIGHT = 10;
 export const USUAL_DEFAULT_SECONDS = 45 * 60;

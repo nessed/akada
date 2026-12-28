@@ -19,12 +19,6 @@ export type PaperTone = 'warm' | 'paper' | 'stone' | 'white' | 'night';
 export type HeadingFont = 'cormorant' | 'fraunces' | 'lora' | 'merriweather';
 export type Density = 'cozy' | 'comfy' | 'compact';
 export type PrimaryAccent = 'classic' | 'green';
-/**
- * The drawings StudyFan can make. The timer only uses 'ocean', the deep
- * (lib/ocean); the others are older drawings, kept for the retired wood.
- */
-export type TimerDrawing = 'tree' | 'jelly' | 'ocean' | 'wood';
-
 export interface Preferences {
   paperTone: PaperTone;
   headingFont: HeadingFont;
@@ -60,7 +54,6 @@ export interface Preferences {
   longBreakMinutes: number;
   /** With rounds on, whether the next block runs on its own once a break is up. */
   autoStartBlocks: boolean;
-  hideWeekends: boolean;
   /**
    * Derived, never set directly: true exactly when the chosen paper is the
    * night tone. Kept on the record so anything that wants to know whether the
@@ -92,7 +85,6 @@ const DEFAULTS: Preferences = {
   roundsPerSet: 4,
   longBreakMinutes: 15,
   autoStartBlocks: false,
-  hideWeekends: false,
   darkMode: true,
   dayEndingHour: 0,
 };
@@ -127,8 +119,6 @@ function sanitizePreferences(value: unknown): Preferences {
     sessionSound:
       typeof parsed.sessionSound === 'boolean' ? parsed.sessionSound : DEFAULTS.sessionSound,
     uiSounds: typeof parsed.uiSounds === 'boolean' ? parsed.uiSounds : DEFAULTS.uiSounds,
-    hideWeekends:
-      typeof parsed.hideWeekends === 'boolean' ? parsed.hideWeekends : DEFAULTS.hideWeekends,
     breakMinutes: BREAK_MINUTE_VALUES.includes(Number(parsed.breakMinutes))
       ? Number(parsed.breakMinutes)
       : DEFAULTS.breakMinutes,

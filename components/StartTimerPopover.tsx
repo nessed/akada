@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Course, Task } from '@/lib/data';
-import { HABIT_MIN_BLOCKS, roughMinutes, settled } from '@/lib/progression';
-import { useProgression } from '@/lib/progression/use-progression';
+import { HABIT_MIN_BLOCKS, roughMinutes, settled } from '@/lib/progression/habits';
+import { useHabits } from '@/lib/use-habits';
 import { useTimerState } from '@/lib/timer-context';
 import { LENGTHS, nearestLength, readLastLength, writeLastLength } from '@/lib/timer-length';
 import { placeCalendar } from '@/lib/place-calendar';
@@ -86,7 +86,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
     setPrefs({ pomodoro: on });
     if (on) setMinutes(25);
   };
-  const { logged } = useProgression();
+  const habits = useHabits();
   const [minutes, setMinutes] = useState<number | null>(45);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -94,7 +94,7 @@ export default function StartTimerPopover({ target, onClose, onStarted, stayPut,
   /* How long this reader's blocks on this course actually run, once there
      are enough of them to say. Read from the record without the sitting on
      the clock, so starting a second block does not move the figure. */
-  const usualHabit = target ? logged?.habits.byCourse.get(target.course.id) ?? null : null;
+  const usualHabit = target ? habits?.byCourse.get(target.course.id) ?? null : null;
   const usualBlock = usualHabit?.blocks ?? null;
   const usualMinutes = usualBlock && settled(usualBlock, HABIT_MIN_BLOCKS) ? roughMinutes(usualBlock.median) : null;
   /* Whole sittings stand in where there are not enough timed blocks to read,

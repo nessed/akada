@@ -253,7 +253,7 @@ async function todayReads(tables: Record<string, Row[]>, today: string) {
 
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const reading = readUpNext({ today, courses, tasks, sessions: logged });
-  const habits = readHabits(courses, logged, tasks);
+  const habits = readHabits(courses, logged);
   const minutes = (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>) =>
     sizeSession(c, {
       habits,

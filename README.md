@@ -29,9 +29,8 @@ it is the one place a bar gets drawn.
 
 Quiet is for the thirtieth visit, though, and a screen written only for
 that reader is a wall on the first. So a thing explains itself once, in
-place, the first time someone meets it, and goes quiet after: the Record says
-what a tally and a page are until one binds. When each note leaves is worked
-out from the reader's own data, never a dismissed flag.
+place, the first time someone meets it, and goes quiet after. When each note
+leaves is worked out from the reader's own data, never a dismissed flag.
 
 `readmedesign.md` has the full palette, typography and component reasoning if
 you want the whole argument.
@@ -87,33 +86,16 @@ decided by score once enough of them have come back to say which is the worst.
 Before that, nothing you already hold is thrown away.
 
 A sitting spent on a practice paper can carry what the paper scored, written
-down through the connector, and the course page plots every
-paper as a pen mark at the height of its score, with the last few written out
-under it. It is the one figure in the app that measures what came out rather
+down through the connector, and the score sits beside the
+session wherever sessions are listed. It is the one figure in the app that measures what came out rather
 than what went in, so it is only ever what you wrote down.
 
-**Stats** is the heatmap, you against last week, the records to beat, a
-journal of everything that happened in order, and a term-wide view of how much
-of your grade is still undecided. It counts the run the same way the Record
-does, in weeks; nothing in the app counts days in a row.
-
-**Record** is the progression reading of the same sessions. A run measured in
-weeks rather than days, because university work moves a week at a time and a
-daily streak punishes a wedding. A page per course, inked a **tally** at a
-time (forty minutes of study, fifteen for a course's first) and bound when
-fifteen fill it. Impressions, which are ladders rather than badges, so there
-is always a next rung and never a wall of grey. The unit used to be called a
-mark, which is also what a LUMS student calls a grade, so on every screen
-"marks" now means grades and nothing else. The tab itself waits for the first
-logged session; until then a phone has Courses in its place.
-
-All of it is derived from your sessions on read. There is no stored record of
-achievement, which means nothing to backfill for an account that has been
-logging for a term already and no way for the page to disagree with Stats
-about what happened. Every input Akada has is unverifiable self-report, so the
-game layer deliberately saturates well before a real study day does: a long
-day earns less per hour, never nothing per hour, and Stats, the heatmap and
-every export always show the true unmodified figure.
+**Stats** is five panels: this week beside last week, the hours on each course
+with the semester week by week, when in the week you study, how much of your
+grade is still undecided, and every session you have saved. A panel with
+nothing to say is not drawn, so a new account sees one session and not a page
+of empty charts. Nothing counts days or weeks in a row, and there are no
+badges.
 
 **Weak points** are what a student keeps getting wrong, written down by Claude
 when it marks a quiz. A course page shows the worst five and Today a few of

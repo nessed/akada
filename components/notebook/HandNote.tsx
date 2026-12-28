@@ -1,11 +1,7 @@
 'use client';
 
-// Handwritten marginalia (Caveat). Used for streak counts, "do these first",
-// "~ on track", and other off-grid annotations that make the UI feel less
-// machine-generated.
-//
-// Honors `prefs.marginalia === false` by rendering null, call sites should
-// wrap with the `useMarginalia()` helper or check the pref themselves.
+// Handwritten marginalia (Caveat). Used for a quiz's mark, the way a teacher
+// writes one on the page.
 
 interface Props {
   children: React.ReactNode;
