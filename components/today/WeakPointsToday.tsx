@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { Course, Task } from '@/lib/data';
 import { useWeakPoints } from '@/lib/data-hooks';
 import { isoDate } from '@/lib/utils';
+import { examName } from '@/lib/up-next-copy';
 import { rankWeakPoints, weakPointCourses } from '@/lib/weak-points';
 
 /** Points drawn per course here. The course page has the worst five and the quiz button. */
@@ -45,7 +46,7 @@ export default function WeakPointsToday({ tasks, courses }: { tasks: Task[]; cou
             <span className="eyebrow min-w-0 flex-1 truncate text-ink-soft">
               <span aria-hidden className="course-rule relative -top-px mr-2" style={{ ['--c' as string]: course.color }} />
               {course.code}
-              {exam && <span className="ml-1.5 text-muted">{exam.title}</span>}
+              {exam && <span className="ml-1.5 text-muted">{examName(exam, course)}</span>}
             </span>
             {exam && days !== null && (
               <span className={`tnum shrink-0 text-[12px] ${days <= 2 ? 'text-warn' : 'text-ink'}`}>

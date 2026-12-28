@@ -92,8 +92,8 @@ export default function GuidePage() {
         </p>
         <p>
           <strong>Coming</strong>{' '}lists your next exams and marked work. It also shows how many
-          hours of reading you have left. Below that are your weak points, anything that is late,
-          and your courses with the hours you have studied this week.
+          hours of reading you have left. Below that are anything that is late, your courses with
+          the hours you have studied this week, and your weak points.
         </p>
       </Section>
 

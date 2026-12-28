@@ -19,7 +19,7 @@ export default function CreditsPicker({
   const choices =
     value !== null && !CREDITS.includes(value) ? [...CREDITS, value].sort((a, b) => a - b) : CREDITS;
   return (
-    <div role="radiogroup" aria-label={label} className="flex h-11 items-stretch rounded-[10px] border border-line bg-paper">
+    <div role="radiogroup" aria-label={label} className="flex h-[46px] items-stretch rounded-[10px] border border-line bg-paper">
       {choices.map((credits) => (
         <button
           key={credits}
