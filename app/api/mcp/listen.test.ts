@@ -6,10 +6,16 @@ import { endListenAfterAcknowledgement, listenRequestId } from './listen';
 const REVISION = '2026-07-28';
 const SERVER = { name: 'akada', version: '1.0.0' };
 
-// The same handler shape route.ts builds, against a server with no tools:
-// what matters is how the SDK serves the listen stream, not what is on it.
+// The same handler shape route.ts builds, against a server with one tool:
+// what matters is how the SDK serves the listen stream, not what is on it. One
+// is needed, because since 2.6 the SDK ends the stream itself for a server
+// that has no list to change.
 const bus = new InMemoryServerEventBus();
-const handler = createMcpHandler(() => new McpServer(SERVER), { responseMode: 'json', bus });
+const handler = createMcpHandler(() => {
+  const server = new McpServer(SERVER);
+  server.registerTool('one', { description: 'A tool.' }, async () => ({ content: [] }));
+  return server;
+}, { responseMode: 'json', bus });
 
 function listen(id: number | string, extraMeta: Record<string, unknown> = {}) {
   return new Request('https://akada.test/api/mcp', {
