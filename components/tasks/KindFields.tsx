@@ -113,7 +113,7 @@ export default function KindFields({
             aria-checked={kind === option.v}
             onClick={() => draft.setKind(option.v)}
             // The whole height of the box is the press; the tint sits inside it.
-            className="group/kind h-full flex-1 bg-transparent p-1"
+            className="group/kind h-full flex-auto whitespace-nowrap bg-transparent p-1"
           >
             <span
               className={`flex h-full items-center justify-center rounded-[7px] text-[13px] transition-colors ${
