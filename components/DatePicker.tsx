@@ -82,19 +82,6 @@ export default function DatePicker({
     setOffset(placeCalendar({ field, height, ...visibleBounds(rootRef.current) }) - field.top);
   }, [open]);
 
-  // Escape closes the calendar and stops there. It used to reach the page as
-  // well, which closed the form under it and lost what had been typed.
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setOpen(false);
-    }
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open]);
-
   useDismiss(rootRef, open, setOpen);
 
   const days = useMemo(() => {

@@ -348,15 +348,18 @@ export default function TimerPage() {
   const showTotal = active != null && hasEarlierBlock(active.segments);
 
   /* Space pauses, F finishes, Escape goes back. Typed into a field they mean
-     what the field means, so the handler stands down for one. B is not here:
+     what the field means, so the handler stands down for one, and for any
+     sheet in front of the timer (the K and R questions among them). Space on
+     a button reached with the keyboard presses that button. B is not here:
      it takes a break from every screen, so it lives in TimerHotkeys. */
   useEffect(() => {
     if (!liveActive) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (asking) return;
+      if (asking || document.querySelector('[aria-modal="true"]')) return;
       if (e.key === ' ') {
+        if (el?.closest('button, a, summary')?.matches(':focus-visible')) return;
         e.preventDefault();
         // On a break the one thing Space can mean is ending it. Pausing a
         // break is a control nobody reaches for and it reads as stopping. The

@@ -2811,7 +2811,7 @@ A tick's slip also carries **Log time**, and `Enter` reaches it from the
 keyboard while the slip is up: it opens `LogTimeSheet` on that task's course
 with the task already chosen, since a tick is when the time is still
 remembered. It is bound ahead of the Tasks list's own Enter so one press does
-one thing. A new change replaces the slip rather than stacking, and undo only ever takes
+one thing. On the slip's own buttons Enter presses the button. A new change replaces the slip rather than stacking, and undo only ever takes
 back the change the slip names. A tick is one tap on a phone and a list that
 hides finished work takes the row away as it lands, so without this a stray
 tick was a task gone with nothing to say where.
@@ -2918,7 +2918,9 @@ Discard has no such choice: it ends the sitting outright. The timer screen's key
 where a reader looks for the keys. `B` takes a break; on a held block it
 counts the pause as the break (see "The pause"), and on a break it does
 nothing, since ending one is `P`'s. It used to be the timer screen's own
-key. The rest of this section describes `P` and `K`.
+key. `R` and `K` each ask a question, so neither opens one over a sheet
+that is already up, and while one is up the timer's own keys wait too. The
+rest of this section describes `P` and `K`.
 
 A sitting is started from a row on Today or Tasks and the reader then goes
 back to their book. The timer's own keys (Space, F) only exist on the
