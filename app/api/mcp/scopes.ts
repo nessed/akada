@@ -19,3 +19,23 @@ export function limitToGrantedScopes(server: McpServer, scopes: readonly string[
   }) as McpServer['registerTool'];
   return server;
 }
+
+// Claude's directory reads a tool's title and its read-only hint off the
+// annotations, and flags a tool that leaves either out. Filled in here from
+// what each tool already declares, so no tool file has to say its title
+// twice. Call this before registering tools.
+export function completeAnnotations(server: McpServer) {
+  const register = server.registerTool.bind(server) as (...args: unknown[]) => RegisteredTool;
+  server.registerTool = ((name: string, config: ToolConfig, ...rest: unknown[]) =>
+    register(
+      name,
+      {
+        ...config,
+        annotations: { title: config.title, readOnlyHint: false, ...config.annotations },
+      },
+      ...rest,
+    )) as unknown as McpServer['registerTool'];
+  return server;
+}
+
+type ToolConfig = { title?: string; annotations?: Record<string, unknown> };

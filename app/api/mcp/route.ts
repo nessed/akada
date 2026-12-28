@@ -51,7 +51,7 @@ import {
   type McpSupabaseClient,
   type QueryFailure,
 } from './_tool-kit';
-import { limitToGrantedScopes, WRITE_SCOPE } from './scopes';
+import { completeAnnotations, limitToGrantedScopes, WRITE_SCOPE } from './scopes';
 import { registerNoteTools } from './notes-tools';
 import { registerQuizTools } from './quiz-tools';
 import { registerWeakPointTools } from './weak-point-tools';
@@ -2187,9 +2187,11 @@ function serverInfo() {
 
 export function createServer(token: AuthenticatedToken) {
   const scopes = token.scope.split(/\s+/).filter(Boolean);
-  const server = limitToGrantedScopes(
-    new McpServer(serverInfo(), { instructions: SERVER_INSTRUCTIONS }),
-    scopes,
+  const server = completeAnnotations(
+    limitToGrantedScopes(
+      new McpServer(serverInfo(), { instructions: SERVER_INSTRUCTIONS }),
+      scopes,
+    ),
   );
 
   // First, so it is the first thing a client lists.
