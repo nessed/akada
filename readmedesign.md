@@ -3521,7 +3521,10 @@ headers, the one screen that still looked like a settings panel.
   that very task, `min(claimed, covered)`). Ticking "buy the textbook" used to
   make a study day, and four of those banked a margin day. A skipped task
   contributes nothing. Paper still counts, through **Log time** on a course
-  page (see Courses below).
+  page (see Courses below). **A course is on the week from twenty minutes**
+  (`COURSE_WEEK_SECONDS`), and "every course in a week" takes at least two
+  courses. Any time at all used to do it, so the first second of a new
+  account's first sitting struck a stamp.
 - **Within reach** (aside). The first four Next Mark candidates. Today and the
   timer say one line and go quiet; this is where the rest of the board is.
 - **The term, week by week** (`WeekLedger`, from `lib/progression/weeks.ts`),

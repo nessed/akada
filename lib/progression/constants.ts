@@ -91,6 +91,9 @@ export const PAGES_BOUND_RUNGS = [1, 3, 6, 12, 24];
 export const DAY_QUALIFY_SECONDS = 20 * MINUTE;
 export const DAY_QUALIFY_PAGES = 10;
 
+/** A course is on the week once this much has been logged on it since Monday. */
+export const COURSE_WEEK_SECONDS = 20 * MINUTE;
+
 /** The consistency route: this many qualifying days makes the week count. */
 export const WEEK_CONSISTENT_DAYS = 4;
 

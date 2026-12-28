@@ -1,5 +1,6 @@
 import type { Course } from '../data';
 import {
+  COURSE_WEEK_SECONDS,
   DAY_QUALIFY_PAGES,
   DAY_QUALIFY_SECONDS,
   GRACE_BANK_MAX,
@@ -43,6 +44,8 @@ export interface RunWeek {
   marginDays: number;
   /** Distinct courses touched, for the breadth route. */
   courses: number;
+  /** Courses with enough time on them this week to say they were studied. */
+  coursesStudied: number;
   counts: boolean;
   /** Which route carried it, for the detail line. */
   route: 'consistent' | 'breadth' | 'margin' | null;
@@ -97,13 +100,15 @@ export function readRuns(
   const weeks: RunWeek[] = [];
   for (let start = firstMonday; start <= thisMonday; start = addDays(start, 7)) {
     const inProgress = start === thisMonday;
-    const touched = new Set<string>();
+    const seconds = new Map<string, number>();
     const days: RunDay[] = [];
 
     for (let i = 0; i < 7; i++) {
       const iso = addDays(start, i);
       const entry = byIso.get(iso);
-      for (const courseId of entry?.rawByCourse.keys() ?? []) touched.add(courseId);
+      for (const [courseId, logged] of entry?.rawByCourse ?? []) {
+        seconds.set(courseId, (seconds.get(courseId) ?? 0) + logged);
+      }
       days.push({
         iso,
         state: iso > today ? 'future' : qualifies(entry) ? 'qualified' : 'blank',
@@ -113,14 +118,15 @@ export function readRuns(
 
     const studyDays = days.filter((d) => d.state === 'qualified').length;
     const consistent = studyDays >= WEEK_CONSISTENT_DAYS;
-    const breadth = studyDays >= WEEK_BREADTH_DAYS && touched.size >= breadthTarget;
+    const breadth = studyDays >= WEEK_BREADTH_DAYS && seconds.size >= breadthTarget;
 
     weeks.push({
       start,
       days,
       studyDays,
       marginDays: 0,
-      courses: touched.size,
+      courses: seconds.size,
+      coursesStudied: [...seconds.values()].filter((s) => s >= COURSE_WEEK_SECONDS).length,
       counts: consistent || breadth,
       route: consistent ? 'consistent' : breadth ? 'breadth' : null,
       inProgress,

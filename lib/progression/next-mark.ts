@@ -1,5 +1,6 @@
 import type { Course, Task } from '../data';
 import {
+  COURSE_WEEK_SECONDS,
   DAY_QUALIFY_SECONDS,
   PLAIN_MARKS_PER_DAY,
   WEEK_BREADTH_COURSES,
@@ -229,8 +230,8 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
         id: `untouched:${course.id}`,
         kind: 'untouched-course',
         courseId: course.id,
-        line: `${minutesLabel(DAY_QUALIFY_SECONDS)} puts ${course.code} on this week`,
-        remaining: DAY_QUALIFY_SECONDS,
+        line: `${minutesLabel(COURSE_WEEK_SECONDS)} puts ${course.code} on this week`,
+        remaining: COURSE_WEEK_SECONDS,
       });
     } else if (course.weeklyGoalHours > 0) {
       const left = course.weeklyGoalHours * 3600 - weekSecondsFor(course.id);

@@ -1,5 +1,5 @@
 import type { Course } from '../data';
-import { MARKS_PER_PAGE } from './constants';
+import { COURSE_WEEK_SECONDS, MARKS_PER_PAGE } from './constants';
 import type { Progression } from './index';
 import type { MarkCandidate } from './next-mark';
 
@@ -103,7 +103,12 @@ export function readSittingEffect(
     const goal = (course?.weeklyGoalHours ?? 0) * 3600;
     if (goal > 0 && secondsBefore < goal && secondsAfter >= goal) {
       lines.push(`the week on ${code} is done`);
-    } else if (secondsBefore === 0 && secondsAfter > 0 && marks === 0 && pages === 0) {
+    } else if (
+      secondsBefore < COURSE_WEEK_SECONDS &&
+      secondsAfter >= COURSE_WEEK_SECONDS &&
+      marks === 0 &&
+      pages === 0
+    ) {
       lines.push(`${code} is on this week`);
     }
   }
