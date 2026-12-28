@@ -12,7 +12,7 @@ import { mcpSupabase, readStudentSettings } from './_shared';
  * recall card, a course page or a reading. Those carry ids and a UTC offset
  * because they start from one thing on one screen. These start from nothing,
  * in any chat: the course is named by its code and looked up, and the day is
- * the one the app stored. Each is written the way lib/grading-prompt.ts and
+ * the one the app stored. Each is written the way lib/claude-asks.ts and
  * lib/recall/prompt.ts are, with the instructions that stop a model guessing
  * spelled out rather than hoped for.
  */

@@ -63,9 +63,9 @@ export default function ClaudePage() {
           <Link className="hand-underline text-ink" href="/auth?mode=signup">
             create it here
           </Link>{' '}
-            if you have none). If you skipped picking courses, tell Claude which ones you are
-            taking once it is in. And one in Claude, which asks new people for a phone number
-            and is for people aged 18 and over.
+          if you have none), because Claude puts each deadline under a course. And one in Claude,
+          which asks new people for a phone number and is for people aged 18 and over. If you
+          have not picked your courses, tell Claude which ones you are taking.
         </p>
         <ConnectSteps />
         <p>

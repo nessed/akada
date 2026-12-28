@@ -10,7 +10,7 @@ import { dayEndingHour } from '../utils';
  * doing one, and the app has no problems to set. A model with the connector
  * does, so a card copies one of these and the reader pastes it into a chat.
  *
- * Three instructions carry the weight, as in lib/grading-prompt.ts.
+ * Three instructions carry the weight, as in lib/claude-asks.ts.
  *
  * Nothing is shown before the attempt: no answer, no worked example, no hint
  * unless asked for. A recall with the answer in view is a re-read, and help
