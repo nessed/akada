@@ -183,11 +183,3 @@ export function readRuns(
   return { weeks, current, best: Math.max(best, current), grace, thisWeek };
 }
 
-/** "5 study days, 1 margin day". Never "6". */
-export function describeWeek(week: RunWeek): string {
-  const parts = [`${week.studyDays} study ${week.studyDays === 1 ? 'day' : 'days'}`];
-  if (week.marginDays > 0) {
-    parts.push(`${week.marginDays} margin ${week.marginDays === 1 ? 'day' : 'days'}`);
-  }
-  return parts.join(', ');
-}

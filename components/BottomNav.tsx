@@ -106,15 +106,9 @@ const tabs = [
   },
 ];
 
-/**
- * Whether a tab is the one the reader is on. The Record has no tab of its
- * own on a phone; it is reached from Stats (and from the Next Mark line on
- * Today), so it lights Stats, the page it hangs off.
- */
+/** Whether a tab is the one the reader is on. */
 function isActive(pathname: string | null, href: string) {
-  if (!pathname) return false;
-  if (pathname === href || pathname.startsWith(href + '/')) return true;
-  return href === '/stats' && (pathname === '/stamps' || pathname.startsWith('/stamps/'));
+  return pathname === href || Boolean(pathname?.startsWith(href + '/'));
 }
 
 export default function BottomNav() {

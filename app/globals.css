@@ -248,7 +248,7 @@ body {
 }
 .app-scroll {
   scrollbar-width: none;
-  /* A strip that scrolls on its own (the filter chips, the heatmap, the
+  /* A strip that scrolls on its own (the filter chips, the
      rail) stops at its own end. It does not hand the rest of the flick to
      the page, and on a trackpad it does not turn into a swipe back. */
   overscroll-behavior: contain;
@@ -385,21 +385,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
-/* A tally mark that has just landed draws itself in, stroke by stroke, the
-   way a pen would. Every stroke is normalised to one unit with pathLength so
-   the short uprights and the long strike across them take the same rule. The
-   stagger is set inline, per stroke. */
-@keyframes ink-in {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.tally-fresh {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: ink-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
 /* Up next changing. When what is up changes, by Done, by Not now or by an Or
    row put up next, the course rule is drawn left to right the way a pen
    draws it. What is up when the screen opens is just there. Up next's title has no highlighter under it any more (it
@@ -487,6 +472,12 @@ input[type='date']::-webkit-calendar-picker-indicator {
 }
 .check-press {
   animation: check-press 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+/* The pen drawing a line of one unit's length. */
+@keyframes ink-in {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 .check-draw {
   stroke-dasharray: 1;
@@ -905,27 +896,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   font-family: var(--font-hand), 'Caveat', 'Patrick Hand', cursive;
 }
 
-/* A rubber stamp coming down: too big, off the square, then pressed flat. */
-@keyframes stamp-down {
-  0% {
-    opacity: 0;
-    transform: scale(2.2) rotate(-14deg);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(0.92) rotate(-3deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(-3deg);
-  }
-}
-.stamp-down {
-  animation: stamp-down 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) both;
-}
 @media (prefers-reduced-motion: reduce) {
-  .stamp-down,
-  .tally-fresh,
   .check-draw,
   .nav-mark {
     animation-delay: 0s !important;

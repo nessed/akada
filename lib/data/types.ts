@@ -71,8 +71,8 @@ export interface Session {
   taskId: string | null;
   date: string;
   /**
-   * Focus time only. Rest never lands here: the weekly goal, the streak and
-   * every hour count in the app read this field, so counting breaks in it
+   * Focus time only. Rest never lands here: the weekly goal and every
+   * hour count in the app read this field, so counting breaks in it
    * would inflate all of them at once.
    */
   durationSeconds: number;

@@ -2,12 +2,9 @@ import type { Course, Session, Task } from '../data';
 import { isoDate, startOfWeek } from '../utils';
 import { readCredit, type DayCredit } from './credit';
 import { readHabits, type Habits } from './habits';
-import { impressionOf, readLadders, type Impression, type Ladder } from './impressions';
-import { readInk } from './ink';
 import { readNextMark, type MarkKind, type NextMarkReading } from './next-mark';
 import { marksToday, readPages, type CoursePages } from './pages';
 import { readRuns, type RunReading } from './runs';
-import { readWeekShape, type WeekShape } from './week-shape';
 
 /**
  * The progression layer, read in one pass.
@@ -32,50 +29,14 @@ import { readWeekShape, type WeekShape } from './week-shape';
  */
 
 export * from './constants';
-export type { DayCredit } from './credit';
-export type { CoursePages } from './pages';
-export type { RunDay, RunReading, RunWeek } from './runs';
-export type { Impression, Ladder } from './impressions';
-export type { WeekShape } from './week-shape';
-export type { MarkCandidate, MarkKind, NextMarkReading } from './next-mark';
-export type { SittingEffect } from './effect';
-export type { CourseHabit, Habits, HourWindow, Stat } from './habits';
-export type { Observation } from './observations';
-export {
-  hourLabel,
-  readHabits,
-  roughMinutes,
-  settled,
-  WEEKDAY_NAMES,
-  windowLabel,
-} from './habits';
-export { pickMarginNote, readObservations } from './observations';
-export { describeWeek } from './runs';
-export { impressionOf, readLadders } from './impressions';
-export { readSittingEffect } from './effect';
-export { readWeekLedger } from './weeks';
-export type { LedgerCourse, LedgerWeek } from './weeks';
-
 export interface Progression {
   ledger: DayCredit[];
   /** Marks and bound pages, by course id. */
   pages: Map<string, CoursePages>;
-  /** Ink density 0 to 1, by course id. Null for a course that opted out. */
-  ink: Map<string, number | null>;
   runs: RunReading;
-  /** This week beside a typical one. Null until there is a usually to claim. */
-  weekShape: WeekShape | null;
   nextMark: NextMarkReading;
   /** How this reader studies, from their own rows. See habits.ts. */
   habits: Habits;
-  ladders: Ladder[];
-  impressions: Impression[];
-  /** Whether today's claimed effort hit a taper, so the copy can say so. */
-  taperedToday: boolean;
-  /** Days since anything was logged. Zero on a day with something on it. */
-  quietDays: number;
-  /** Days from the first logged day to today, for the trust pulse cadence. */
-  termDays: number;
   today: string;
 }
 
@@ -98,7 +59,6 @@ export function readProgression(
   const ledger = readCredit(courses, sessions, tasks);
   const pages = readPages(courses, ledger, today);
   const runs = readRuns(courses, ledger, today);
-  const ladders = readLadders(courses, sessions, tasks, ledger, pages, runs);
   const habits = readHabits(courses, sessions, tasks);
 
   const lastActive = [...ledger].reverse().find((d) => d.rawTotal > 0)?.iso ?? null;
@@ -122,16 +82,9 @@ export function readProgression(
   return {
     ledger,
     pages,
-    ink: readInk(courses, ledger, today),
     runs,
-    weekShape: readWeekShape(runs.weeks, ledger),
     nextMark,
     habits,
-    ladders,
-    impressions: ladders.map(impressionOf),
-    taperedToday: ledger.find((d) => d.iso === today)?.tapered ?? false,
-    quietDays,
-    termDays: ledger.length > 0 ? daysApart(ledger[0].iso, today) + 1 : 0,
     today,
   };
 }

@@ -509,8 +509,7 @@ really were two.
 
 Monday-first, matching `weekBounds` in `lib/derive.ts`, so a number read here
 and a number on the Stats screen agree. The run is read through
-`lib/progression/runs.ts`, the same engine the Record screen draws, rather
-than reimplemented in the route: a week counts on four study days or on three
+`lib/progression/runs.ts`: a week counts on four study days or on three
 spread across three courses, and the week being lived extends the run without
 ever breaking it.
 

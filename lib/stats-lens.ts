@@ -1,24 +1,14 @@
 import type { Course, Session, Task } from './data';
 import { clampSessionSeconds, isLoggableDuration } from './session-safety';
-import { isOverdue } from './derive';
-import { isoDate, logicalDateOf, startOfWeek } from './utils';
+import { addDays, daysBetween, logicalDateOf, mondayOf } from './utils';
 import { DAY_ENDING_HOUR_MAX } from './student-day';
 
 /**
- * The Stats page read through a lens: a stretch of time, set beside the
- * stretch before it.
- *
- * `stats-reading.ts` says what the next sitting would change. This file says
- * what a span of the term looked like from every side that matters to a
- * student: how much, how often, how long at a time, on which course against
- * what that course asks for, when in the week, and what came off the list.
- * Every reading takes a window and nothing is stored, so the page can never
- * disagree with the log under it.
+ * What the Stats page reads: this week beside last week, the hours on each
+ * course, the weeks of the semester one at a time, and when in the week the
+ * work happens. Every reading is made from the saved sessions and nothing is
+ * stored, so the page can never disagree with the list of sessions under it.
  */
-
-const DAY_MS = 86_400_000;
-
-export type Span = 'week' | 'month' | 'term';
 
 export interface Window {
   /** First day, inclusive, ISO. */
@@ -27,33 +17,8 @@ export interface Window {
   to: string;
 }
 
-export interface SpanWindows {
-  now: Window;
-  /** The stretch it is set against. Null for the term, which has nothing before it. */
-  before: Window | null;
-  /** What the stretch is called in a sentence: "this week". */
-  name: string;
-  /** What it is set against: "last week by now". Null with `before`. */
-  againstName: string | null;
-}
-
-export function shiftIso(iso: string, days: number): string {
-  const d = new Date(iso + 'T12:00:00');
-  d.setDate(d.getDate() + days);
-  return isoDate(d);
-}
-
-export function mondayOf(iso: string): string {
-  return isoDate(startOfWeek(new Date(iso + 'T12:00:00')));
-}
-
 export function daysIn(window: Window): number {
-  return (
-    Math.round(
-      (new Date(window.to + 'T12:00:00').getTime() - new Date(window.from + 'T12:00:00').getTime()) /
-        DAY_MS,
-    ) + 1
-  );
+  return daysBetween(window.from, window.to) + 1;
 }
 
 function inWindow(iso: string, window: Window): boolean {
@@ -64,38 +29,24 @@ function logged(sessions: Session[]): Session[] {
   return sessions.filter((s) => isLoggableDuration(s.durationSeconds));
 }
 
-/**
- * The two stretches a span compares. A week is this week so far against
- * last week by the same day, since a Wednesday against a whole week is a
- * race nobody could win. Four weeks is the last 28 days against the 28
- * before. The term runs from its first day, or the first thing logged, and
- * stands alone.
- */
-export function spanWindows(span: Span, today: string, termStart: string | null): SpanWindows {
-  if (span === 'week') {
-    const monday = mondayOf(today);
-    const into = daysIn({ from: monday, to: today }) - 1;
-    const lastMonday = shiftIso(monday, -7);
-    return {
-      now: { from: monday, to: today },
-      before: { from: lastMonday, to: shiftIso(lastMonday, into) },
-      name: 'this week',
-      againstName: into === 6 ? 'last week' : 'last week by now',
-    };
-  }
-  if (span === 'month') {
-    return {
-      now: { from: shiftIso(today, -27), to: today },
-      before: { from: shiftIso(today, -55), to: shiftIso(today, -28) },
-      name: 'the last four weeks',
-      againstName: 'the four before',
-    };
-  }
-  const from = termStart && termStart <= today ? termStart : today;
-  return { now: { from, to: today }, before: null, name: 'the term', againstName: null };
+/** Monday is 0. */
+function weekdayOf(iso: string): number {
+  return (new Date(iso + 'T12:00:00').getDay() + 6) % 7;
 }
 
-/** Where the term starts for the lens: the semester's first day, or the first thing logged. */
+/**
+ * This week so far, and last week by the same day, since a Wednesday set
+ * against a whole week would always look behind.
+ */
+export function weekWindows(today: string): { now: Window; before: Window } {
+  const monday = mondayOf(today);
+  return {
+    now: { from: monday, to: today },
+    before: { from: addDays(monday, -7), to: addDays(today, -7) },
+  };
+}
+
+/** Where the semester starts for this page: its first day, or the first session saved. */
 export function termStartOf(sessions: Session[], semesterStart: string | null | undefined): string | null {
   if (semesterStart) return semesterStart;
   let first: string | null = null;
@@ -103,130 +54,87 @@ export function termStartOf(sessions: Session[], semesterStart: string | null | 
   return first;
 }
 
-/* ------------------------------------------------------------------ */
-/* The span in figures                                                  */
-/* ------------------------------------------------------------------ */
-
-export interface SpanFigures {
-  seconds: number;
-  /** Distinct days with time on them. */
-  days: number;
-  /** Days the window has had so far. */
-  daysElapsed: number;
-  sittings: number;
-  /** The middle sitting's length, leaving out ones the reader did not end. */
-  medianSitting: number;
-  longestSitting: number;
-  /** Distinct courses with time on them. */
-  courses: number;
-  tasksDone: number;
-  tasksAdded: number;
-  tasksSkipped: number;
-  /** Share of the hours spent against a named task, 0 to 1. */
-  onTasks: number;
-  /** Practice papers marked, and their mean as a fraction of full marks. */
-  papers: number;
-  paperMean: number | null;
+/** The semester so far. */
+export function termWindow(termStart: string | null, today: string): Window {
+  return { from: termStart && termStart <= today ? termStart : today, to: today };
 }
 
-function median(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = (sorted.length - 1) / 2;
-  const lo = Math.floor(mid);
-  const hi = Math.ceil(mid);
-  return (sorted[lo] + sorted[hi]) / 2;
+/* ------------------------------------------------------------------ */
+/* This week and last week                                              */
+/* ------------------------------------------------------------------ */
+
+export interface WeekPace {
+  /** Running totals, Monday first, seven of them. */
+  thisWeek: number[];
+  lastWeek: number[];
+  /** Monday is 0. */
+  todayIndex: number;
+}
+
+export function readPace(sessions: Session[], today: string): WeekPace {
+  const monday = mondayOf(today);
+  const running = (from: string): number[] => {
+    const days = new Array<number>(7).fill(0);
+    for (const s of logged(sessions)) {
+      if (mondayOf(s.date) === from) days[weekdayOf(s.date)] += clampSessionSeconds(s.durationSeconds);
+    }
+    let sum = 0;
+    return days.map((seconds) => (sum += seconds));
+  };
+  return { thisWeek: running(monday), lastWeek: running(addDays(monday, -7)), todayIndex: weekdayOf(today) };
+}
+
+export interface SpanFigures {
+  /** Distinct days with time on them. */
+  days: number;
+  sittings: number;
+  /** Tasks finished. A skipped one is off the list, not finished. */
+  tasksDone: number;
 }
 
 export function readSpan(sessions: Session[], tasks: Task[], window: Window): SpanFigures {
   const rows = logged(sessions).filter((s) => inWindow(s.date, window));
-  let seconds = 0;
-  let onTask = 0;
-  const days = new Set<string>();
-  const courses = new Set<string>();
-  const lengths: number[] = [];
-  let longest = 0;
-  let papers = 0;
-  let paperSum = 0;
-  for (const s of rows) {
-    const sec = clampSessionSeconds(s.durationSeconds);
-    seconds += sec;
-    if (s.taskId) onTask += sec;
-    days.add(s.date);
-    courses.add(s.courseId);
-    if (!s.recovery) {
-      lengths.push(sec);
-      if (sec > longest) longest = sec;
-    }
-    if (s.score != null && s.scoreOutOf != null && s.scoreOutOf > 0) {
-      papers += 1;
-      paperSum += s.score / s.scoreOutOf;
-    }
-  }
-
-  let tasksDone = 0;
-  let tasksAdded = 0;
-  let tasksSkipped = 0;
-  for (const t of tasks) {
-    if (t.createdAt && inWindow(logicalDateOf(new Date(t.createdAt)), window)) tasksAdded += 1;
-    if (t.completed && t.completedAt && inWindow(logicalDateOf(new Date(t.completedAt)), window)) {
-      if (t.completedVia === 'skip') tasksSkipped += 1;
-      else tasksDone += 1;
-    }
-  }
-
   return {
-    seconds,
-    days: days.size,
-    daysElapsed: daysIn(window),
+    days: new Set(rows.map((s) => s.date)).size,
     sittings: rows.length,
-    medianSitting: median(lengths),
-    longestSitting: longest,
-    courses: courses.size,
-    tasksDone,
-    tasksAdded,
-    tasksSkipped,
-    onTasks: seconds > 0 ? onTask / seconds : 0,
-    papers,
-    paperMean: papers > 0 ? paperSum / papers : null,
+    tasksDone: tasks.filter((t) => {
+      const day = finishedOn(t);
+      return day !== null && inWindow(day, window);
+    }).length,
   };
 }
 
+/** The day a task was finished on, in the reader's days, or null if it was not. */
+function finishedOn(task: Task): string | null {
+  if (!task.completed || !task.completedAt || task.completedVia === 'skip') return null;
+  return logicalDateOf(new Date(task.completedAt));
+}
+
 /* ------------------------------------------------------------------ */
-/* The term, a week at a time                                           */
+/* The semester, a week at a time                                       */
 /* ------------------------------------------------------------------ */
 
 export interface TermWeek {
   /** Monday, ISO. */
   start: string;
-  /** Week of the term, counted from one. */
-  n: number;
+  /** Week of the semester, counted from one. Null after its last week. */
+  n: number | null;
   seconds: number;
   byCourse: Map<string, number>;
   /** Seconds by day, Monday first. */
   byDay: number[];
-  /** Seconds by day and course, Monday first. */
-  byDayCourse: Map<string, number>[];
   /** Distinct days with time on them. */
   days: number;
-  sittings: number;
   tasksDone: number;
   current: boolean;
-  future: boolean;
-  /** After the term's last week. Nothing was asked of it, so it is never a miss. */
-  after: boolean;
 }
 
-/** More weeks than this and the oldest fall off the front of the chart. */
-export const TERM_WEEKS_MAX = 20;
-
 /**
- * Every week of the term, the ones still to come included, so a chart of
- * them says where in the term today is as well as what the weeks held. A
- * term with no end date shows up to this week; one longer than the chart
- * keeps the most recent weeks. A term that is over stops at its last week, or
- * the last one with anything logged in it: the weeks of the break after it
- * are not empty weeks of the term.
+ * Every week from the first one with a session in it up to this one, oldest
+ * first. The weeks before the first session are left out, since a student
+ * who joined in week nine did not have eight empty weeks. A semester that is
+ * over stops at its last week, or the last one with a session: the weeks of
+ * the break after it are not empty weeks of the semester.
  */
 export function readTermWeeks(
   sessions: Session[],
@@ -236,58 +144,52 @@ export function readTermWeeks(
   today: string,
 ): TermWeek[] {
   const thisMonday = mondayOf(today);
-  const firstMonday = termStart ? mondayOf(termStart <= today ? termStart : today) : thisMonday;
+  const firstMonday = termStart && termStart <= today ? mondayOf(termStart) : thisMonday;
   const endMonday = termEnd ? mondayOf(termEnd) : null;
-  let lastMonday = termEnd && termEnd > today ? mondayOf(termEnd) : thisMonday;
-  if (endMonday && endMonday < thisMonday) {
-    lastMonday = endMonday > firstMonday ? endMonday : firstMonday;
-    for (const s of logged(sessions)) {
-      const monday = mondayOf(s.date);
-      if (monday > lastMonday && monday <= thisMonday) lastMonday = monday;
-    }
-  }
+  const rows = logged(sessions).filter((s) => {
+    const monday = mondayOf(s.date);
+    return monday >= firstMonday && monday <= thisMonday;
+  });
+  if (rows.length === 0) return [];
+  const mondays = rows.map((s) => mondayOf(s.date)).sort();
+  const last =
+    endMonday && endMonday < thisMonday
+      ? [endMonday, mondays[mondays.length - 1]].sort()[1]
+      : thisMonday;
 
   const weeks: TermWeek[] = [];
   const index = new Map<string, TermWeek>();
-  for (let monday = firstMonday, n = 1; monday <= lastMonday; monday = shiftIso(monday, 7), n++) {
+  for (let monday = firstMonday, n = 1; monday <= last; monday = addDays(monday, 7), n++) {
+    if (monday < mondays[0]) continue;
     const week: TermWeek = {
       start: monday,
-      n,
+      n: endMonday !== null && monday > endMonday ? null : n,
       seconds: 0,
       byCourse: new Map(),
       byDay: new Array(7).fill(0),
-      byDayCourse: Array.from({ length: 7 }, () => new Map<string, number>()),
       days: 0,
-      sittings: 0,
       tasksDone: 0,
       current: monday === thisMonday,
-      future: monday > thisMonday,
-      after: endMonday !== null && monday > endMonday,
     };
     weeks.push(week);
     index.set(monday, week);
   }
 
-  for (const s of logged(sessions)) {
+  for (const s of rows) {
     const week = index.get(mondayOf(s.date));
     if (!week) continue;
-    const sec = clampSessionSeconds(s.durationSeconds);
-    const dow = (new Date(s.date + 'T12:00:00').getDay() + 6) % 7;
-    week.seconds += sec;
-    week.sittings += 1;
-    week.byCourse.set(s.courseId, (week.byCourse.get(s.courseId) ?? 0) + sec);
-    week.byDay[dow] += sec;
-    week.byDayCourse[dow].set(s.courseId, (week.byDayCourse[dow].get(s.courseId) ?? 0) + sec);
+    const seconds = clampSessionSeconds(s.durationSeconds);
+    week.seconds += seconds;
+    week.byCourse.set(s.courseId, (week.byCourse.get(s.courseId) ?? 0) + seconds);
+    week.byDay[weekdayOf(s.date)] += seconds;
   }
   for (const week of weeks) week.days = week.byDay.filter((v) => v > 0).length;
-
   for (const t of tasks) {
-    if (!t.completed || !t.completedAt || t.completedVia === 'skip') continue;
-    const week = index.get(mondayOf(logicalDateOf(new Date(t.completedAt))));
+    const day = finishedOn(t);
+    const week = day ? index.get(mondayOf(day)) : undefined;
     if (week) week.tasksDone += 1;
   }
-
-  return weeks.length > TERM_WEEKS_MAX ? weeks.slice(weeks.length - TERM_WEEKS_MAX) : weeks;
+  return weeks;
 }
 
 /* ------------------------------------------------------------------ */
@@ -297,91 +199,20 @@ export function readTermWeeks(
 export interface CourseStanding {
   course: Course;
   seconds: number;
-  /** The span's seconds before, for the change. Null for the term. */
-  before: number | null;
-  /** Its share of the span's hours, 0 to 1. */
-  share: number;
-  /** Its share of the week's goal hours, 0 to 1. Null when no course has a goal. */
-  goalShare: number | null;
-  /** Seconds a week, the last eight weeks, oldest first, this one last. */
-  weekly: number[];
-  /** Whole weeks it met its goal, of the whole weeks shown in `weekly`. */
-  weeksOnGoal: number;
-  weeksCounted: number;
-  lastStudied: string | null;
   sittings: number;
-  medianSitting: number;
+  lastStudied: string | null;
 }
 
-export const STANDING_WEEKS = 8;
-
-export function readStandings(
-  courses: Course[],
-  sessions: Session[],
-  windows: SpanWindows,
-  today: string,
-  termStart: string | null,
-  termEnd: string | null = null,
-): CourseStanding[] {
+export function readStandings(courses: Course[], sessions: Session[], window: Window): CourseStanding[] {
   const rows = logged(sessions);
-  const goalTotal = courses.reduce((a, c) => a + Math.max(0, c.weeklyGoalHours || 0), 0);
-  const thisMonday = mondayOf(today);
-  const firstMonday = termStart ? mondayOf(termStart) : null;
-  const endMonday = termEnd ? mondayOf(termEnd) : null;
-  const weekStarts = Array.from({ length: STANDING_WEEKS }, (_, i) =>
-    shiftIso(thisMonday, -7 * (STANDING_WEEKS - 1 - i)),
-  );
-
-  let spanTotal = 0;
-  for (const s of rows) if (inWindow(s.date, windows.now)) spanTotal += clampSessionSeconds(s.durationSeconds);
-
   return courses.map((course) => {
     const mine = rows.filter((s) => s.courseId === course.id);
-    let seconds = 0;
-    let before = windows.before ? 0 : null;
-    const lengths: number[] = [];
-    const weekly = new Array<number>(STANDING_WEEKS).fill(0);
-    let lastStudied: string | null = null;
-    for (const s of mine) {
-      const sec = clampSessionSeconds(s.durationSeconds);
-      if (inWindow(s.date, windows.now)) {
-        seconds += sec;
-        if (!s.recovery) lengths.push(sec);
-      }
-      if (windows.before && before !== null && inWindow(s.date, windows.before)) before += sec;
-      const w = weekStarts.indexOf(mondayOf(s.date));
-      if (w >= 0) weekly[w] += sec;
-      if (!lastStudied || s.date > lastStudied) lastStudied = s.date;
-    }
-
-    // Whole weeks only, and only ones inside the term: the week in progress
-    // has not had its chance yet, and a week before the course existed, or
-    // after the term ended, was never one it could meet.
-    const goal = Math.max(0, course.weeklyGoalHours || 0) * 3600;
-    let weeksOnGoal = 0;
-    let weeksCounted = 0;
-    const created = course.createdAt ? mondayOf(logicalDateOf(new Date(course.createdAt))) : null;
-    weekStarts.forEach((monday, i) => {
-      if (monday === thisMonday) return;
-      if (firstMonday && monday < firstMonday) return;
-      if (endMonday && monday > endMonday) return;
-      if (created && monday < created) return;
-      weeksCounted += 1;
-      if (goal > 0 && weekly[i] >= goal) weeksOnGoal += 1;
-    });
-
+    const inside = mine.filter((s) => inWindow(s.date, window));
     return {
       course,
-      seconds,
-      before,
-      share: spanTotal > 0 ? seconds / spanTotal : 0,
-      goalShare: goalTotal > 0 ? Math.max(0, course.weeklyGoalHours || 0) / goalTotal : null,
-      weekly,
-      weeksOnGoal: goal > 0 ? weeksOnGoal : 0,
-      weeksCounted: goal > 0 ? weeksCounted : 0,
-      lastStudied,
-      sittings: mine.filter((s) => inWindow(s.date, windows.now)).length,
-      medianSitting: median(lengths),
+      seconds: inside.reduce((sum, s) => sum + clampSessionSeconds(s.durationSeconds), 0),
+      sittings: inside.length,
+      lastStudied: mine.reduce<string | null>((max, s) => (!max || s.date > max ? s.date : max), null),
     };
   });
 }
@@ -389,6 +220,12 @@ export function readStandings(
 /* ------------------------------------------------------------------ */
 /* The week and the day, together                                       */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Timed sessions needed before the page says when this reader studies. Two
+ * evenings drawn on a week of 168 hours is an empty chart, not an answer.
+ */
+export const RHYTHM_MIN_SESSIONS = 5;
 
 export interface Rhythm {
   /**
@@ -428,9 +265,7 @@ export function readRhythm(sessions: Session[], window: Window, cutoff = 0): Rhy
   let placed = 0;
   for (const s of logged(sessions)) {
     if (!inWindow(s.date, window)) continue;
-    byWeekday[(new Date(s.date + 'T12:00:00').getDay() + 6) % 7] += clampSessionSeconds(
-      s.durationSeconds,
-    );
+    byWeekday[weekdayOf(s.date)] += clampSessionSeconds(s.durationSeconds);
     const blocks = (s.segments ?? []).filter((seg) => seg.kind === 'focus' && seg.seconds > 0);
     if (blocks.length === 0 || s.recovery) continue;
     let any = false;
@@ -464,123 +299,4 @@ export function readRhythm(sessions: Session[], window: Window, cutoff = 0): Rhy
     }
   }
   return { grid, startHour, placed, byWeekday, peak };
-}
-
-/* ------------------------------------------------------------------ */
-/* How long a sitting runs                                              */
-/* ------------------------------------------------------------------ */
-
-export interface LengthBucket {
-  label: string;
-  /** Lower bound in seconds, inclusive. */
-  from: number;
-  /** Upper bound in seconds, exclusive. Infinity for the last. */
-  to: number;
-  n: number;
-  seconds: number;
-}
-
-const LENGTH_EDGES: { label: string; from: number; to: number }[] = [
-  { label: '<15m', from: 0, to: 15 * 60 },
-  { label: '15m', from: 15 * 60, to: 30 * 60 },
-  { label: '30m', from: 30 * 60, to: 45 * 60 },
-  { label: '45m', from: 45 * 60, to: 60 * 60 },
-  { label: '1h', from: 60 * 60, to: 90 * 60 },
-  { label: '90m', from: 90 * 60, to: 120 * 60 },
-  { label: '2h+', from: 120 * 60, to: Infinity },
-];
-
-export interface Lengths {
-  buckets: LengthBucket[];
-  n: number;
-  median: number;
-  /** Which bucket holds the most hours, not the most sittings. */
-  heaviest: number | null;
-}
-
-/**
- * Sittings sorted by length. Counted by sittings, with the hours each length
- * carried beside it, since twenty short sittings and two long ones can hold
- * the same afternoon. A sitting the reader did not end is left out.
- */
-export function readLengths(sessions: Session[], window: Window): Lengths {
-  const buckets: LengthBucket[] = LENGTH_EDGES.map((e) => ({ ...e, n: 0, seconds: 0 }));
-  const lengths: number[] = [];
-  for (const s of logged(sessions)) {
-    if (!inWindow(s.date, window) || s.recovery) continue;
-    const sec = clampSessionSeconds(s.durationSeconds);
-    lengths.push(sec);
-    const bucket = buckets.find((b) => sec >= b.from && sec < b.to);
-    if (bucket) {
-      bucket.n += 1;
-      bucket.seconds += sec;
-    }
-  }
-  let heaviest: number | null = null;
-  buckets.forEach((b, i) => {
-    if (b.seconds > 0 && (heaviest === null || b.seconds > buckets[heaviest].seconds)) heaviest = i;
-  });
-  return { buckets, n: lengths.length, median: median(lengths), heaviest };
-}
-
-/* ------------------------------------------------------------------ */
-/* The list, in and out                                                 */
-/* ------------------------------------------------------------------ */
-
-export interface TaskFlowWeek {
-  start: string;
-  added: number;
-  done: number;
-}
-
-export interface TaskFlow {
-  weeks: TaskFlowWeek[];
-  /** Open tasks past their date today, exams already sat aside. */
-  overdue: number;
-  /** Open tasks with a date in the next seven days. */
-  dueSoon: number;
-  /** The middle finished task's logged time, among finished tasks with any. */
-  medianPerTask: number;
-  /** Finished tasks that had time logged against them. */
-  timedDone: number;
-}
-
-export const FLOW_WEEKS = 8;
-
-export function readTaskFlow(tasks: Task[], sessions: Session[], today: string): TaskFlow {
-  const thisMonday = mondayOf(today);
-  const weeks: TaskFlowWeek[] = Array.from({ length: FLOW_WEEKS }, (_, i) => ({
-    start: shiftIso(thisMonday, -7 * (FLOW_WEEKS - 1 - i)),
-    added: 0,
-    done: 0,
-  }));
-  const at = new Map(weeks.map((w) => [w.start, w]));
-
-  const timeOn = new Map<string, number>();
-  for (const s of logged(sessions)) {
-    if (!s.taskId) continue;
-    timeOn.set(s.taskId, (timeOn.get(s.taskId) ?? 0) + clampSessionSeconds(s.durationSeconds));
-  }
-
-  let overdue = 0;
-  let dueSoon = 0;
-  const perTask: number[] = [];
-  const soon = shiftIso(today, 7);
-  for (const t of tasks) {
-    if (t.createdAt) {
-      const w = at.get(mondayOf(logicalDateOf(new Date(t.createdAt))));
-      if (w) w.added += 1;
-    }
-    if (t.completed) {
-      if (t.completedVia === 'skip' || !t.completedAt) continue;
-      const w = at.get(mondayOf(logicalDateOf(new Date(t.completedAt))));
-      if (w) w.done += 1;
-      const spent = timeOn.get(t.id) ?? 0;
-      if (spent > 0) perTask.push(spent);
-    } else if (t.dueDate) {
-      if (isOverdue(t, today)) overdue += 1;
-      else if (t.dueDate >= today && t.dueDate <= soon) dueSoon += 1;
-    }
-  }
-  return { weeks, overdue, dueSoon, medianPerTask: median(perTask), timedDone: perTask.length };
 }

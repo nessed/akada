@@ -8,7 +8,7 @@ import { sanitizeSegments } from '@/lib/session-safety';
  * since it arrived, and the app never read them again: a sitting came back
  * from the database as a duration and nothing else. Everything that reads
  * `session.segments` (the habits layer's block lengths, how long the first
- * block runs before a break, the Stats journal's chain) therefore saw only
+ * block runs before a break, the finish sheet's chain) therefore saw only
  * the sittings logged in the current page load, and after a reload fell back
  * to reading every sitting as one unbroken stretch, which is the coarse
  * reading meant for sittings timed before continuous mode existed.

@@ -82,9 +82,6 @@ export const FIRST_MARK_SECONDS = 15 * MINUTE;
 /** Three gates of five. Enough marks bind the page and a fresh one opens. */
 export const MARKS_PER_PAGE = 15;
 
-/** The rungs of the Pages bound impression, counted across every course. */
-export const PAGES_BOUND_RUNGS = [1, 3, 6, 12, 24];
-
 /* ── Days and weeks ────────────────────────────────────────────────────── */
 
 /** A day counts on this much logged, or on a ticked task, or on pages read. */
@@ -108,18 +105,6 @@ export const WEEK_BREADTH_COURSES = 3;
 /** Earned one per counting week, banked no deeper than this. */
 export const GRACE_BANK_MAX = 3;
 
-/* ── Ink ───────────────────────────────────────────────────────────────── */
-
-/**
- * How much of yesterday's density survives a day with nothing on it. About a
- * nine day half life: long enough that a quiet weekend is invisible, short
- * enough that a course dropped for a fortnight looks it.
- */
-export const INK_DAILY_HOLD = 0.93;
-
-/** Ink never fades past this, so a course page is always legible. */
-export const INK_FLOOR = 0.12;
-
 /* ── Next Mark ─────────────────────────────────────────────────────────── */
 
 /**
@@ -138,19 +123,11 @@ export const REACH_MAX_SECONDS = 2 * HOUR;
 /**
  * How much evidence a habit needs before it is stated. Every figure in
  * ./habits.ts is a median over the reader's own sittings, and a median of
- * three is a coincidence with a number on it. Below these, the panel says
- * the habit has not taken shape yet, which is itself information: the app
- * gets to know you as you use it, and says so.
+ * three is a coincidence with a number on it. Below these,
+ * nothing is said about the habit at all.
  */
 export const HABIT_MIN_SITTINGS = 5;
 export const HABIT_MIN_BLOCKS = 4;
-export const HABIT_MIN_WEEKS = 3;
-export const HABIT_MIN_TAGGED = 4;
-
-/** A peak has to actually be one: this share of all focus inside three hours. */
-export const PEAK_MIN_SHARE = 0.4;
-/** Distinct days the placed sittings behind a peak have to fall across. */
-export const PEAK_MIN_DAYS = 3;
 
 /**
  * Where the reader's evening usually ends: the hour by which this share of

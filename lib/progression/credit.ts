@@ -16,7 +16,7 @@ import {
  * credited seconds, per course, per day.
  *
  * Two readings of the same sessions live side by side in this app and must
- * never be confused. Stats, the heatmap, the weekly bars and every export
+ * never be confused. Stats, the weekly bars and every export
  * report true unmodified hours. This file reports the tapered, bounded,
  * game-layer reading, and nothing outside `lib/progression` may read it. A
  * capped hour is not a shorter hour; it is an hour the pages decline to
@@ -44,8 +44,6 @@ export interface DayCredit {
    * typed page count being enough on its own. See qualifies in runs.ts.
    */
   creditedPages: number;
-  /** Whether either taper actually bit, so the copy can say so plainly. */
-  tapered: boolean;
 }
 
 function taper(seconds: number, rule: Taper): number {
@@ -90,7 +88,6 @@ export function readCredit(
         ticksByCourse: new Map(),
         pages: 0,
         creditedPages: 0,
-        tapered: false,
       };
       days.set(iso, entry);
     }
@@ -159,13 +156,11 @@ export function readCredit(
     const tapered = new Map<string, number>();
     for (const [courseId, seconds] of contributions) {
       const value = taper(seconds, COURSE_TAPER);
-      if (value < seconds - 1) entry.tapered = true;
       tapered.set(courseId, value);
       perCourseTotal += value;
     }
 
     const dayValue = taper(perCourseTotal, DAY_TAPER);
-    if (dayValue < perCourseTotal - 1) entry.tapered = true;
     const scale = perCourseTotal > 0 ? dayValue / perCourseTotal : 0;
 
     for (const [courseId, seconds] of tapered) entry.byCourse.set(courseId, seconds * scale);

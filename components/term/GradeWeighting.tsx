@@ -32,16 +32,9 @@ export default function GradeWeighting({
   const share = unmarkedShare(courses);
 
   return (
-    <section className="rounded-[14px] border border-line bg-paper p-5">
-      <div className="flex items-baseline justify-between border-b border-line-soft pb-2.5">
-        <p className="eyebrow m-0">Still to be decided</p>
-        <span className="font-mono text-[11px] text-muted">
-          {weighted.length} of {courses.length}
-        </span>
-      </div>
-
+    <div>
       {share !== null && (
-        <p className="m-0 mt-3.5 font-serif text-[17px] leading-[1.3]">
+        <p className="m-0 font-serif text-[17px] leading-[1.3]">
           {share}% of your grade is still unmarked.
         </p>
       )}
@@ -128,6 +121,6 @@ export default function GradeWeighting({
           .
         </p>
       )}
-    </section>
+    </div>
   );
 }

@@ -1,89 +1,64 @@
 'use client';
 
-import { useProgression } from '@/lib/progression/use-progression';
-import { useTerm } from '@/lib/use-term';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import PageShell from '@/components/PageShell';
 import { useNotice } from '@/components/Notice';
 import SwipeRow from '@/components/SwipeRow';
 import PageLoading from '@/components/PageLoading';
 import SavePicture from '@/components/SavePicture';
-import Heatmap from '@/components/Heatmap';
 import GradeWeighting from '@/components/term/GradeWeighting';
-import type { Course, Session, Task } from '@/lib/data';
+import CourseHours from '@/components/stats/CourseHours';
+import ThisWeek from '@/components/stats/ThisWeek';
+import WeekRhythm from '@/components/stats/WeekRhythm';
+import WeekTable from '@/components/stats/WeekTable';
+import type { Course, Session } from '@/lib/data';
 import {
   formatHM,
   formatRelativeDate,
   isoDate,
   resolveTint,
-  totalSeconds,
   seasonLabel,
-  logicalDateOf,
+  totalSeconds,
 } from '@/lib/utils';
 import { usePreferences } from '@/lib/preferences';
+import { useTerm } from '@/lib/use-term';
 import { clampSessionSeconds, isLoggableDuration, scoreFace } from '@/lib/session-safety';
-import { readHabits } from '@/lib/progression';
-import {
-  paceChoices,
-  readMilestone,
-  readPace,
-  readRecords,
-  type PaceAgainst,
-} from '@/lib/stats-reading';
 import {
   daysIn,
-  mondayOf,
-  readLengths,
+  readPace,
   readRhythm,
   readSpan,
   readStandings,
-  readTaskFlow,
   readTermWeeks,
-  spanWindows,
+  RHYTHM_MIN_SESSIONS,
   termStartOf,
-  type Span,
+  termWindow,
+  weekWindows,
 } from '@/lib/stats-lens';
-import SpanFigures from '@/components/stats/SpanFigures';
-import CourseBalance from '@/components/stats/CourseBalance';
-import TermWeeks from '@/components/stats/TermWeeks';
-import WeekRhythm from '@/components/stats/WeekRhythm';
-import SittingLengths from '@/components/stats/SittingLengths';
-import TaskFlow from '@/components/stats/TaskFlow';
-import PaceRace from '@/components/stats/PaceRace';
-import PersonalBests from '@/components/stats/PersonalBests';
-import NextMilestone from '@/components/stats/NextMilestone';
-import StudyClock from '@/components/stats/StudyClock';
-import HandCheck from '@/components/notebook/HandCheck';
-import Stamp from '@/components/notebook/Stamp';
 import {
   isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
-  useActiveSemester,
   useTasks,
   addSessionOptimistic,
   deleteSessionOptimistic,
 } from '@/lib/data-hooks';
 
-/** One line in the log: a session studied, a task added, a task finished. */
-type JournalEntry =
-  | { kind: 'session'; id: string; at: string; session: Session; course?: Course }
-  | { kind: 'task-added'; id: string; at: string; task: Task; course?: Course }
-  | { kind: 'task-done'; id: string; at: string; task: Task; course?: Course }
-  | { kind: 'tasks-added'; id: string; at: string; count: number };
+/** Sessions listed before the earlier ones are asked for, and how many more each time. */
+const SESSIONS_SHOWN = 12;
+const SESSIONS_MORE = 30;
 
-const SPANS: { key: Span; label: string }[] = [
-  { key: 'week', label: 'This week' },
-  { key: 'month', label: '4 weeks' },
-  { key: 'term', label: 'Semester' },
-];
-
-/** More tasks added on one day than this read as one line, not a list. */
-const ADDED_ROWS_MAX = 3;
-
+/**
+ * Stats, in five panels: this week beside last week, the hours on each
+ * course with the semester week by week, when the reader studies, the
+ * grades, and the list of sessions.
+ *
+ * A panel with nothing to say is not drawn. After one short session the page
+ * is the week, the course and the session, and the rest arrives as there is
+ * something to put in it.
+ */
 export default function StatsPage() {
   const { notify } = useNotice();
   const router = useRouter();
@@ -92,18 +67,23 @@ export default function StatsPage() {
   const { courses, isLoading: coursesLoading } = useCourses();
   const { sessions: rawSessions, isLoading: sessionsLoading } = useSessions();
   const { tasks, isLoading: tasksLoading } = useTasks();
-  const { semester } = useActiveSemester();
+  const { semester, progress } = useTerm();
 
   const sessions = useMemo(
     () => rawSessions.filter((s) => isLoggableDuration(s.durationSeconds)),
     [rawSessions],
   );
 
-  // The lens: one course or all of them, read through the whole page under
-  // the masthead, and the stretch of time the side-by-side block compares.
-  const [filter, setFilter] = useState<string>('all');
-  const [span, setSpan] = useState<Span>('week');
-  const [against, setAgainst] = useState<PaceAgainst>('last');
+  // One course or all of them, read through every panel. Only offered once
+  // two courses have time on them, and only for those.
+  const [chosen, setChosen] = useState<string>('all');
+  const studied = useMemo(
+    () => courses.filter((c) => sessions.some((s) => s.courseId === c.id)),
+    [courses, sessions],
+  );
+  const filter = studied.length > 1 && studied.some((c) => c.id === chosen) ? chosen : 'all';
+  const [span, setSpan] = useState<'week' | 'term'>('week');
+  const [listed, setListed] = useState(SESSIONS_SHOWN);
   const [prefs] = usePreferences();
   const [deletedSession, setDeletedSession] = useState<Session | null>(null);
   /* A past sitting's picture, painted again from its record. Only for a
@@ -136,7 +116,7 @@ export default function StatsPage() {
     [sessions, filter],
   );
   const lensTasks = useMemo(
-    () => (filter === 'all' ? (tasks as Task[]) : (tasks as Task[]).filter((t) => t.courseId === filter)),
+    () => (filter === 'all' ? tasks : tasks.filter((t) => t.courseId === filter)),
     [tasks, filter],
   );
   const lensCourses = useMemo(
@@ -144,76 +124,27 @@ export default function StatsPage() {
     [courses, filter],
   );
 
-  /**
-   * One dated log instead of two lists. Sessions used to be printed twice,
-   * once as "Session history" and once as "Recent activity", so the two are
-   * folded into a single journal: a day, then what happened on it. Sessions
-   * file under the day they were studied, task events under the day they
-   * happened.
-   */
-  const journal = useMemo(() => {
-    const byDay = new Map<string, JournalEntry[]>();
-    const file = (day: string, entry: JournalEntry) => {
-      const existing = byDay.get(day);
-      if (existing) existing.push(entry);
-      else byDay.set(day, [entry]);
-    };
-
+  /** The sessions under the day they were studied, whole days only, newest first. */
+  const days = useMemo(() => {
+    const byDay = new Map<string, Session[]>();
     for (const session of lensSessions) {
-      file(session.date, {
-        kind: 'session',
-        id: `session-${session.id}`,
-        at: session.createdAt,
-        session,
-        course: courses.find((course) => course.id === session.courseId),
-      });
+      const day = byDay.get(session.date);
+      if (day) day.push(session);
+      else byDay.set(session.date, [session]);
     }
-    for (const task of lensTasks) {
-      const course = courses.find((item) => item.id === task.courseId);
-      if (task.createdAt) {
-        file(logicalDateOf(new Date(task.createdAt)), {
-          kind: 'task-added',
-          id: `task-${task.id}`,
-          at: task.createdAt,
-          task,
-          course,
-        });
-      }
-      if (task.completed && task.completedAt) {
-        file(logicalDateOf(new Date(task.completedAt)), {
-          kind: 'task-done',
-          id: `done-${task.id}`,
-          at: task.completedAt,
-          task,
-          course,
-        });
-      }
-    }
-
-    const days = Array.from(byDay.entries())
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .map(([date, entries]) => ({
-        date,
-        entries: foldAdded(date, entries).sort((a, b) => b.at.localeCompare(a.at)),
-        seconds: entries.reduce(
-          (sum, entry) =>
-            entry.kind === 'session'
-              ? sum + clampSessionSeconds(entry.session.durationSeconds)
-              : sum,
-          0,
-        ),
-      }));
-
-    // Whole days only, so a day is never printed half-told.
-    const recent: typeof days = [];
+    const shown: { date: string; sessions: Session[]; seconds: number }[] = [];
     let printed = 0;
-    for (const day of days) {
-      if (printed >= 18) break;
-      recent.push(day);
-      printed += day.entries.length;
+    for (const [date, rows] of [...byDay].sort((a, b) => b[0].localeCompare(a[0]))) {
+      if (printed >= listed) break;
+      shown.push({
+        date,
+        sessions: rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        seconds: totalSeconds(rows),
+      });
+      printed += rows.length;
     }
-    return recent;
-  }, [courses, lensSessions, lensTasks]);
+    return { shown, more: lensSessions.length - printed };
+  }, [lensSessions, listed]);
 
   async function deleteSession(id: string) {
     const session = rawSessions.find((s) => s.id === id) ?? null;
@@ -266,89 +197,40 @@ export default function StatsPage() {
     }
   }
 
-  const accent =
-    filter === 'all'
-      ? 'var(--primary)'
-      : courses.find((c) => c.id === filter)?.color || 'var(--ink)';
-
+  const accent = courses.find((c) => c.id === filter)?.color ?? 'var(--primary)';
   const totalSec = totalSeconds(sessions);
-  const dayCount = new Set(sessions.map((s) => s.date)).size;
-  const avgPerDay = dayCount ? totalSec / dayCount : 0;
-  // Editorial computed bits, the Vol./Issue mark, totals, and "best day"
-  // headline that the redesigned stats page leans on.
-  const semesterLabel = semester?.label ?? seasonLabel();
 
-  const { phase, progress } = useTerm();
-
-  /* The things to chase. A page of totals says what happened; these say
-     what the next sitting would change. The CSV export that used to sit in
-     the masthead lives in Settings, where a spreadsheet is looked for. */
   const today = isoDate();
-  const lensSec = totalSeconds(lensSessions);
-  const records = useMemo(() => readRecords(lensSessions, today), [lensSessions, today]);
-  const choices = useMemo(() => paceChoices(lensSessions, today), [lensSessions, today]);
-  const racing = choices[against] ? against : 'last';
-  const pace = useMemo(() => readPace(lensSessions, today, racing), [lensSessions, today, racing]);
-  const milestone = readMilestone(lensSec);
-  const habits = useMemo(
-    () => readHabits(courses, lensSessions, lensTasks),
-    [courses, lensSessions, lensTasks],
-  );
-
-  /* The side-by-side block: a stretch of the term set beside the one before,
-     from every side the log can be read from. */
   const termStart = useMemo(
     () => termStartOf(sessions, semester?.startDate),
     [sessions, semester?.startDate],
   );
-  const windows = useMemo(() => spanWindows(span, today, termStart), [span, today, termStart]);
-  const spanNow = useMemo(
-    () => readSpan(lensSessions, lensTasks, windows.now),
-    [lensSessions, lensTasks, windows],
-  );
-  const spanBefore = useMemo(
-    () => (windows.before ? readSpan(lensSessions, lensTasks, windows.before) : null),
-    [lensSessions, lensTasks, windows],
-  );
-  const standings = useMemo(
-    () => readStandings(lensCourses, sessions, windows, today, termStart, semester?.endDate ?? null),
-    [lensCourses, sessions, windows, today, termStart, semester?.endDate],
-  );
-  const rhythm = useMemo(
-    () => readRhythm(lensSessions, windows.now, prefs.dayEndingHour),
-    [lensSessions, windows, prefs.dayEndingHour],
-  );
-  const lengths = useMemo(() => readLengths(lensSessions, windows.now), [lensSessions, windows]);
-  const termWeeks = useMemo(
+  const pace = useMemo(() => readPace(lensSessions, today), [lensSessions, today]);
+  const week = useMemo(() => {
+    const { now, before } = weekWindows(today);
+    return { now: readSpan(lensSessions, lensTasks, now), before: readSpan(lensSessions, lensTasks, before) };
+  }, [lensSessions, lensTasks, today]);
+  const weeks = useMemo(
     () => readTermWeeks(lensSessions, lensTasks, termStart, semester?.endDate ?? null, today),
     [lensSessions, lensTasks, termStart, semester?.endDate, today],
   );
-  const flow = useMemo(
-    () => readTaskFlow(lensTasks, lensSessions, today),
-    [lensTasks, lensSessions, today],
+  // One week in, this week and the semester are the same hours.
+  const severalWeeks = weeks.length > 1;
+  const wholeTerm = severalWeeks && span === 'term';
+  const stretch = useMemo(
+    () => (wholeTerm ? termWindow(termStart, today) : weekWindows(today).now),
+    [wholeTerm, termStart, today],
   );
-  const goalSeconds = lensCourses.reduce((a, c) => a + Math.max(0, c.weeklyGoalHours || 0), 0) * 3600;
-  const lensName = filter === 'all' ? null : courses.find((c) => c.id === filter)?.code ?? null;
-
-  // Best day of week, name + duration. Read out in the ledger line.
-  const bestDay = useMemo(() => {
-    const byDow: Record<number, number> = {};
-    for (const s of sessions) {
-      const d = new Date(s.date + 'T00:00:00').getDay();
-      byDow[d] = (byDow[d] || 0) + clampSessionSeconds(s.durationSeconds);
-    }
-    let bestDow = -1;
-    let bestSec = 0;
-    for (const [dow, sec] of Object.entries(byDow)) {
-      if (sec > bestSec) {
-        bestSec = sec;
-        bestDow = Number(dow);
-      }
-    }
-    if (bestDow === -1) return null;
-    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return { day: dayNames[bestDow], duration: formatHM(bestSec) };
-  }, [sessions]);
+  const standings = useMemo(
+    () => readStandings(lensCourses, sessions, stretch),
+    [lensCourses, sessions, stretch],
+  );
+  const rhythm = useMemo(
+    () => readRhythm(lensSessions, termWindow(termStart, today), prefs.dayEndingHour),
+    [lensSessions, termStart, today, prefs.dayEndingHour],
+  );
+  const showRhythm = rhythm.placed >= RHYTHM_MIN_SESSIONS;
+  const showGrades = lensCourses.some((c) => (c.assessments?.length ?? 0) > 0);
 
   if (loading) {
     return (
@@ -377,259 +259,136 @@ export default function StatsPage() {
             Stats
           </h1>
           <p className="m-0 mt-2 text-[13.5px] text-muted">
-            {semesterLabel}
+            {semester?.label ?? seasonLabel()}
             {progress && ` · Week ${progress.week} of ${progress.weeks}`}
           </p>
         </div>
 
         {sessions.length > 0 && (
-        <div className="shrink-0 md:text-right">
-          <span className="font-mono text-[44px] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-ink md:text-[56px]">
-            {totalSec < 3600 ? formatHM(totalSec) : <TermHours hours={totalSec / 3600} />}
-          </span>
-          <p className="m-0 mt-1 text-[12px] text-muted">{totalSec < 3600 ? 'studied' : 'hours studied'}</p>
-        </div>
+          <div className="shrink-0 md:text-right">
+            <span className="font-mono text-[44px] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-ink md:text-[56px]">
+              {totalSec < 3600 ? formatHM(totalSec) : <TermHours hours={totalSec / 3600} />}
+            </span>
+            <p className="m-0 mt-1 text-[12px] text-muted">{totalSec < 3600 ? 'studied' : 'hours studied'}</p>
+          </div>
         )}
       </header>
 
       {sessions.length === 0 ? (
-        <EmptyState text="Your study hours will show here after your first session." />
-      ) : (
-        <>
-      {/* The term so far, as a line in a ledger under a newspaper rule. */}
-      <div
-        className="mb-[var(--density-gap)] py-3.5"
-        style={{
-          borderTop: '1.5px solid var(--ink)',
-          borderBottom: '1px solid var(--line)',
-        }}
-      >
-        <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[13px] text-muted">
-          <WeeksRunning />
-          {avgPerDay > 0 && (
-            <span>
-              <Figure>{formatHM(avgPerDay)}</Figure> a day
-            </span>
-          )}
-          {bestDay && (
-            <span>
-              most on <Figure>{bestDay.day}</Figure>, {bestDay.duration}
-            </span>
-          )}
+        <p className="m-0 py-12 text-center text-[15px] text-ink-soft">
+          Your study hours will show here after your first session.
         </p>
-      </div>
-
-      {/* The lens. One course, or all of them, read through everything
-          under it: the race, the records, the side by side, the weeks, the
-          heatmap and the log. It used to sit on the heatmap alone, so the
-          rest of the page could only ever be read for the whole term. */}
-      {courses.length > 1 && (
-        <div className="mb-[var(--density-gap)] flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-          <span className="text-[13px] text-muted">Show</span>
-          <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1 touch:gap-y-4">
-            <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} label="All courses" />
-            {courses.map((c) => (
-              <FilterChip
-                key={c.id}
-                active={filter === c.id}
-                onClick={() => setFilter(c.id)}
-                label={c.code}
-                tint={resolveTint(c.color, c.tint)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* The chase: another week, the next round number, and the hours of
-          the day it all lands in. */}
-      <div className="mb-[var(--density-gap)] grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)] md:grid-cols-2 xl:grid-cols-3">
-        <ChaseCard title={`This week and ${pace.name}`}>
-          <PaceRace
-            pace={pace}
-            accent={filter === 'all' ? undefined : accent}
-            choices={choices}
-            onAgainst={setAgainst}
-          />
-        </ChaseCard>
-        <ChaseCard title={lensName ? `Next milestone · ${lensName}` : 'Next milestone'}>
-          <NextMilestone milestone={milestone} totalSeconds={lensSec} />
-        </ChaseCard>
-        <ChaseCard title="Your study hours by time of day" className="md:col-span-2 xl:col-span-1">
-          <StudyClock habits={habits} />
-        </ChaseCard>
-      </div>
-
-      {/* Side by side. A stretch of the term, from every side the log can
-          be read from, each figure set beside the same one for the stretch
-          before. The race above is one line of this; this is the rest. */}
-        <section className="mb-[var(--density-gap)]" aria-labelledby="side-by-side">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-1">
-            <div>
-              <h2 id="side-by-side" className="m-0 font-serif text-[20px] font-medium">
-                Compare
-              </h2>
-              <p className="m-0 mt-1 text-[13px] text-muted">
-                {windows.againstName
-                  ? `${windows.name}${lensName ? ` on ${lensName}` : ''}, compared with ${windows.againstName}`
-                  : `${windows.name} so far${lensName ? ` on ${lensName}` : ''}, week ${Math.max(1, Math.ceil(daysIn(windows.now) / 7))}`}
-              </p>
-            </div>
-            <div className="flex gap-x-2" role="group" aria-label="Stretch of time">
-              {SPANS.map((option) => (
-                <FilterChip
-                  key={option.key}
-                  active={span === option.key}
-                  onClick={() => setSpan(option.key)}
-                  label={option.label}
+      ) : (
+        <div className="flex flex-col gap-[var(--density-gap)]">
+          {studied.length > 1 && (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-[13px] text-muted">Show</span>
+              <Choice active={filter === 'all'} onClick={() => setChosen('all')} label="All courses" />
+              {studied.map((c) => (
+                <Choice
+                  key={c.id}
+                  active={filter === c.id}
+                  onClick={() => setChosen(c.id)}
+                  label={c.code}
+                  tint={resolveTint(c.color, c.tint)}
                 />
               ))}
             </div>
-          </div>
+          )}
 
-          <div key={`${span}-${filter}`} className="grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)] md:grid-cols-2">
-            <div className="deckle border border-line bg-paper px-[var(--density-gutter)] py-5 md:col-span-2">
-              <SpanFigures
-                now={spanNow}
-                before={spanBefore}
-                againstName={windows.againstName}
-                courseCount={lensCourses.length}
-              />
-            </div>
+          <Panel title={pace.lastWeek[6] > 0 ? 'This week and last week' : 'This week'}>
+            <ThisWeek pace={pace} now={week.now} before={week.before} accent={accent} />
+          </Panel>
 
-            <div className="deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2 md:col-span-2">
-              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="m-0 font-serif text-[17px] font-medium">Hours by course</h3>
-                <span className="text-[12px] text-muted">
-                  Compared with your weekly goals, {windows.name}
-                </span>
+          <Panel
+            title="Hours by course"
+            aside={
+              severalWeeks && (
+                <div className="flex gap-x-3" role="group" aria-label="Stretch of time">
+                  <Choice active={!wholeTerm} onClick={() => setSpan('week')} label="This week" />
+                  <Choice active={wholeTerm} onClick={() => setSpan('term')} label="Semester" />
+                </div>
+              )
+            }
+          >
+            <CourseHours
+              standings={standings}
+              goalWeeks={wholeTerm ? daysIn(stretch) / 7 : 1}
+              name={wholeTerm ? 'this semester' : 'this week'}
+            />
+            {severalWeeks && (
+              <div className="mt-4 border-t border-line pt-5">
+                <WeekTable key={filter} weeks={weeks} courses={courses} />
               </div>
-              <CourseBalance
-                standings={standings}
-                spanWeeks={daysIn(windows.now) / 7}
-                againstName={windows.againstName}
-              />
-            </div>
+            )}
+          </Panel>
 
-            <div className="deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5">
-              <h3 className="eyebrow m-0 mb-3">When in the week</h3>
-              <WeekRhythm rhythm={rhythm} accent={accent} />
+          {(showRhythm || showGrades) && (
+            <div
+              className={`grid grid-cols-[minmax(0,1fr)] items-start gap-[var(--density-gap)] ${
+                showRhythm && showGrades ? 'lg:grid-cols-2' : ''
+              }`}
+            >
+              {showRhythm && (
+                <Panel title="When you study">
+                  <div className="max-w-[640px]">
+                    <WeekRhythm rhythm={rhythm} accent={accent} />
+                  </div>
+                </Panel>
+              )}
+              {showGrades && (
+                <Panel title="Grades">
+                  <GradeWeighting courses={lensCourses} tasks={lensTasks} today={today} />
+                </Panel>
+              )}
             </div>
+          )}
 
-            <div className="deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5">
-              <h3 className="eyebrow m-0 mb-3">How long your sessions are</h3>
-              <SittingLengths lengths={lengths} accent={accent} />
+          <Panel title="Sessions">
+            <div>
+            {days.shown.map((day) => (
+              <div key={day.date} className="pt-[18px] first:pt-1">
+                <div className="flex items-baseline gap-3">
+                  <h3 className="eyebrow m-0 shrink-0">{formatRelativeDate(day.date)}</h3>
+                  <span aria-hidden className="h-px flex-1 bg-line" />
+                  {day.sessions.length > 1 && (
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">
+                      {formatHM(day.seconds)}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5">
+                  {day.sessions.map((session) => {
+                    const course = courses.find((c) => c.id === session.courseId);
+                    return (
+                      <SessionEntry
+                        key={session.id}
+                        session={session}
+                        course={course}
+                        onDelete={deleteSession}
+                        onPicture={
+                          session.segments?.length && !session.recovery
+                            ? () => setPictureOf({ session, color: course?.color ?? '#A8B89B' })
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
             </div>
-          </div>
-        </section>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0">
-      {/* The term, a week at a time. It replaced a chart of the last seven
-          days that said less than Today's own week does. */}
-      <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
-        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="m-0 font-serif font-medium text-[20px]">Week by week</h2>
-          <span className="text-[12px] text-muted">Press a week to open it</span>
+            {days.more > 0 && (
+              <button
+                type="button"
+                onClick={() => setListed(listed + SESSIONS_MORE)}
+                className="hand-underline mt-3 bg-transparent px-0.5 py-2 text-[13px] text-ink-soft touch:min-h-11"
+              >
+                Show earlier sessions
+              </button>
+            )}
+          </Panel>
         </div>
-        <TermWeeks key={filter} weeks={termWeeks} courses={lensCourses} goalSeconds={goalSeconds} />
-      </section>
-
-      {/* Heatmap */}
-      <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
-        <h2 className="m-0 mb-[14px] font-serif font-medium text-[20px]">Every day</h2>
-        <Heatmap
-          sessions={lensSessions}
-          accent={accent}
-          weeks={Math.min(26, Math.max(13, Math.ceil(daysIn({ from: mondayOf(termStart ?? today), to: today }) / 7)))}
-          hideWeekends={prefs.hideWeekends}
-        />
-      </section>
-
-        </div>
-
-        {/* The aside: the marks to beat, the list in and out, and the grade.
-            On a phone it simply follows the charts. */}
-        <aside className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
-        <h2 className="m-0 mb-1 font-serif font-medium text-[20px]">Your records</h2>
-        <PersonalBests records={records} />
-      </section>
-
-      <section className="deckle border border-line bg-paper px-[var(--density-gutter)] py-5">
-        <h2 className="m-0 mb-1.5 font-serif font-medium text-[20px]">Tasks added and finished</h2>
-        <TaskFlow flow={flow} accent={accent} />
-      </section>
-
-      <GradeWeighting courses={lensCourses} tasks={lensTasks} today={isoDate()} />
-
-      {/* Progression lives on the Record tab. A second, differently worded
-          copy here was two readings of the same sessions with two chances to
-          disagree about what had happened. */}
-        <Link
-          href="/stamps"
-          className="mt-[var(--density-gap)] block rounded-[14px] border border-dashed border-line-strong px-5 py-4 no-underline transition-colors hover:bg-paper-2"
-        >
-          <p className="m-0 text-[14px] text-ink-soft">
-            Record: your weeks of study, course pages and stamps &rarr;
-          </p>
-        </Link>
-
-        </aside>
-      </div>
-
-      {/* The log. One dated journal, sessions and task marks under the day
-          they belong to, rather than two lists that printed the same thing. */}
-      <section className="deckle mt-[var(--density-gap)] border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
-        <h2 className="m-0 mb-4 font-serif font-medium text-[20px]">The log</h2>
-        {journal.length === 0 ? (
-          <div className="rounded-[10px] border border-dashed border-line px-4 py-9 text-center">
-            <p className="m-0 text-[14px] text-muted">
-              No sessions yet.
-            </p>
-          </div>
-        ) : (
-          journal.map((day) => (
-            <div key={day.date} className="pt-[18px] first:pt-0">
-              <div className="flex items-baseline gap-3">
-                <h3 className="eyebrow m-0 shrink-0">{formatRelativeDate(day.date)}</h3>
-                <span aria-hidden className="h-px flex-1 bg-line" />
-                {day.seconds > 0 && (
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">
-                    {formatHM(day.seconds)}
-                  </span>
-                )}
-              </div>
-              <div className="mt-0.5">
-                {day.entries.map((entry) =>
-                  entry.kind === 'session' ? (
-                    <SessionEntry
-                      key={entry.id}
-                      session={entry.session}
-                      course={entry.course}
-                      onDelete={deleteSession}
-                      onPicture={
-                        entry.session.segments?.length && !entry.session.recovery
-                          ? () =>
-                              setPictureOf({
-                                session: entry.session,
-                                color: entry.course?.color ?? '#A8B89B',
-                              })
-                          : undefined
-                      }
-                    />
-                  ) : entry.kind === 'tasks-added' ? (
-                    <AddedLine key={entry.id} count={entry.count} />
-                  ) : (
-                    <TaskEntry key={entry.id} entry={entry} />
-                  ),
-                )}
-              </div>
-            </div>
-          ))
-        )}
-      </section>
-        </>
       )}
 
       <SavePicture
@@ -675,59 +434,24 @@ export default function StatsPage() {
   );
 }
 
-/** A card in the row under the masthead. */
-function ChaseCard({
+/** One of the page's panels: a sheet with its name on it. */
+function Panel({
   title,
-  className = '',
+  aside,
   children,
 }: {
   title: string;
-  className?: string;
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section
-      className={`deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5 ${className}`}
-    >
-      <h2 className="eyebrow m-0 mb-3">{title}</h2>
+    <section className="deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 className="m-0 font-serif text-[20px] font-medium">{title}</h2>
+        {aside}
+      </div>
       {children}
     </section>
-  );
-}
-
-/**
- * One run in the whole app, counted in weeks. This line used to count days
- * while Today, the Record and the guide all said a day off costs nothing,
- * which is two streaks disagreeing on the same screen pair. Its own
- * component because the reading moves every second while a sitting runs,
- * and only this line needs to move with it.
- */
-function WeeksRunning() {
-  const { progression } = useProgression();
-  const run = progression?.runs.current ?? 0;
-  // A run of none, or of the first week, is not a run yet.
-  if (run < 2) return null;
-  return (
-    <span>
-      <Figure>{run}</Figure> weeks in a row
-    </span>
-  );
-}
-
-/** A number inside a sentence: mono, upright, the app's ink. */
-function Figure({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="font-mono text-[15px] font-semibold not-italic text-ink tabular-nums">
-      {children}
-    </span>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="mb-[var(--density-gap)] py-12 text-center">
-      <p className="m-0 text-[15px] text-ink-soft">{text}</p>
-    </div>
   );
 }
 
@@ -742,41 +466,32 @@ function TermHours({ hours }: { hours: number }) {
   );
 }
 
-interface ChipProps {
+/** One of a row of plain choices, the one in force under the highlighter. */
+function Choice({
+  active,
+  onClick,
+  label,
+  tint,
+}: {
   active: boolean;
   onClick: () => void;
   label: string;
   tint?: string;
-}
-
-function FilterChip({ active, onClick, label, tint }: ChipProps) {
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 bg-transparent px-0.5 py-1 font-serif text-[14px] transition-colors ${
-        active ? 'hl-swipe text-ink' : 'text-muted hover:text-ink-soft'
-      }`}
-      style={
-        active
-          ? ({ '--hl': tint || 'var(--highlight-yellow)' } as React.CSSProperties)
-          : undefined
-      }
+      aria-pressed={active}
+      className="shrink-0 bg-transparent py-1 font-serif text-[14px] touch:min-h-11 touch:min-w-11"
     >
-      {label}
+      <span
+        className={`px-0.5 transition-colors ${active ? 'hl-swipe text-ink' : 'text-muted hover:text-ink-soft'}`}
+        style={active ? ({ '--hl': tint || 'var(--highlight-yellow)' } as React.CSSProperties) : undefined}
+      >
+        {label}
+      </span>
     </button>
-  );
-}
-
-/**
- * The 12px margin every log row is written against, so the tally strokes,
- * the ticks and the open rings all fall on the same vertical rule.
- */
-function EntryMargin({ children }: { children: React.ReactNode }) {
-  return (
-    <span aria-hidden className="flex w-3 shrink-0 justify-center pt-[3px]">
-      {children}
-    </span>
   );
 }
 
@@ -799,16 +514,12 @@ function SessionEntry({
       surfaceClassName="flex items-start gap-3 bg-paper py-3"
     >
       <>
-        <EntryMargin>
-          {/* A tally stroke, the way time spent gets marked in a ledger. */}
-          <span
-            className="mt-[1px] block h-[11px] w-[2px] rounded-[1px]"
-            style={{
-              background: course?.color || 'var(--muted-soft)',
-              transform: 'rotate(9deg)',
-            }}
-          />
-        </EntryMargin>
+        {/* The course's spine, as the rail draws it. */}
+        <span
+          aria-hidden
+          className="mt-[2px] block h-[13px] w-[3px] shrink-0 rounded-[1px]"
+          style={{ background: course?.color ?? 'var(--muted-soft)' }}
+        />
         <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <p className="eyebrow m-0 !text-ink-soft">
             {course?.code || 'Session'}
@@ -816,7 +527,7 @@ function SessionEntry({
           {/* Figures first, then the name and the note, then the two small
               buttons: on a phone the figures share the code's line, so the
               words keep the row's width. */}
-          <div className="flex shrink-0 items-center gap-1.5 md:row-span-2 md:h-7 md:self-start">
+          <div className="flex shrink-0 items-center justify-end gap-1.5 md:row-span-2 md:h-7 md:self-start">
             {/* A practice paper's score, when the sitting had one: quieter
                 than the hours, since the hours are what this list is. */}
             {session.score != null && session.scoreOutOf != null && (
@@ -841,14 +552,14 @@ function SessionEntry({
               </p>
             )}
           </div>
-          <div className="-my-2 flex shrink-0 items-start md:my-0 md:col-start-3 md:row-start-1 md:row-span-2 md:gap-1.5 md:self-start">
+          <div className="-my-2 flex shrink-0 items-start justify-end md:my-0 md:col-start-3 md:row-start-1 md:row-span-2 md:gap-1.5 md:self-start">
             {onPicture && (
               <button
                 type="button"
                 onClick={onPicture}
                 aria-label="Save the picture of this session"
                 title="Keep the picture"
-                className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
+                className="flex h-7 w-7 touch:h-11 touch:w-11 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-ink-soft hover:opacity-100"
               >
                 <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="4" y="3.5" width="16" height="17" rx="2" />
@@ -860,7 +571,7 @@ function SessionEntry({
               type="button"
               onClick={() => onDelete(session.id)}
               aria-label="Delete session"
-              className="flex h-7 w-7 touch:h-10 touch:w-10 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-priority"
+              className="flex h-7 w-7 touch:h-11 touch:w-11 items-center justify-center rounded-full text-muted opacity-70 transition-opacity hover:text-priority"
             >
               <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none">
                 <path
@@ -876,67 +587,5 @@ function SessionEntry({
         </div>
       </>
     </SwipeRow>
-  );
-}
-
-/**
- * A day's added tasks, folded into one line past a few. An outline read in
- * by Claude adds forty in a minute, and a log of forty "added" rows buries
- * the day's actual study under it.
- */
-function foldAdded(date: string, entries: JournalEntry[]): JournalEntry[] {
-  const added = entries.filter((entry) => entry.kind === 'task-added');
-  if (added.length <= ADDED_ROWS_MAX) return entries.slice();
-  const latest = added.reduce((max, entry) => (entry.at > max ? entry.at : max), added[0].at);
-  return [
-    ...entries.filter((entry) => entry.kind !== 'task-added'),
-    { kind: 'tasks-added', id: `added-${date}`, at: latest, count: added.length },
-  ];
-}
-
-function AddedLine({ count }: { count: number }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-dashed border-line py-3 last:border-0">
-      <EntryMargin>
-        <span className="mt-[3px] block h-[6px] w-[6px] rounded-full border border-muted-soft" />
-      </EntryMargin>
-      <p className="m-0 min-w-0 flex-1 font-serif text-[15px] text-ink-soft">
-        <span className="font-mono text-[13px] text-ink">{count}</span> tasks added
-      </p>
-    </div>
-  );
-}
-
-function TaskEntry({
-  entry,
-}: {
-  entry: Extract<JournalEntry, { kind: 'task-added' | 'task-done' }>;
-}) {
-  const finished = entry.kind === 'task-done';
-  const color = entry.course?.color;
-  return (
-    <div className="flex items-start gap-3 border-b border-dashed border-line py-3 last:border-0">
-      <EntryMargin>
-        {finished ? (
-          <HandCheck size={13} color={color || 'var(--muted)'} strokeWidth={1.5} />
-        ) : (
-          <span
-            className="mt-[3px] block h-[6px] w-[6px] rounded-full border"
-            style={{ borderColor: color || 'var(--muted-soft)' }}
-          />
-        )}
-      </EntryMargin>
-      <div className="min-w-0 flex-1">
-        <p className="eyebrow m-0 !text-ink-soft">
-          {entry.course?.code || 'Task'}
-        </p>
-        <p className="mt-0.5 mb-0 font-serif text-[15px] font-medium text-ink">
-          {entry.task.title}
-        </p>
-      </div>
-      <span className="shrink-0 pt-[3px] text-[11.5px] text-muted">
-        {finished ? (entry.task.completedVia === 'skip' ? 'skipped' : 'finished') : 'added'}
-      </span>
-    </div>
   );
 }

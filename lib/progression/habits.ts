@@ -1,15 +1,10 @@
 import type { Course, Session, SessionSegment, Task } from '../data';
 import { isLoggableDuration } from '../session-safety';
 import { LONG_SITTING_SECONDS } from '../timer-idle';
-import { mondayOf } from '../utils';
 import { medianPace, readingPairs, type ReadingPair } from '../derive';
 import {
   HABIT_MIN_BLOCKS,
   HABIT_MIN_SITTINGS,
-  HABIT_MIN_TAGGED,
-  HABIT_MIN_WEEKS,
-  PEAK_MIN_DAYS,
-  PEAK_MIN_SHARE,
   REACHABLE_SECONDS,
   REACH_MAX_SECONDS,
   REACH_MIN_SECONDS,
@@ -19,25 +14,17 @@ import {
 /**
  * What the term has taught the app about how this reader studies.
  *
- * Everything else in this folder measures how much. This measures how: how
- * long a sitting actually runs, how long a block runs and whether it runs
- * past what it was set to, when in the day the work happens, which day of the
- * week carries the most, what a break really costs against what it was meant
- * to, how fast the reading goes on each course. None of it is a target and
- * none of it is compared to anybody else. It is a description of the reader,
- * drawn from their own rows, and it sharpens as the rows accumulate.
+ * How long a sitting runs, how long a block runs, when in the day the work
+ * happens, and how fast the reading goes on each course. None of it is a
+ * target and none of it is compared to anybody else.
  *
  * Every figure is a median, so one heroic evening does not redefine "usually",
  * and every figure is withheld until there is enough behind it to be a
- * habit rather than a coincidence (the HABIT_MIN_* constants). A figure that
- * has not taken shape yet is reported as such, which is the honest way for an
- * app to say it is still getting to know you.
+ * habit rather than a coincidence (the HABIT_MIN_* constants).
  *
- * Where does the app *use* this, beyond saying it back? Three places. Next
- * Mark's reach is the reader's own sitting rather than a fixed fifty minutes.
- * The start popover defaults to the block length the reader actually runs
- * on that course. And the observations (./observations.ts) are the margin
- * notes on Today and the course pages, which change as the term does.
+ * Up next sizes a session by it, the start popover opens on the block the
+ * reader actually runs on that course, and the finish sheet sets this
+ * session beside the usual one.
  *
  * It reads the whole term, including the part recorded before any of this
  * existed. That matters more than it sounds. A sitting only carries a chain
@@ -64,13 +51,6 @@ export interface Stat {
   upper: number;
 }
 
-export interface HourWindow {
-  /** The first of three consecutive hours, 0 to 23, local time. */
-  start: number;
-  /** The share of all focus that landed inside the window, 0 to 1. */
-  share: number;
-}
-
 /**
  * Where a block reading came from. `timed` is the chain of a continuous
  * sitting, which is a measurement. `sittings` is whole sittings that carry
@@ -86,16 +66,8 @@ export interface CourseHabit {
   blocksFrom: BlockSource;
   /** Whole sittings, in seconds. */
   sittings: Stat;
-  /** Blocks that were set a length, and how many ran past it by a minute or more. */
-  overrun: { n: number; over: number };
-  /** The three hours this course is most often worked in. */
-  peak: HourWindow | null;
-  /** Sittings tagged #distracted against sittings tagged at all. */
-  distracted: { n: number; count: number };
   /** Pages an hour, from readings finished with time logged against them. */
   pagesPerHour: number | null;
-  /** Days on which this course was the first thing worked. */
-  openedDays: number;
 }
 
 export interface Habits {
@@ -104,34 +76,17 @@ export interface Habits {
   /** Focus blocks, every course. See `blocksFrom` for where they came from. */
   blocks: Stat;
   blocksFrom: BlockSource;
-  /** Focus blocks per timed sitting. */
-  blocksPerSitting: Stat;
-  /** Breaks as taken, and the length they were set to. */
-  breaks: { taken: Stat; meant: Stat };
   /** Next Mark's reach for this reader, in seconds. */
   reach: number;
   /** Whether `reach` is the reader's own or the shipped default. */
   reachIsOwn: boolean;
   /** Focus seconds by local hour of day. */
   hours: number[];
-  peak: HourWindow | null;
-  /** Focus seconds by weekday, Sunday first. */
-  weekdays: number[];
-  /** The weekday that usually carries the most, or null until it clearly does. */
-  fullestDay: number | null;
-  /** Distinct days with something logged. */
-  days: number;
-  /** Distinct weeks with something logged. */
-  weeks: number;
   /**
    * Sittings the timer placed on the clock (the only ones that know when in
-   * the day they happened), which is what the peak and Stats' clock read.
+   * the day they happened), which is what a usual stop is read from.
    */
   placedSittings: number;
-  /** Sittings timed in the app, so they have a chain to read. */
-  timedSittings: number;
-  /** Sittings with no chain that could still be read as one unbroken stretch. */
-  flatSittings: number;
   byCourse: Map<string, CourseHabit>;
 }
 
@@ -174,34 +129,8 @@ function placeSitting(session: Session): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-/**
- * The three-hour window holding the most focus, if it holds enough to be a
- * peak: five placed sittings across three days at least, then 40% in the
- * window. Three evenings of one week are not a time of day yet.
- */
-function peakOf(hours: number[], placed: { n: number; days: Set<string> }): HourWindow | null {
-  if (placed.n < HABIT_MIN_SITTINGS || placed.days.size < PEAK_MIN_DAYS) return null;
-  const total = hours.reduce((a, b) => a + b, 0);
-  if (total <= 0) return null;
-  let best = 0;
-  let bestStart = 0;
-  for (let start = 0; start < 24; start++) {
-    const sum = hours[start] + hours[(start + 1) % 24] + hours[(start + 2) % 24];
-    if (sum > best) {
-      best = sum;
-      bestStart = start;
-    }
-  }
-  const share = best / total;
-  return share >= PEAK_MIN_SHARE ? { start: bestStart, share } : null;
-}
-
 function focusBlocks(segments: SessionSegment[] | undefined): SessionSegment[] {
   return (segments ?? []).filter((s) => s.kind === 'focus');
-}
-
-function tagged(note: string, tag: string): boolean {
-  return new RegExp(`(^|\\s)#${tag}(\\s|$)`).test(note);
 }
 
 export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]): Habits {
@@ -220,27 +149,15 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
   );
 
   const hours = new Array<number>(24).fill(0);
-  const weekdays = new Array<number>(7).fill(0);
-  const days = new Set<string>();
-  const weeks = new Set<string>();
 
   const allSittings: number[] = [];
   const allBlocks: number[] = [];
   /** Chainless sittings read as one stretch, kept apart from measured blocks. */
   const flatBlocks: number[] = [];
-  const perSitting: number[] = [];
-  const breaksTaken: number[] = [];
-  const breaksMeant: number[] = [];
-  let timedSittings = 0;
-  let flatSittings = 0;
 
   const courseSittings = new Map<string, number[]>();
   const courseBlocks = new Map<string, number[]>();
   const courseFlatBlocks = new Map<string, number[]>();
-  const courseOverrun = new Map<string, { n: number; over: number }>();
-  const courseHours = new Map<string, number[]>();
-  const courseTagged = new Map<string, { n: number; count: number }>();
-  const firstOfDay = new Map<string, { at: number; courseId: string }>();
 
   const bucket = <T,>(map: Map<string, T[]>, key: string): T[] => {
     let list = map.get(key);
@@ -251,13 +168,9 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
     return list;
   };
 
-  /** Sittings the timer placed on the clock, and the days they fell on. */
-  const placed = { n: 0, days: new Set<string>() };
-  const coursePlaced = new Map<string, { n: number; days: Set<string> }>();
+  let placedSittings = 0;
 
   for (const session of logged) {
-    days.add(session.date);
-    weeks.add(mondayOf(session.date));
     allSittings.push(session.durationSeconds);
     bucket(courseSittings, session.courseId).push(session.durationSeconds);
 
@@ -268,65 +181,28 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
       // Rest with no chain means it was broken somewhere nobody wrote down,
       // and a broken stretch is not a block.
       if (!session.breakSeconds) {
-        flatSittings += 1;
         flatBlocks.push(session.durationSeconds);
         bucket(courseFlatBlocks, session.courseId).push(session.durationSeconds);
       }
     }
-    if (blocks.length > 0) {
-      timedSittings += 1;
-      perSitting.push(blocks.length);
-      const over = courseOverrun.get(session.courseId) ?? { n: 0, over: 0 };
-      for (const block of blocks) {
-        allBlocks.push(block.seconds);
-        bucket(courseBlocks, session.courseId).push(block.seconds);
-        if (block.targetSeconds) {
-          over.n += 1;
-          if (block.seconds >= block.targetSeconds + 60) over.over += 1;
-        }
-      }
-      courseOverrun.set(session.courseId, over);
-      for (const rest of session.segments ?? []) {
-        if (rest.kind !== 'break') continue;
-        breaksTaken.push(rest.seconds);
-        if (rest.targetSeconds) breaksMeant.push(rest.targetSeconds);
-      }
-    }
-
-    if (tagged(session.note, 'focused') || tagged(session.note, 'distracted')) {
-      const t = courseTagged.get(session.courseId) ?? { n: 0, count: 0 };
-      t.n += 1;
-      if (tagged(session.note, 'distracted')) t.count += 1;
-      courseTagged.set(session.courseId, t);
+    for (const block of blocks) {
+      allBlocks.push(block.seconds);
+      bucket(courseBlocks, session.courseId).push(block.seconds);
     }
 
     const at = placeSitting(session);
     if (at) {
-      placed.n += 1;
-      placed.days.add(session.date);
-      const mineCount = coursePlaced.get(session.courseId) ?? { n: 0, days: new Set<string>() };
-      mineCount.n += 1;
-      mineCount.days.add(session.date);
-      coursePlaced.set(session.courseId, mineCount);
+      placedSittings += 1;
       // Spread the sitting across the hours it ran through, so a two hour
       // evening is an evening and not a spike at the minute it began.
       let remaining = session.durationSeconds;
       const cursor = new Date(at);
-      const mine = courseHours.get(session.courseId) ?? new Array<number>(24).fill(0);
       while (remaining > 0) {
         const untilNextHour = 3600 - (cursor.getMinutes() * 60 + cursor.getSeconds());
         const slice = Math.min(remaining, untilNextHour);
         hours[cursor.getHours()] += slice;
-        mine[cursor.getHours()] += slice;
         remaining -= slice;
         cursor.setTime(cursor.getTime() + slice * 1000);
-      }
-      courseHours.set(session.courseId, mine);
-      weekdays[new Date(session.date + 'T12:00:00').getDay()] += session.durationSeconds;
-
-      const held = firstOfDay.get(session.date);
-      if (!held || at.getTime() < held.at) {
-        firstOfDay.set(session.date, { at: at.getTime(), courseId: session.courseId });
       }
     }
   }
@@ -339,11 +215,6 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
   for (const pair of readingPairs(tasks, logged)) {
     if (!known.has(pair.courseId)) continue;
     bucket(pagesByCourse, pair.courseId).push(pair);
-  }
-
-  const openedDays = new Map<string, number>();
-  for (const { courseId } of firstOfDay.values()) {
-    openedDays.set(courseId, (openedDays.get(courseId) ?? 0) + 1);
   }
 
   const sittings = stat(allSittings);
@@ -364,16 +235,6 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
 
   const overall = chooseBlocks(allBlocks, flatBlocks);
 
-  // The fullest weekday, claimed only once there are enough weeks for a
-  // weekday to mean anything and the leader is clearly ahead of the rest.
-  let fullestDay: number | null = null;
-  if (weeks.size >= HABIT_MIN_WEEKS) {
-    const top = weekdays.reduce((best, v, i) => (v > weekdays[best] ? i : best), 0);
-    const rest = weekdays.filter((_, i) => i !== top);
-    const restMean = rest.reduce((a, b) => a + b, 0) / rest.length;
-    if (weekdays[top] > 0 && weekdays[top] >= restMean * 1.5) fullestDay = top;
-  }
-
   const byCourse = new Map<string, CourseHabit>();
   for (const course of courses) {
     const pace = pagesByCourse.get(course.id);
@@ -386,11 +247,7 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
       blocks: mine.blocks,
       blocksFrom: mine.from,
       sittings: stat(courseSittings.get(course.id) ?? []),
-      overrun: courseOverrun.get(course.id) ?? { n: 0, over: 0 },
-      peak: peakOf(courseHours.get(course.id) ?? [], coursePlaced.get(course.id) ?? { n: 0, days: new Set() }),
-      distracted: courseTagged.get(course.id) ?? { n: 0, count: 0 },
       pagesPerHour: pace && pace.length >= 2 ? medianPace(pace) : null,
-      openedDays: openedDays.get(course.id) ?? 0,
     });
   }
 
@@ -403,19 +260,10 @@ export function readHabits(courses: Course[], sessions: Session[], tasks: Task[]
     sittings,
     blocks: overall.blocks,
     blocksFrom: overall.from,
-    blocksPerSitting: stat(perSitting),
-    breaks: { taken: stat(breaksTaken), meant: stat(breaksMeant) },
     reach,
     reachIsOwn,
     hours,
-    peak: peakOf(hours, placed),
-    placedSittings: placed.n,
-    weekdays,
-    fullestDay,
-    days: days.size,
-    weeks: weeks.size,
-    timedSittings,
-    flatSittings,
+    placedSittings,
     byCourse,
   };
 }
@@ -471,28 +319,9 @@ export function hourLabel(hour: number): string {
   return h < 12 ? `${h}am` : `${h - 12}pm`;
 }
 
-/** "the evening", "late at night", for a peak window's first hour. */
-export function windowLabel(start: number): string {
-  if (start >= 5 && start < 9) return 'early in the morning';
-  if (start >= 9 && start < 12) return 'in the morning';
-  if (start >= 12 && start < 17) return 'in the afternoon';
-  if (start >= 17 && start < 21) return 'in the evening';
-  return 'late at night';
-}
-
-export const WEEKDAY_NAMES = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-
 /** Minutes, rounded to the nearest five, as a plain number. */
 export function roughMinutes(seconds: number): number {
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
 
-export { HABIT_MIN_BLOCKS, HABIT_MIN_SITTINGS, HABIT_MIN_TAGGED, HABIT_MIN_WEEKS };
+export { HABIT_MIN_BLOCKS };

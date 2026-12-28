@@ -84,6 +84,11 @@ const nextConfig = {
   // Stop advertising the framework and version to every visitor.
   poweredByHeader: false,
   reactStrictMode: true,
+  // The old Record screen. Its week table is on Stats now, and a bookmark or a
+  // home screen icon still points here.
+  async redirects() {
+    return [{ source: '/stamps/:path*', destination: '/stats', permanent: true }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

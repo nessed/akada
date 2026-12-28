@@ -6,11 +6,8 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import BackButton from '@/components/BackButton';
-import CoursePagePanel from '@/components/progression/CoursePagePanel';
 import CourseRecallPanel from '@/components/recall/CourseRecallPanel';
 import { useRecall } from '@/lib/recall/use-recall';
-import Marginalia from '@/components/progression/Marginalia';
-import { useProgression } from '@/lib/progression/use-progression';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import FirstNote from '@/components/FirstNote';
 import DatePicker from '@/components/DatePicker';
@@ -27,7 +24,6 @@ import CourseSessionLog from '@/components/course/CourseSessionLog';
 import LogTimeSheet from '@/components/LogTimeSheet';
 import CourseGoal from '@/components/course/CourseGoal';
 import GradeStanding from '@/components/course/GradeStanding';
-import PracticeScores from '@/components/course/PracticeScores';
 import WeakPointsPanel from '@/components/course/WeakPointsPanel';
 import { useArchivedCourse } from '@/components/course/useArchivedCourse';
 import type { Course, Session, Task } from '@/lib/data';
@@ -375,7 +371,6 @@ export default function CoursePage() {
               {course.name}
             </span>
           </h1>
-          <Marginalia courseId={course.id} className="mt-2.5" />
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
@@ -659,10 +654,6 @@ export default function CoursePage() {
             onStudy={(state, el) => setStartTarget({ task: state.task, course, anchor: el })}
           />
 
-          {/* This course's page, with its marks in the margin. Faded when the
-              course has been left alone, and never a word about the fading. */}
-          <CoursePageFromRecord course={course} />
-
           {/* What keeps going wrong, as Claude found it marking quizzes.
               Drawn only once there is something. */}
           <WeakPointsPanel course={course} />
@@ -674,10 +665,6 @@ export default function CoursePage() {
 
         {/* The right column, as stories under a pencil column rule. */}
         <aside className="relative mt-7 flex flex-col divide-y divide-line border-t border-line pt-7 [&>*]:py-7 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
-          {/* What the practice papers scored, once there are any: the one
-              panel here that reads what came out rather than what went in. */}
-          <PracticeScores sessions={courseSessions} tasks={courseTasks} color={course.color} />
-
           {/* The hours. The full log, and deleting from it, stay on Stats. */}
           <section>
             <div className="flex items-baseline justify-between">
@@ -808,20 +795,6 @@ function ArchivedCourseView({
       </section>
     </PageShell>
   );
-}
-
-/**
- * The course's page in the Record, when it has one. The progression layer
- * reads through the same SWR caches as the rest of the page, so this costs
- * no request and cannot disagree with the hours. Its own component because
- * that reading moves every second while a sitting runs, and only the panel
- * needs to move with it, not the page.
- */
-function CoursePageFromRecord({ course }: { course: Course }) {
-  const { progression } = useProgression();
-  const record = progression?.pages.get(course.id) ?? null;
-  if (!record) return null;
-  return <CoursePagePanel course={course} record={record} ink={progression?.ink.get(course.id) ?? null} />;
 }
 
 function sortNewestFirst(sessions: Session[]): Session[] {

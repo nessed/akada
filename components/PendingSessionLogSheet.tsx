@@ -15,8 +15,8 @@ import {
 import { AlreadyLoggedError, type Session } from '@/lib/data';
 import { loadQuizDraft } from '@/lib/quiz/draft';
 import { sittingSuggestions, sittingWindow } from '@/lib/session-suggestions';
-import { settled } from '@/lib/progression';
-import { useProgression } from '@/lib/progression/use-progression';
+import { settled } from '@/lib/progression/habits';
+import { useHabits } from '@/lib/use-habits';
 import { useTimerState } from '@/lib/timer-context';
 import { useSittingCourse } from '@/lib/use-sitting-course';
 import { keepLine } from '@/lib/recall/actions';
@@ -77,9 +77,7 @@ export default function PendingSessionLogSheet() {
     void loadSavePicture().catch(() => {});
     void loadDiveRecap().catch(() => {});
   }, [sittingLive]);
-  // The pending sitting is folded into this reading, so `sitting` is what
-  // saving it will do to the record, read before the reader decides.
-  const { sitting, logged } = useProgression();
+  const habits = useHabits();
   const [{ darkMode }] = usePreferences();
   // Closed for the reader in a way that puts the hours in doubt. A sitting
   // closed for sitting held too long is not one of them: a held clock counted
@@ -96,7 +94,7 @@ export default function PendingSessionLogSheet() {
       : null;
   // The reader's usual sitting on this course, from the record without this
   // one in it, so the figure is what "usually" meant before today.
-  const usual = pendingLog ? logged?.habits.byCourse.get(pendingLog.courseId)?.sittings ?? null : null;
+  const usual = pendingLog ? habits?.byCourse.get(pendingLog.courseId)?.sittings ?? null : null;
   const [open, setOpen] = useState(false);
   // Keep the picture, opened from under the dive's recap.
   const [pictureOpen, setPictureOpen] = useState(false);
@@ -311,7 +309,6 @@ export default function PendingSessionLogSheet() {
           ) : null
         }
         suggestions={suggestions}
-        effect={chosen && sitting?.courseId === pendingLog?.courseId ? sitting : null}
         usualSeconds={chosen && usual && settled(usual) ? usual.median : null}
         saving={saving || conflict !== null}
         notice={

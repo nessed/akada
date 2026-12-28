@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
 import NextMarkLine from '@/components/progression/NextMarkLine';
-import { useProgression } from '@/lib/progression/use-progression';
 import RecallDeck from '@/components/recall/RecallDeck';
 import BeforeExamPanel from '@/components/today/BeforeExamPanel';
 import { useRecall } from '@/lib/recall/use-recall';
@@ -896,10 +895,6 @@ function DashboardPageContent() {
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
             <div className="mb-7 empty:hidden"><BeforeExamPanel tasks={tasks} courses={courses} /></div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-[12.5px] text-muted">
-              {/* Continuity is measured in weeks now, not days. A daily
-                  streak asks a student to study on the Saturday of a wedding
-                  and then punishes them for the wedding. */}
-              <WeeksRunning />
               {progress && (
                 <span>
                   day{' '}
@@ -1220,24 +1215,6 @@ function DashboardPageContent() {
       />
 
     </PageShell>
-  );
-}
-
-/**
- * Continuity in weeks. Its own component because the run is read with the
- * sitting on the clock, which moves every second, and only this line needs
- * to move with it.
- */
-function WeeksRunning() {
-  const { progression } = useProgression();
-  const run = progression?.runs.current ?? 0;
-  // A run of none, or of the first week, is not a run yet.
-  if (run < 2) return null;
-  return (
-    <span>
-      <span className="font-mono text-[11px] not-italic tabular-nums text-ink">{run}</span>{' '}
-      weeks in a row
-    </span>
   );
 }
 

@@ -129,12 +129,12 @@ test('nothing is read from a sitting too short to log', () => {
   );
 });
 
-test('the first seconds of a first sitting say nothing and strike nothing', () => {
+test('the first seconds of a first sitting say nothing and ink nothing', () => {
   for (const courses of [[MATH], [MATH, PHYS]]) {
     const { before, after } = readings(courses, [], [], { courseId: 'math', date: THU, minutes: 14 / 60 }, THU);
     const effect = readSittingEffect(before, after, courses, 'math', THU);
     assert.deepEqual(effect.lines, []);
-    assert.ok(after.impressions.every((i) => i.struck === 0));
+    assert.equal(effect.marks, 0);
   }
 });
 

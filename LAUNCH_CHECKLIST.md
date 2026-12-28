@@ -365,7 +365,7 @@ Tick each one:
       running, elapsed time preserved
 - [ ] Toggle the tank sound (Deep drawing) **on an iPhone** → audio plays
 - [ ] Stop the timer → log the session
-- [ ] `/stats` → hours, heatmap and session history all render
+- [ ] `/stats` → this week, hours by course and the session list all render
 - [ ] Sign out → land on `/auth`
 - [ ] Press the **browser back button** → you must not see the dashboard
 - [ ] Sign back in → your data is all still there

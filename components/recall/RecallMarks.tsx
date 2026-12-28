@@ -70,8 +70,7 @@ const MAX_STROKES = 32;
  * Pressed hard for the settled ones, clear on several separate days running;
  * inked for the ones clear last time; broken for hazy; and the paper's own
  * rule for the ones that went or have not been asked yet, which is the part
- * still between the reader and ready. The same uprights as the tally in a
- * course's margin, and for the same reason: "nine of fourteen" is a count of
+ * still between the reader and ready. Uprights rather than a bar: "nine of fourteen" is a count of
  * things, and a percentage of them would be a number nobody can act on.
  */
 export function RecallStrokes({

@@ -51,7 +51,7 @@ import {
  * looking for, and each opening the same way: its name, one line on what is
  * in it, then the rows. It used to be eight sections under three group
  * labels (Study, You, More) that sorted nothing: the day's end and a lifetime
- * tally sat under Goals, the tap sounds under Timer, the privacy policy
+ * total sat under Goals, the tap sounds under Timer, the privacy policy
  * under Data, and Profile was a whole section holding one field with its own
  * Cancel and Save. Every nested view also kept the "← Back" it had from the
  * phone sheet, so half the sections sat indented under a button that went
@@ -431,19 +431,6 @@ export default function SettingsPage() {
                   />
                   <SoundSampler />
                 </SettingGroup>
-
-                {/* `hideWeekends` is read in exactly one place, the Stats
-                    heatmap. It once sat under Goals claiming the streak and
-                    the weekly pace skipped weekends, which neither has ever
-                    done. */}
-                <SettingGroup label="Stats">
-                  <SettingToggleRow
-                    label="Hide weekends in the study calendar"
-                    sub="Stats shows Monday to Friday only"
-                    value={prefs.hideWeekends}
-                    onChange={(v) => setPrefs({ hideWeekends: v })}
-                  />
-                </SettingGroup>
               </>
             )}
 
@@ -521,7 +508,7 @@ export default function SettingsPage() {
                   </div>
                 </section>
 
-                <SettingGroup label="Your record">
+                <SettingGroup label="Your sessions">
                   <SettingRow
                     label="Export sessions as CSV"
                     sub={`${safeSessions.length} ${

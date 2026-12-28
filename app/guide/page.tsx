@@ -26,7 +26,7 @@ const CONTENTS = [
   { id: 'marks', title: 'Your grade' },
   { id: 'recall', title: 'Recall' },
   { id: 'notes', title: 'Study' },
-  { id: 'stats', title: 'Stats and the Record' },
+  { id: 'stats', title: 'Stats' },
   { id: 'claude', title: 'Let Claude add your deadlines' },
   { id: 'small', title: 'Tips' },
 ];
@@ -172,17 +172,15 @@ export default function GuidePage() {
         </p>
       </Section>
 
-      <Section id="stats" title="Stats and the Record">
+      <Section id="stats" title="Stats">
         <p>
-          <strong>Stats</strong>{' '}shows your study hours by day, week and course, and a list of
-          every session.
+          <strong>Stats</strong>{' '}shows this week&rsquo;s study hours next to last week&rsquo;s, your
+          hours on each course week by week, the times you usually study, and how much of your
+          grade is still to come.
         </p>
         <p>
-          <strong>Record</strong>{' '}shows up after your first session. You get one{' '}
-          <strong>tally</strong>{' '}for every 40 minutes you study a course, and 15 tallies fill a
-          page. It also counts how many weeks in a row you have studied, and gives you a{' '}
-          <strong>stamp</strong>{' '}when you reach a number of hours or full pages. All of it
-          comes from the sessions you save.
+          Every session you have saved is listed at the bottom. You can delete one there. To add
+          time you studied without the timer, open the course and press <strong>Log time</strong>.
         </p>
       </Section>
 

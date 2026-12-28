@@ -11,7 +11,6 @@ import { useUpNext } from '@/lib/use-up-next';
 import { resolveTint } from '@/lib/utils';
 import { sortCourses } from '@/lib/data/course-order';
 import ReorderList from '@/components/ReorderList';
-import { useRecordEarned } from '@/lib/record-earned';
 import { RAIL_COLLAPSED_KEY as COLLAPSE_KEY, writeRailAttribute } from '@/lib/rail';
 import { isTouchInput } from '@/lib/input';
 import type { Course } from '@/lib/data/types';
@@ -93,16 +92,6 @@ const NAV: NavItem[] = [
     icon: (
       <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
         <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6" />
-      </svg>
-    ),
-  },
-  {
-    href: '/stamps',
-    label: 'Record',
-    icon: (
-      <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <circle cx="12" cy="12" r="8" />
-        <circle cx="12" cy="12" r="3.5" />
       </svg>
     ),
   },
@@ -211,7 +200,6 @@ interface Tip {
 
 export default function DesktopRail() {
   const pathname = usePathname();
-  const recordEarned = useRecordEarned();
   const [collapsed, setCollapsed] = useRailCollapsed();
   const { courses } = useCourses();
   const { tasks } = useTasks();
@@ -572,7 +560,7 @@ export default function DesktopRail() {
           </button>
         </div>
 
-        {NAV.filter((item) => recordEarned || item.href !== '/stamps').map((item) =>
+        {NAV.map((item) =>
           screenRow(
             item,
             item.href === '/tasks' && openCounts.total > 0 ? (

@@ -7,7 +7,7 @@ import { formatHM, formatRelativeDate } from '@/lib/utils';
 interface Props {
   /** This course's sessions, newest first. */
   sessions: Session[];
-  /** The course's own colour, for the tally stroke in the margin. */
+  /** The course's own colour, for the stroke in the margin. */
   color: string;
   /** How many to print before the page stops. */
   limit?: number;
@@ -16,9 +16,8 @@ interface Props {
 }
 
 /**
- * The hours, written down. Same ledger line the Stats journal uses, a tally
- * stroke in the margin, the day, whatever note was left, the duration in mono,
- * minus the swipe-to-delete: a session is deleted where the whole log lives.
+ * The hours, written down: a stroke in the margin, the day, whatever note was left, the duration in mono,
+ * minus the swipe-to-delete: a session is deleted in the list on Stats.
  */
 export default function CourseSessionLog({
   sessions,

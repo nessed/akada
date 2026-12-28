@@ -131,6 +131,12 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   there. "The whole sitting" is `lib/ocean/picture/`. Both go out through
   `lib/print/` (strip rendering, the streaming PNG, the print frame and
   sizes).
+- **Stats** is five panels (`components/stats/` and
+  `components/term/GradeWeighting.tsx`) over the readings in
+  `lib/stats-lens.ts`. A panel with nothing to say is not drawn.
+- **How a reader usually studies** (block and session lengths, the hours
+  they study in, their reading pace) is `lib/progression/habits.ts`, read in
+  components through `useHabits` (`lib/use-habits.ts`).
 - **The deep's pen** (one ink, pressure lines, hatching, stipple, watercolour
   fills) is `lib/ocean/pen.ts`. Anything new drawn in the sea uses it.
 - **Fish forms** (which kind of fish: jack, disc, hatchet, grenadier…) are

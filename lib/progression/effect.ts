@@ -113,15 +113,6 @@ export function readSittingEffect(
     }
   }
 
-  // Impressions. Only the rung struck, in the same words the Record uses.
-  for (const ladder of after.ladders) {
-    const was = before.impressions.find((i) => i.id === ladder.id)?.struck ?? 0;
-    const now = after.impressions.find((i) => i.id === ladder.id)?.struck ?? 0;
-    if (now > was) {
-      lines.push(`${ladder.name.toLowerCase()} · ${ladder.format(ladder.thresholds[now - 1])}, new stamp`);
-    }
-  }
-
   const onPage = pagesAfter?.onPage ?? 0;
   const tally =
     pages > 0 && onPage === 0
