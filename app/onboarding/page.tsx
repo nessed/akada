@@ -308,8 +308,9 @@ function OnboardingContent() {
               // The same sheet every Claude button opens, carried over to
               // Today: what Claude will do, the exact words, how to connect.
               claude.ask({
-                does: 'Claude reads your course outlines and puts every deadline into Akada, with its date and weight.',
+                does: 'Let Claude add deadlines from your outline, then check them in Akada.',
                 prompt: outlinePrompt(courses.map((c) => c.code)),
+                reviewOutline: true,
               });
               router.replace('/dashboard');
             }}
@@ -765,7 +766,7 @@ function DeadlinesStep({
       <div className="px-7 pt-7 flex flex-col gap-3">
         <DeadlineChoice
           title="Hand Claude your course outlines"
-          body="Claude is an AI app, like ChatGPT, and a free account is enough. Connect it to Akada once, attach an outline, and every quiz, assignment and exam goes in with its date and weight. About ten minutes the first time."
+          body="Claude is a separate AI app, like ChatGPT, and a free account is enough. Link it to Akada, send one outline, then check the deadlines it adds. Allow about ten minutes for your first course."
           action="Show me how"
           onClick={onClaude}
           primary

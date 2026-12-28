@@ -43,17 +43,17 @@ export default function ClaudePage() {
       standfirst={
         <>
           Connect Akada to Claude once and you can talk to Claude about your semester.
-          It can see what is due, and it can write into your planner for you, so you
-          never have to type a deadline in.
+          It can see what is due and add deadlines from your course outlines, ready
+          for you to check in Akada.
         </>
       }
     >
       <ChatSketch />
 
-      <Section id="setup" title="Set it up, once" aside="you only ever do this once">
+      <Section id="setup" title="Link, send, then check" aside="start with one course">
         <p>
-          About five minutes, easiest on a laptop. Once it is connected it works in Claude
-          on your phone too.
+          Allow about ten minutes for your first course, easiest on a laptop. Once
+          linked, you can use Akada through Claude on your phone too.
         </p>
         <p>
           <strong>Set Akada up first.</strong>{' '}
@@ -65,13 +65,20 @@ export default function ClaudePage() {
         </p>
         <ConnectSteps />
         <p>
-          Then start a new chat, attach an outline, and say &ldquo;put everything into
-          Akada&rdquo;. If Claude says it can&apos;t reach Akada, press <strong>+</strong> in
+          Then start a new chat, attach one outline, and say &ldquo;put the deadlines
+          from this outline into Akada; tell me if any dates are missing&rdquo;.
+          If Claude says it can&apos;t reach Akada, press <strong>+</strong> in
           the chat, then <strong>Connectors</strong>, and switch Akada on.
         </p>
         <p>
-          Claude is a separate app, made by Anthropic, with its own account. Akada does not
-          need it: you can{' '}
+          Come back to <Link className="hand-underline text-ink" href="/tasks">Tasks</Link>{' '}
+          and check the dates against your outline. On your course page, review and
+          accept the suggested grading scheme. If a deadline changes in your LMS or
+          class chat later, tell Claude or edit it in Akada; those announcements are
+          not imported automatically.
+        </p>
+        <p>
+          Prefer to start without Claude? You can{' '}
           <a className="hand-underline text-ink" href="#without">
             do everything by hand
           </a>

@@ -1285,16 +1285,17 @@ function GettingStarted({
         Put in what&apos;s due, and this is where Akada tells you what to do next.
       </p>
       <p className="m-0 mt-2 max-w-[520px] font-serif text-[14px] italic leading-[1.55] text-muted">
-        Quickest is to hand Claude your course outlines and let it write every deadline
-        in. Or add them one at a time.
+        Let Claude add deadlines from one course outline, then check them here.
+        Or add them yourself, one at a time.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() =>
             claude.ask({
-              does: 'Claude reads your course outlines and puts every deadline into Akada, with its date and weight.',
+              does: 'Let Claude add deadlines from your outline, then check them in Akada.',
               prompt: outlinePrompt(courseCodes),
+              reviewOutline: true,
             })
           }
           className="inline-flex h-11 items-center rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast"

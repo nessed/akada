@@ -12,11 +12,11 @@
 /** Every deadline in the outlines, into Akada. */
 export function outlinePrompt(courseCodes: string[]): string {
   const courses = courseCodes.length ? courseCodes.join(', ') : 'my courses';
-  return `I'm going to attach my course outlines for ${courses}. Wait until I have actually attached them before you do anything.
+  return `My courses in Akada are ${courses}. I'm going to attach one course outline to start. Wait until I have actually attached it before you do anything.
 
-Then read each one and put every assignment, reading, quiz and exam into Akada under its course, with the due date and what it is worth as a percentage of the course where the outline says. Mark readings as readings with their page count when the outline gives one, and exams as exams. Put how each course is graded into its grading scheme too, for me to accept in Akada.
+Then read it and put every assignment, reading, quiz and exam into Akada under its course, with the due date and what it is worth as a percentage of the course where the outline says. Mark readings as readings with their page count when the outline gives one, and exams as exams. Put how the course is graded into its grading scheme too, for me to accept in Akada.
 
-Don't guess a date or a weight the outline doesn't give. Tell me what was missing or unclear instead, and list what you added when you're done.`;
+Don't guess a date or a weight the outline doesn't give. Tell me what was missing or unclear instead, and list what you added when you're done. Remind me to check the dates in Akada's Tasks and accept the proposed grading scheme on the course page. Then we can do the next outline.`;
 }
 
 /** A study note on something, written onto the Study shelf. */
