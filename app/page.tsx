@@ -251,7 +251,7 @@ export default function LandingPage() {
         <div className="min-w-0 lg:pt-6">
           <p className="eyebrow m-0">Works inside Claude</p>
           <h2 className="m-0 mt-4 font-serif text-[36px] font-normal leading-[1.08] tracking-[-0.02em] sm:text-[50px]">
-            Hand it your outline. <em className="font-light">Never type a deadline.</em>
+            Hand it your outline. <em className="font-light">Let it fill your planner.</em>
           </h2>
           <p className="mt-5 mb-0 font-serif text-[17px] leading-[1.65] text-ink-soft sm:text-[18.5px]">
             Claude is a free AI app, like ChatGPT. Connect Akada to it once. Then attach an outline and say &ldquo;put

@@ -26,6 +26,12 @@ export default function ConnectSteps() {
   );
 
   return (
+    <>
+    <p className="!mt-0">
+      Claude is a separate AI app, like ChatGPT, with its own account. This link lets
+      it read and update your Akada planner when you ask. Keep Akada open while you
+      set it up in the other tab.
+    </p>
     <ol className="doc-steps">
       <li>
         {open}
@@ -36,8 +42,8 @@ export default function ConnectSteps() {
       </li>
       {!DIRECTORY_SLUG && (
         <li>
-          Press <strong>Continue</strong>, then <strong>Add</strong>. Claude shows a caution
-          first, the same one for every app added from a link.
+          Claude shows a caution for an app added from a link. Check that you are
+          adding <strong>Akada</strong>, then press <strong>Continue</strong> and <strong>Add</strong>.
         </li>
       )}
       <li>
@@ -58,5 +64,11 @@ export default function ConnectSteps() {
         )}
       </li>
     </ol>
+    <p>
+      Linking the apps does not send a message or import anything. You choose what
+      to ask Claude next. You can remove Akada in Claude&apos;s Connectors settings
+      whenever you want; what it already added stays in your planner.
+    </p>
+    </>
   );
 }

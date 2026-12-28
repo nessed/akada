@@ -16,6 +16,8 @@ export interface ClaudeAsk {
   does: string;
   /** The prompt, exactly as it will be copied. */
   prompt: string;
+  /** Outline imports need a return path to check dates and accept grading. */
+  reviewOutline?: boolean;
 }
 
 interface ClaudeSheetApi {
@@ -124,13 +126,13 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
         {first && (
           <section className="mt-5 border-t border-line pt-4">
             <div className="flex items-baseline justify-between gap-4">
-              <p className="eyebrow m-0 text-ink-soft">First, and only once: connect Claude to Akada</p>
+              <p className="eyebrow m-0 text-ink-soft">First: link Claude to Akada</p>
               <button
                 type="button"
                 onClick={() => setAlready(true)}
                 className="hand-underline shrink-0 bg-transparent py-1 font-serif text-[13px] text-muted"
               >
-                already done
+                I&apos;ve linked it
               </button>
             </div>
             <div className="legal-prose mt-3 [&_li]:!text-[15px]">
@@ -140,7 +142,7 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
         )}
 
         <p className="eyebrow m-0 mt-5 text-ink-soft">
-          {first ? 'Then paste this into a new chat in Claude' : 'What gets copied'}
+          {first ? 'Next: copy this message for Claude' : 'Your message for Claude'}
         </p>
         <pre
           ref={promptRef}
@@ -149,6 +151,35 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
         >
           {view.prompt}
         </pre>
+        {view.reviewOutline && (
+          <section className="mt-5 border-t border-line pt-4">
+            <p className="eyebrow m-0 text-ink-soft">After Claude has added your deadlines</p>
+            <p className="m-0 mt-2 font-serif text-[14px] leading-[1.55] text-ink-soft">
+              Come back here and check the dates against your outline. Add any dates
+              Claude could not find, then review the suggested grading on your course page.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-5">
+              <Link href="/tasks" onClick={onClose} className="hand-underline inline-flex min-h-[44px] items-center font-serif text-[14px] text-ink">
+                Check deadlines
+              </Link>
+              <Link href="/courses" onClick={onClose} className="hand-underline inline-flex min-h-[44px] items-center font-serif text-[14px] text-ink">
+                Review course grading
+              </Link>
+            </div>
+          </section>
+        )}
+        <details className="mt-4 border-t border-line pt-3">
+          <summary className="cursor-pointer py-2 font-serif text-[14px] text-ink-soft">
+            Claude cannot reach Akada?
+          </summary>
+          <p className="m-0 mt-2 font-serif text-[14px] leading-[1.55] text-ink-soft">
+            In your Claude chat, press +, then Connectors, and switch Akada on.
+            If you removed it or it still cannot connect,{' '}
+            <Link href={`${CLAUDE_PAGE}#setup`} onClick={onClose} className="hand-underline text-ink">
+              follow the connection steps again
+            </Link>.
+          </p>
+        </details>
         </div>
 
         <div className="mt-4 flex gap-2.5">
@@ -159,13 +190,22 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
           >
             Close
           </button>
-          <button
+          {copied === 'yes' ? (
+            <a
+              href="https://claude.ai/new"
+              target="_blank"
+              rel="noreferrer"
+              className="flex-1 rounded-[10px] bg-primary px-2 py-3.5 text-center text-sm font-medium text-primary-contrast"
+            >
+              Open Claude to paste
+            </a>
+          ) : <button
             type="button"
             onClick={copy}
             className="flex-1 rounded-[10px] bg-primary py-3.5 text-sm font-medium text-primary-contrast"
           >
-            {copied === 'yes' ? 'Copied' : first ? 'Copy the message' : 'Copy'}
-          </button>
+            Copy the message
+          </button>}
         </div>
         {copied === 'failed' && (
           <p className="m-0 mt-2 font-serif text-[12.5px] italic text-muted">
@@ -173,15 +213,14 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
           </p>
         )}
 
-        <p className="m-0 mt-4 border-t border-line pt-3.5 font-serif text-[13px] italic leading-[1.55] text-muted">
+        <p role="status" className="m-0 mt-4 border-t border-line pt-3.5 font-serif text-[13px] italic leading-[1.55] text-muted">
           {copied === 'yes' ? (
             <>
-              Now open{' '}
-              <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="hand-underline not-italic text-ink">
-                a new chat in Claude
-              </a>{' '}
-              and paste it. If Claude says it cannot reach Akada, press <span className="not-italic">+</span>, then
-              Connectors, and switch Akada on.
+              Message copied, not sent. Open Claude, paste it{view.reviewOutline ? ', attach one course outline' : ''}, and send.
+              {' '}Keep this tab open to return to your planner.{' '}
+              <button type="button" onClick={copy} className="hand-underline bg-transparent py-1 not-italic text-ink">
+                Copy again
+              </button>
             </>
           ) : first ? (
             <>

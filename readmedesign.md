@@ -3748,7 +3748,15 @@ connecting steps first and the prompt under them, with "already done" to skip
 them; one that has gets the prompt and a **How to connect** line. Which it is
 comes off the account (`lib/use-claude-connected.ts`, written by the consent
 page), and it means "has connected", since Claude never says when Akada is
-removed. After copying, the foot of the sheet says where to paste it. The prompts live
+removed. The shared steps explain the separate Claude account before the outgoing
+link and distinguish linking from importing. After copying, the primary action
+becomes **Open Claude to paste**, with a **Copy again** line and an explicit
+"Message copied, not sent" status. Outline requests carry `reviewOutline`: they
+start with one outline and include return links to check Tasks and review course
+grading. These links are instructions, never an assertion that an import succeeded.
+A quiet **Claude cannot reach Akada?** disclosure keeps reconnect help available
+even for an account that connected before. The public guide explains that later LMS
+and class-chat announcements must be supplied separately. The prompts live
 beside what they are for (`lib/grading-prompt.ts`, `lib/recall/prompt.ts`,
 `lib/notes/prompt.ts`, and `lib/claude-asks.ts` for the outline, note and
 quiz asks). Settings has a Claude section for the same links.
