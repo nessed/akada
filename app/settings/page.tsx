@@ -24,7 +24,7 @@ import {
 } from '@/components/settings/SettingsPrimitives';
 import { useNotice } from '@/components/Notice';
 import { createClient } from '@/lib/supabase';
-import { clearClientSessionState } from '@/lib/session-cleanup';
+import { clearClientSessionState, signOutHere } from '@/lib/session-cleanup';
 import { CONTACT_EMAIL } from '@/lib/contact';
 import { isLoggableDuration } from '@/lib/session-safety';
 import { downloadSessionsCsv } from '@/lib/sessions-csv';
@@ -215,20 +215,12 @@ export default function SettingsPage() {
   }
 
   async function signOut() {
-    try {
-      // This device only. The SDK's default is every device at once, so
-      // signing out of a library computer used to sign the laptop at home
-      // out mid-session too, and its open pages started failing.
-      await createClient().auth.signOut({ scope: 'local' });
-    } catch {
-      // Includes the local adapter, where there is no Supabase to sign out of.
-      // Falls through either way: a failed server sign-out must not leave
-      // someone stuck signed in on this device.
-    }
-    // The timer, preferences and anything the local adapter cached all
-    // outlive the Supabase session, so wipe them before leaving. Otherwise
-    // the next person on a shared laptop inherits them.
-    clearClientSessionState();
+    // This device only. The SDK's default is every device at once, so signing
+    // out of a library computer used to sign the laptop at home out mid-session
+    // too, and its open pages started failing. The timer, preferences and
+    // anything the local adapter cached go with it, or the next person on a
+    // shared laptop inherits them.
+    await signOutHere(() => createClient().auth.signOut({ scope: 'local' }));
     // A hard navigation rather than router.replace, so the SWR cache, the
     // timer context and every other in-memory copy of the previous user's
     // data goes with the page.
