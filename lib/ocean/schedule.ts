@@ -221,7 +221,7 @@ function membersPerSpawn(pool: Species[]): number {
 /**
  * Which species a given second set off, if any, in a full-screen sea. Uses
  * the same first two rolls as `visitorsAt`, so it names exactly who swam by;
- * the recap reads this, so it is the same on a phone and a monitor.
+ * the kept picture reads this, so it is the same on a phone and a monitor.
  */
 export function spawnAt(biome: Biome, slot: number): Species | null {
   const r = mulberry32(hash32(biome.key, 'slot', slot));

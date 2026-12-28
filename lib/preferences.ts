@@ -73,12 +73,6 @@ export interface Preferences {
    * account's: set it through chooseDayEnd in lib/day-end.ts.
    */
   dayEndingHour: number;
-  /**
-   * Whether the log sheet opens with "Add a note" folded open. A layout
-   * choice, remembered from the last time the reader opened or closed it;
-   * not an explanation, so not a dismissed flag.
-   */
-  logNotesOpen: boolean;
 }
 
 const DEFAULTS: Preferences = {
@@ -101,7 +95,6 @@ const DEFAULTS: Preferences = {
   hideWeekends: false,
   darkMode: true,
   dayEndingHour: 0,
-  logNotesOpen: false,
 };
 
 const STORAGE_KEY = 'akada.preferences.v1';
@@ -158,8 +151,6 @@ function sanitizePreferences(value: unknown): Preferences {
       typeof parsed.dayEndingHour === 'number' && parsed.dayEndingHour >= 0 && parsed.dayEndingHour <= DAY_ENDING_HOUR_MAX
         ? Math.round(parsed.dayEndingHour)
         : DEFAULTS.dayEndingHour,
-    logNotesOpen:
-      typeof parsed.logNotesOpen === 'boolean' ? parsed.logNotesOpen : DEFAULTS.logNotesOpen,
   };
 }
 
@@ -306,7 +297,7 @@ export const PAPER_TONES: Record<PaperTone, ToneTokens> = {
  * hand-drawn underline, which was stroked in daylight ink; and the scrim.
  */
 /** The hand-drawn underline in the night paper's light ink. */
-export const NIGHT_UNDERLINE =
+const NIGHT_UNDERLINE =
 "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'><path d='M2 5 Q40 2 80 4 T160 5 T198 4' stroke='%23EFE9DC' stroke-width='1.4' fill='none' stroke-linecap='round' opacity='0.55'/></svg>\")";
 
 const NIGHT_TOKENS: Record<string, string> = {

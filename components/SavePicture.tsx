@@ -6,11 +6,10 @@ type Sheet = ComponentType<ComponentProps<typeof import('./SavePictureSheet').de
 
 /**
  * Keep the picture, fetched when it is first wanted. The sheet brings the
- * whole of the deep's drawing with it (lib/ocean/picture), and the log sheet
- * that offers it is on every screen, so a static import put that drawing in
- * every page's JavaScript.
+ * whole of the deep's drawing with it (lib/ocean/picture), which the
+ * timer should not have to wait for.
  */
-export const loadSavePicture = () => import('./SavePictureSheet');
+const loadSavePicture = () => import('./SavePictureSheet');
 
 export default function SavePicture(props: ComponentProps<Sheet>) {
   const [Loaded, setLoaded] = useState<Sheet | null>(null);

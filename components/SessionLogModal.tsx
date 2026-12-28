@@ -1,78 +1,60 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Course, SessionSegment, Task } from '@/lib/data';
-import { MARKS_PER_PAGE, type SittingEffect } from '@/lib/progression';
+import type { Course, Task } from '@/lib/data';
 import { formatHM, resolveTint } from '@/lib/utils';
-import { clampSessionSeconds, cleanScore, isLoggableDuration } from '@/lib/session-safety';
+import { clampSessionSeconds, isLoggableDuration } from '@/lib/session-safety';
 import HandCheck from '@/components/notebook/HandCheck';
-import SessionChain from '@/components/SessionChain';
-import TallyMarks from '@/components/progression/TallyMarks';
+import SelectField from './SelectField';
 import { ButtonSpinner } from './LoadingIndicator';
 import { useLeaving } from './Leaving';
-import { usePreferences } from '@/lib/preferences';
 import { useEnterKey } from '@/lib/use-enter-key';
 
-// Quick-reflection tag chips. Tapping appends `#tag` into the note so the
-// data shape stays the same, no schema migration needed for this flourish.
-const REFLECTION_TAGS = ['focused', 'distracted', 'reading', 'writing', 'practice'];
-
+/**
+ * The sheet that ends a session: the time, what it was for, one line about
+ * it, Save. Every student goes through it after every session, so anything
+ * else it might say belongs on another screen.
+ */
 interface Props {
   open: boolean;
   course: Course | null;
-  /** The task the session was against, when it was against one. */
+  /** The task the session was started on, when it was started on one. */
   task?: Task | null;
+  /** The course's open tasks, for a session started on the course alone. */
+  openTasks?: Task[];
   /**
    * Focus time. The headline figure, and the only one that gets logged. Zero
    * while the reader has still to choose it in `notice`: no figure is drawn
    * and Save waits.
    */
   durationSeconds: number;
-  /** Rest taken during the sitting, reported beside the hours, never in them. */
+  /** Rest taken during the session, said beside the time, never in it. */
   breakSeconds?: number;
-  /** The shape of the sitting, when it had one. */
-  segments?: SessionSegment[];
-  /**
-   * What this sitting did to the record, and what is nearest after it. The
-   * one moment a reader is guaranteed to look at the sitting is the moment
-   * they are asked to keep it, and for a long time this sheet showed a
-   * duration and a question and not a word about why the duration mattered.
-   */
-  effect?: SittingEffect | null;
-  /** The deep's read of the session, when the timer drew one. */
-  recap?: React.ReactNode;
-  /**
-   * How long this reader's sittings on this course usually run, in seconds,
-   * once there are enough to say. Set beside this one with no verb between
-   * them, the way the week is set beside a typical week: two facts, nothing
-   * to beat.
-   */
-  usualSeconds?: number | null;
   /**
    * Lines read off what happened while the clock ran (a quiz handed in, a
    * note read through), offered under the note to be taken with a tap.
    */
   suggestions?: string[];
   saving?: boolean;
+  /** A question is open in front of this sheet, so Enter is not Save's. */
+  asking?: boolean;
   errorMessage?: string;
   /**
-   * Why the sheet is here and anything to decide about the length: "You
-   * stopped a 1h session on ECON 100 and haven't saved it", or why a timer
-   * was cut and the way to keep the full time. Under the heading.
+   * Why the clock stopped by itself, and anything to decide about the
+   * length. Under the heading, and nothing when neither applies.
    */
   notice?: React.ReactNode;
   onCancel: () => void;
   /**
    * `keep` is one thing from the sitting the reader wants to be asked about
    * later, or an empty string. It becomes a recall item for the course.
-   * `practice` is what a practice paper done in the sitting scored, when the
-   * reader wrote one down.
+   * `taskId` is the task the session was for, or null.
    */
   onSave: (
     note: string,
     markTaskDone: boolean,
     keep: string,
-    practice: { score: number; outOf: number } | null,
+    taskId: string | null,
   ) => void;
 }
 
@@ -80,14 +62,12 @@ export default function SessionLogModal({
   open,
   course,
   task = null,
+  openTasks = [],
   durationSeconds,
   breakSeconds = 0,
-  segments = [],
-  effect = null,
-  recap = null,
-  usualSeconds = null,
   suggestions = [],
   saving = false,
+  asking = false,
   errorMessage = '',
   notice = null,
   onCancel,
@@ -95,24 +75,17 @@ export default function SessionLogModal({
 }: Props) {
   const [note, setNote] = useState('');
   const [keep, setKeep] = useState('');
-  const [scored, setScored] = useState('');
-  const [outOf, setOutOf] = useState('');
-  // Whether the score line has been left, so its warning waits for the
-  // reader to finish rather than appearing on the first keystroke.
-  const [scoreLeft, setScoreLeft] = useState(false);
+  const [taken, setTaken] = useState<string[]>([]);
+  const [picked, setPicked] = useState('');
   const [markDone, setMarkDone] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  // Whether "Add a note" is folded open, remembered as a layout choice.
-  const [prefs, updatePrefs] = usePreferences();
-  const notesOpen = prefs.logNotesOpen;
 
   useEffect(() => {
     if (open) {
       setNote('');
       setKeep('');
-      setScored('');
-      setOutOf('');
-      setScoreLeft(false);
+      setTaken([]);
+      setPicked('');
       // Never pre-ticked. Finishing a block is not the same as finishing the
       // chapter, and a box that arrives ticked gets confirmed without being
       // read.
@@ -129,8 +102,12 @@ export default function SessionLogModal({
   }, [open]);
 
   const [shown, leaving] = useLeaving(open);
-  const canSaveNow = open && isLoggableDuration(durationSeconds) && !saving;
-  useEnterKey(canSaveNow, () => onSave(note, markDone, keep, practice));
+  // The task it was started on, or the one picked here.
+  const forTask = task ?? openTasks.find((item) => item.id === picked) ?? null;
+  const save = () =>
+    onSave([note.trim(), ...taken].filter(Boolean).join('\n'), markDone, keep, forTask?.id ?? null);
+  const canSaveNow = open && isLoggableDuration(durationSeconds) && !saving && !asking;
+  useEnterKey(canSaveNow, save);
 
   if (!shown || !course) return null;
   const canSave = isLoggableDuration(durationSeconds) && !saving;
@@ -146,59 +123,6 @@ export default function SessionLogModal({
   ).padStart(2, '0');
   const secondsPart = String(safeSeconds % 60).padStart(2, '0');
   const rest = clampSessionSeconds(breakSeconds);
-  // The rest figure is set the same way as the headline above it rather than
-  // through formatHHMMSS, which always writes the hours place: "00:05:00"
-  // beside "20:03" reads as two different kinds of number.
-  const restFace = `${Math.floor(rest / 3600) > 0 ? `${Math.floor(rest / 3600)}:` : ''}${String(
-    Math.floor(rest / 3600) > 0 ? Math.floor((rest % 3600) / 60) : Math.floor(rest / 60),
-  ).padStart(2, '0')}:${String(rest % 60).padStart(2, '0')}`;
-  const breakCount = segments.filter((segment) => segment.kind === 'break').length;
-  // What was written on each break about the block before it. The last block
-  // of a sitting has no break after it, so it has none; the note field below
-  // is the freshest thing in mind at that point and covers it.
-  const blockNotes = segments.filter(
-    (segment) => segment.kind === 'focus' && (segment.note ?? '').trim() !== '',
-  );
-  const practice = cleanScore(scored, outOf);
-  // Something written in the score line that is not a score: said under it
-  // once both halves are in or the line has been left, and left out of the
-  // save rather than blocking it, since the sitting is the record and the
-  // score is only commentary on it.
-  const bothIn = scored.trim() !== '' && outOf.trim() !== '';
-  const anyIn = scored.trim() !== '' || outOf.trim() !== '';
-  const scoreProblem = !practice && (bothIn || (scoreLeft && anyIn));
-
-  // A suggestion taken sits on its own line in the note, so taking two reads
-  // as two things done rather than one run-on sentence. Tapped again, it goes.
-  function hasLine(line: string) {
-    return note.split('\n').some((row) => row.trim() === line);
-  }
-
-  function toggleSuggestion(line: string) {
-    if (hasLine(line)) {
-      setNote((current) =>
-        current
-          .split('\n')
-          .filter((row) => row.trim() !== line)
-          .join('\n')
-          .trim(),
-      );
-    } else {
-      setNote((current) => (current.trim() ? `${current.trimEnd()}\n${line}` : line));
-    }
-  }
-
-  function toggleTag(tag: string) {
-    const token = `#${tag}`;
-    const has = new RegExp(`(^|\\s)${token}(\\s|$)`).test(note);
-    if (has) {
-      setNote((current) =>
-        current.replace(new RegExp(`(^|\\s)${token}(\\s|$)`, 'g'), ' ').trim(),
-      );
-    } else {
-      setNote((current) => (current ? `${current.trim()} ${token}` : token));
-    }
-  }
 
   return (
     <div className={`sheet-lift fixed inset-0 z-[80] flex items-end ${leaving ? 'sheet-leaving' : 'animate-fade-in'}`}>
@@ -239,107 +163,44 @@ export default function SessionLogModal({
         )}
 
         {safeSeconds > 0 && (
-          <div className="mt-3.5 flex items-baseline gap-3">
+          <div className="mt-3.5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
             <span className="font-mono font-semibold tabular-nums text-[52px] leading-[0.95] tracking-[-0.03em] text-ink">
               {hoursPart > 0 && `${hoursPart}:`}
               {minutesPart}
               <span className="text-muted">:{secondsPart}</span>
             </span>
-            <span className="text-[13px] text-muted">focused</span>
-          </div>
-        )}
-
-        {/* Rest, reported and never added in. The hours a course is credited
-            with are the hours that were worked; what the afternoon cost in
-            breaks is a different question and gets a quieter line. */}
-        {rest > 0 && (
-          <div className="mt-1.5 flex items-baseline gap-2.5">
-            <span className="font-mono tabular-nums text-[15px] text-muted">{restFace}</span>
             <span className="text-[13px] text-muted">
-              break over {breakCount} {breakCount === 1 ? 'break' : 'breaks'}
+              studied{rest >= 60 && ` · ${formatHM(rest)} on breaks`}
             </span>
           </div>
         )}
 
-        {segments.length > 1 && (
-          <SessionChain
-            segments={segments}
-            color={course.color}
-            className="mt-3.5"
-            height={10}
+        {/* A session started on the course alone can still say which task it
+            was. Never asked for: most are saved without it. */}
+        {!task && openTasks.length > 0 && (
+          <SelectField
+            className="mt-4"
+            value={picked}
+            options={[
+              ...(picked ? [{ value: '', label: 'No task' }] : []),
+              ...openTasks.map((item) => ({ value: item.id, label: item.title })),
+            ]}
+            onChange={(id) => {
+              setPicked(id);
+              setMarkDone(false);
+            }}
+            placeholder="Which task was it? (optional)"
+            ariaLabel="Which task was it? Optional"
           />
         )}
 
-        {recap}
-
-        {/* The sitting read back to its reader, in the order it happened.
-            Each block's length in mono beside what it covered in the serif,
-            which is the same division of labour every other row in the app
-            uses: the digits are tabular, the writing is not. */}
-        {blockNotes.length > 0 && (
-          <ul className="mt-3.5 m-0 list-none space-y-1.5 p-0">
-            {blockNotes.map((segment) => (
-              <li key={segment.ordinal} className="flex items-baseline gap-2.5">
-                <span className="w-9 shrink-0 text-right font-mono tabular-nums text-[11px] text-muted">
-                  {Math.max(1, Math.round(segment.seconds / 60))}m
-                </span>
-                <span className="text-[13px] leading-[1.45] text-ink-soft">
-                  {segment.note}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {/* The sitting's marks, drawn in as it is read back. The tally is the
-            course's open page as it stands with this sitting on it, and the
-            strokes this sitting added draw themselves in. Under it, what the
-            sitting did in the Next Mark voice, and what is nearest now, a
-            step softer, so the loop the line opened is closed here and
-            opened again in the same breath. */}
-        {effect && (effect.lines.length > 0 || effect.next) && (
-          <div className="mt-4 border-t border-line-soft pt-3.5">
-            <div className="flex items-center gap-2.5">
-              <TallyMarks
-                inked={effect.tally.inked}
-                total={MARKS_PER_PAGE}
-                fresh={effect.tally.fresh}
-                color={course.color}
-                size={16}
-              />
-              <span className="font-mono text-[10.5px] text-muted">
-                {effect.tally.inked} / {MARKS_PER_PAGE}
-              </span>
-            </div>
-            <p className="m-0 mt-2 text-[13.5px] leading-[1.5] text-ink">
-              {effect.lines.join(' · ')}
-              {effect.next && (
-                <span className="text-muted">
-                  {effect.lines.length > 0 ? ' · ' : ''}
-                  {effect.next.line}
-                </span>
-              )}
-            </p>
-          </div>
-        )}
-
-        {usualSeconds != null && (
-          <p className="m-0 mt-2 text-[12px] text-muted">
-            Your {course.code} sessions are usually{' '}
-            <span className="text-ink">{formatHM(usualSeconds)}</span>
-            {' · '}this one <span className="text-ink">{formatHM(safeSeconds)}</span>
-          </p>
-        )}
-
-        {/* What the session was against, and the one thing worth asking at
-            the end of it. */}
-        {task && (
+        {forTask && (
           <button
             type="button"
             onClick={() => setMarkDone((v) => !v)}
             role="switch"
             aria-checked={markDone}
-            className="mt-4 flex w-full items-center gap-3 rounded-[10px] border border-line bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-paper-2"
+            className="mt-3 flex w-full items-center gap-3 rounded-[10px] border border-line bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-paper-2"
           >
             <span
               aria-hidden
@@ -350,100 +211,63 @@ export default function SessionLogModal({
             </span>
             <span className="min-w-0">
               <span className="block text-[14px] text-ink">Mark the task done</span>
-              <span className="mt-0.5 block truncate text-[12px] text-muted">{task.title}</span>
+              {/* Picked just above, its name is already on the sheet. */}
+              {task && (
+                <span className="mt-0.5 block truncate text-[12px] text-muted">{forTask.title}</span>
+              )}
             </span>
           </button>
         )}
 
-        {/* Everything past the time and the tick folds away under one line.
-            A sheet that asked seven things at once got none of them
-            answered; most sessions are saved as they are. Whether it opens
-            folded is remembered from last time. */}
-        <button
-          type="button"
-          onClick={() => updatePrefs({ logNotesOpen: !notesOpen })}
-          aria-expanded={notesOpen}
-          className="mt-4 flex items-center gap-1.5 bg-transparent px-0.5 font-serif text-[13.5px] text-ink-soft transition-colors hover:text-ink"
-        >
-          <span aria-hidden className={`inline-block transition-transform ${notesOpen ? 'rotate-90' : ''}`}>
-            &rsaquo;
-          </span>
-          <span className="hand-underline">Add a note</span>
-          {!notesOpen && (note.trim() || keep.trim() || anyIn) && (
-            <span className="text-[12.5px] text-muted">· written</span>
-          )}
-        </button>
+        <div className="mt-4">
+          <label htmlFor="session-log-note" className="eyebrow m-0 mb-1 block">
+            What did you do?
+          </label>
+          <input
+            id="session-log-note"
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Optional"
+            autoComplete="off"
+            className="hand-underline min-h-[44px] w-full bg-transparent font-serif text-[16px] leading-[1.5] text-ink outline-none placeholder:text-muted"
+          />
+        </div>
 
-        {notesOpen && (
-          <div className="animate-fade-in">
-          <div className="mt-4">
-            <label htmlFor="session-log-note" className="eyebrow m-0 mb-2 block">
-              What did you do?
-            </label>
-            <textarea
-              id="session-log-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              placeholder="For example: read chapter 4"
-              className="w-full resize-none bg-paper border border-line rounded-[10px] p-3.5 text-[14px] font-serif text-ink leading-[1.5] outline-none focus:border-line-strong"
-            />
-          </div>
-
-          {/* What the record already knows this sitting held, offered as lines
-              to take rather than typed out again. Marked the way the tags
-              below are: a swipe of the course's highlighter once taken. */}
-          {suggestions.length > 0 && (
-            <ul aria-label="From this session" className="mt-2 m-0 list-none space-y-0.5 p-0 touch:mt-4 touch:space-y-4">
-              {suggestions.map((line) => {
-                const taken = hasLine(line);
-                return (
-                  <li key={line}>
-                    <button
-                      type="button"
-                      aria-pressed={taken}
-                      onClick={() => toggleSuggestion(line)}
-                      className={`inline-flex min-h-[28px] items-baseline gap-1.5 bg-transparent px-0.5 text-left text-[13px] leading-[1.4] transition-colors ${
-                        taken ? 'hl-swipe text-ink' : 'text-muted hover:text-ink'
-                      }`}
+        {/* What the record already knows this session held, offered as lines
+            to take rather than typed out. A line taken is saved under the
+            note, on its own line. */}
+        {suggestions.length > 0 && (
+          <ul aria-label="From this session" className="m-0 mt-1 list-none p-0">
+            {suggestions.map((line) => {
+              const on = taken.includes(line);
+              return (
+                <li key={line}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setTaken((current) => (on ? current.filter((row) => row !== line) : [...current, line]))
+                    }
+                    className="flex min-h-[36px] items-center gap-1.5 bg-transparent px-0.5 text-left text-[13px] leading-[1.4] touch:min-h-[44px]"
+                  >
+                    <span aria-hidden className="w-3 shrink-0 text-muted">{on ? '✓' : '+'}</span>
+                    <span
+                      className={on ? 'hl-swipe text-ink' : 'text-ink-soft'}
                       style={
-                        taken
+                        on
                           ? ({ '--hl': resolveTint(course.color, course.tint) } as React.CSSProperties)
                           : undefined
                       }
                     >
-                      <span aria-hidden className="not-italic text-muted">{taken ? '✓' : '+'}</span>
                       {line}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <div className="mt-3 flex flex-wrap gap-1.5 touch:gap-x-4 touch:gap-y-3.5">
-            {REFLECTION_TAGS.map((tag) => {
-              const active = new RegExp(`(^|\\s)#${tag}(\\s|$)`).test(note);
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleTag(tag)}
-                  className={`inline-flex min-h-[30px] items-center bg-transparent px-0.5 font-serif text-[13px] transition-colors ${
-                    active ? 'hl-swipe text-ink' : 'text-muted'
-                  }`}
-                  style={
-                    active
-                      ? ({ '--hl': resolveTint(course.color, course.tint) } as React.CSSProperties)
-                      : undefined
-                  }
-                >
-                  #{tag}
-                </button>
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
+        )}
 
           {/* One thing from the sitting to be asked about later. The end of a
               sitting is the one moment the reader knows exactly what was in it,
@@ -465,65 +289,14 @@ export default function SessionLogModal({
             />
           </div>
 
-          {/* A practice paper, marked. The one number in the app that is an
-              outcome rather than time put in, so it is asked for on a line
-              like the one above and never required: most sittings pass it by.
-              Digits in mono, the words around them in the serif. */}
-          <div className="mt-4">
-            <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <label htmlFor="session-log-score" className="eyebrow m-0">
-                Scored
-              </label>
-              <input
-                id="session-log-score"
-                type="text"
-                inputMode="decimal"
-                value={scored}
-                onChange={(e) => setScored(e.target.value.slice(0, 9))}
-                onBlur={() => setScoreLeft(true)}
-                aria-describedby="session-log-score-problem"
-                placeholder="–"
-                aria-label="What a practice paper in this session scored"
-                className="hand-underline w-12 bg-transparent text-center font-mono text-[14px] tabular-nums text-ink outline-none placeholder:text-muted"
-              />
-              <span aria-hidden className="font-mono text-[13px] text-muted">/</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={outOf}
-                onChange={(e) => setOutOf(e.target.value.slice(0, 9))}
-                onBlur={() => setScoreLeft(true)}
-                aria-describedby="session-log-score-problem"
-                placeholder="–"
-                aria-label="Out of"
-                className="hand-underline w-12 bg-transparent text-center font-mono text-[14px] tabular-nums text-ink outline-none placeholder:text-muted"
-              />
-              <span className="text-[13px] text-muted">
-                for a practice paper
-              </span>
-            </p>
-            {/* Always there and usually empty, so a screen reader hears the
-                line the moment it has something to say. */}
-            <p
-              id="session-log-score-problem"
-              aria-live="polite"
-              className={`m-0 text-[12.5px] text-muted ${scoreProblem ? 'mt-1.5' : ''}`}
-            >
-              {scoreProblem ? 'Write the score and the total, for example 14 out of 20.' : ''}
-            </p>
-          </div>
-          </div>
-        )}
-
         {errorMessage && (
           <p role="alert" className="mt-3 mb-0 text-[12px] leading-[1.45] text-priority">
             {errorMessage}
           </p>
         )}
 
-        {/* Pinned to the foot of the sheet. With the note open the sheet is
-            taller than a laptop screen, and Save sat below the fold where it
-            read as cut off rather than scrolled. */}
+        {/* Pinned to the foot of the sheet, so Save is in reach with the
+            keyboard up or a long question above it. */}
         <div className="sticky bottom-0 z-10 -mx-6 mt-2 flex gap-2.5 bg-bg px-6 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
@@ -537,7 +310,7 @@ export default function SessionLogModal({
           <button
             type="button"
             disabled={!canSave}
-            onClick={() => onSave(note, markDone, keep, practice)}
+            onClick={save}
             className="flex-1 min-h-[50px] py-3.5 rounded-[10px] bg-primary text-primary-contrast text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-35"
           >
             <HandCheck size={14} color="currentColor" />

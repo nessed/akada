@@ -57,8 +57,8 @@ run-up), sizes the session to how long you usually work and what is left of
 the evening, and offers two others from other courses in one tap.
 
 **Tasks** is the full list, filterable by overdue / today / this week / done,
-sortable, groupable by due date or by course. A task carries a due date, a
-priority, an optional description and subtasks, and a kind. Kind is the part
+sortable, groupable by due date or by course. A task carries a due date,
+an optional description and subtasks, and a kind. Kind is the part
 that matters: a reading has a page count, an exam has a weight and gets counted
 down to, and a plain task is neither. Everything written before kinds existed
 is a plain task, so nothing changed meaning when they arrived.
@@ -87,8 +87,8 @@ six are kept come to 30% rather than 35%, and the piece that gets dropped is
 decided by score once enough of them have come back to say which is the worst.
 Before that, nothing you already hold is thrown away.
 
-A sitting spent on a practice paper can say what the paper scored, on a line
-of the log sheet or through the connector, and the course page plots every
+A sitting spent on a practice paper can carry what the paper scored, written
+down through the connector, and the course page plots every
 paper as a pen mark at the height of its score, with the last few written out
 under it. It is the one figure in the app that measures what came out rather
 than what went in, so it is only ever what you wrote down.

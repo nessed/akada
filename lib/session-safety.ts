@@ -111,11 +111,11 @@ export function scoreFace(score: number, outOf: number): string {
 export const MAX_BREAK_SECONDS = 45 * 60;
 
 /**
- * A block note is a phrase, not the session's own note. It is written on a
- * break with one hand, and if it is running past a couple of hundred
- * characters the reader wants the note field at the end of the sitting.
+ * What was written about a block during the break after it. Nothing asks for
+ * one any more, but sessions saved while something did still carry them, so
+ * they are read, kept and stored as before.
  */
-export const BLOCK_NOTE_MAX = 200;
+const BLOCK_NOTE_MAX = 200;
 
 function cleanBlockNote(value: unknown): string {
   if (typeof value !== 'string') return '';
