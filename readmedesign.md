@@ -2885,7 +2885,9 @@ save sheet (the log sheet, Log time) answers to **Enter**, through
 `lib/use-enter-key.ts`: plain Enter from anywhere on the sheet except a button
 or link (which it presses) or a note (where Enter is a new line, so a note
 takes ⌘/Ctrl+Enter). The main button carries a faint ↵ after its label to say
-so, in `.key-hint`, so it is hidden on a touch screen. A sheet that asks for a
+so, in `.key-hint`, so it is hidden on a touch screen. Opening one moves the
+keyboard into it (`useSheetFocus`) and closing it gives it back, or a sheet
+opened with the mouse would hear Enter as the button behind it. A sheet that asks for a
 typed phrase keeps its own Enter on the field.
 
 ### Keys for the running clock

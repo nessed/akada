@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Course, Task } from '@/lib/data';
 import { addSessionOptimistic } from '@/lib/data-hooks';
 import { isoDate } from '@/lib/utils';
 import { useLeaving } from './Leaving';
-import { useEnterKey } from '@/lib/use-enter-key';
+import { useEnterKey, useSheetFocus } from '@/lib/use-enter-key';
 import DatePicker from './DatePicker';
 import { ButtonSpinner } from './LoadingIndicator';
 
@@ -70,6 +70,8 @@ export default function LogTimeSheet({
 
   const [shown, leaving] = useLeaving(open);
   useEnterKey(open, () => void save());
+  const panelRef = useRef<HTMLElement>(null);
+  useSheetFocus(open, panelRef);
   if (!shown) return null;
 
   const typedMinutes = typed.trim() ? Math.round(Number(typed)) : null;
@@ -112,10 +114,12 @@ export default function LogTimeSheet({
         className="absolute inset-0 scrim backdrop-blur-sm"
       />
       <section
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`Log time on ${course.code}`}
-        className="relative max-h-[92vh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-bg px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up md:mx-auto md:max-w-xl"
+        className="relative max-h-[92vh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-bg outline-none px-6 pt-3.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] animate-slide-up md:mx-auto md:max-w-xl"
       >
         <div className="mx-auto mb-[18px] h-1 w-9 rounded-full bg-line-strong" />
         <p className="eyebrow m-0 text-ink-soft">
