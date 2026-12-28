@@ -622,6 +622,10 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
 .notes .quiz-list { margin: 0; padding: 0; list-style: none; }
 .notes .quiz-q { padding: 26px 0; border-top: 1px solid var(--line-soft); }
 .notes .quiz-prompt { display: flex; gap: 14px; margin: 0 0 14px; font: 17px/1.55 var(--font-serif); color: var(--ink); }
+/* One child beside the number, however many spans of maths the question has:
+   loose in the flex row each span became a column of its own. */
+.notes .quiz-prompt-text { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.notes .quiz-prompt-text .katex-display { overflow-x: auto; overflow-y: hidden; }
 .notes .quiz-n { flex: none; min-width: 20px; padding-top: 3px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .notes .quiz-q[data-state='got'] .quiz-n { color: var(--sage); }
 .notes .quiz-q[data-state='miss'] .quiz-n { color: var(--peach); }
