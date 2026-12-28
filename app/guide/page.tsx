@@ -7,8 +7,8 @@ import { SETUP_TIME } from '@/lib/claude-page';
 export const metadata: Metadata = {
   title: 'How it works',
   description:
-    'A plain walk through Akada: what each screen is for, the few habits that make it work, '
-    + 'and how to hand your course outlines to Claude so you never type a deadline in.',
+    'What each screen in Akada is for, what to do in your first week, and how to let Claude add '
+    + 'your deadlines from your course outlines.',
   alternates: { canonical: '/guide' },
 };
 
@@ -21,14 +21,14 @@ export const metadata: Metadata = {
 const CONTENTS = [
   { id: 'first', title: 'Your first week' },
   { id: 'today', title: 'Today' },
-  { id: 'tasks', title: 'Tasks, and why the kind matters' },
+  { id: 'tasks', title: 'Tasks' },
   { id: 'timer', title: 'The timer' },
-  { id: 'marks', title: 'Your marks' },
+  { id: 'marks', title: 'Your grade' },
   { id: 'recall', title: 'Recall' },
   { id: 'notes', title: 'Study' },
   { id: 'stats', title: 'Stats and the Record' },
-  { id: 'claude', title: 'Letting Claude fill it in' },
-  { id: 'small', title: 'Small things worth knowing' },
+  { id: 'claude', title: 'Let Claude add your deadlines' },
+  { id: 'small', title: 'Tips' },
 ];
 
 export default function GuidePage() {
@@ -37,9 +37,8 @@ export default function GuidePage() {
       title="How Akada works"
       standfirst={
         <>
-          Akada holds what is due in each of your courses and the hours you put in, and
-          tells you what to do next. It needs three habits from you. Everything else fills
-          in on its own.
+          Akada keeps your deadlines and your study hours in one place, and tells you what to
+          study next. This page explains each screen.
         </>
       }
     >
@@ -56,203 +55,183 @@ export default function GuidePage() {
         </ol>
       </nav>
 
-      <Section id="first" title="Your first week" aside="three habits, that is all it asks">
+      <Section id="first" title="Your first week">
         <p>
-          Setup asks for your courses and your term. Search for each course, pick your
-          section, and the instructor and class time come with it. Then do these three
-          things and leave the rest alone for now.
+          When you start, Akada asks for your courses and your semester. If you are at LUMS,
+          search for each course and choose your section. If you are at another university, type
+          each course in. Then do these three things.
         </p>
         <ul>
           <li>
-            <strong>Get your deadlines in.</strong>{' '}The quickest way is to hand Claude
-            your course outlines (<a className="hand-underline text-ink" href="#claude">how</a>).
-            Otherwise add them on <strong>Tasks</strong>. Put the page count on readings
-            and the weight on exams, because that is what the app works from.
+            <strong>Add your deadlines.</strong>{' '}The quickest way is to{' '}
+            <a className="hand-underline text-ink" href="#claude">
+              give Claude your course outlines
+            </a>
+            . You can also add them yourself on <strong>Tasks</strong>. Add the number of pages for
+            a reading, and what an exam is worth.
           </li>
           <li>
             <strong>Start the timer when you study.</strong>{' '}Press <strong>Start</strong>{' '}
-            on Today. If the timer never runs, the app knows nothing about your hours.
+            on Today. This is how Akada counts your hours. You can also add time by hand with{' '}
+            <strong>Log time</strong>{' '}on a course page.
           </li>
           <li>
-            <strong>Answer recall when it shows up.</strong>{' '}A day after you finish a
-            reading it comes back on Today as a question. A few a day, a couple of
-            minutes.
+            <strong>Answer the Recall questions.</strong>{' '}The day after you finish a
+            reading, Akada asks you about it on Today. It takes a minute or two.
           </li>
         </ul>
-        <p>
-          Everything else, the countdowns, your reading in hours, Stats and the Record,
-          works itself out from those three.
-        </p>
       </Section>
 
       <Section id="today" title="Today">
         <p>
-          The home screen. <strong>Up next</strong>{' '}is the next session: one thing to do
-          now, a line saying why it is the one, how long to give it tonight and what to start
-          with. What is due by tomorrow comes first. In the two weeks before anything worth a
-          fifth of the grade or more, like a midterm, a session on that course comes up every
-          few days, closer together as the day nears, starting with that course&apos;s recall
-          when it has some. The night before, it comes first until it has had its session.{' '}
-          <strong>Start</strong>{' '}begins it at
-          the length shown, or tap <strong>Another length</strong>. <strong>Not now</strong>{' '}
-          sets it aside until tomorrow, and the two under <strong>Or</strong>{' '}are one tap to
-          put up next or to start. Under them are recall, anything overdue or due today, and
-          your courses with their weekly goal drawn as small strokes, one per hour, so you can
-          see which course you have been ignoring.
+          Today is the home screen. <strong>Up next</strong>{' '}shows one thing to study now and
+          how long to give it. Press <strong>Start</strong>{' '}to begin, or{' '}
+          <strong>Another length</strong>{' '}to change the time. <strong>Not now</strong>{' '}hides
+          it until tomorrow. The two tasks under <strong>Or</strong>{' '}are there if you would
+          prefer one of them.
         </p>
         <p>
-          <strong>Coming</strong>{' '}counts down to anything that carries marks, and turns
-          your unread pages into hours at your own reading speed. &ldquo;Four
-          readings&rdquo; becomes &ldquo;about six hours of reading before Thursday&rdquo;,
-          which is the thing you actually need to know.
+          Work due soon comes first. In the two weeks before a big exam, that course comes up more
+          often.
+        </p>
+        <p>
+          <strong>Coming</strong>{' '}lists your next exams and marked work. It also shows how many
+          hours of reading you have left. Below that are Recall, anything that is late, and your
+          courses with the hours you have studied this week.
         </p>
       </Section>
 
-      <Section id="tasks" title="Tasks, and why the kind matters">
+      <Section id="tasks" title="Tasks">
         <p>
           A task has a due date, a course and a priority. It can also have a{' '}
-          <strong>kind</strong>, and this is the part people skip and shouldn&apos;t:
+          <strong>kind</strong>:
         </p>
         <ul>
           <li>
-            <strong>Reading</strong>{' '}takes a page count. That is what lets Akada tell
-            you your reading in hours rather than in a pile.
+            <strong>Reading</strong>{' '}takes a number of pages. Akada uses it to
+            work out how long the reading will take you.
           </li>
           <li>
-            <strong>Exam</strong>{' '}takes a weight, like 30%. It gets counted down to on
-            Today, and it pulls your recall forward so you are asked again before it. One
-            worth a fifth of the grade or more also brings its course up on Up next every
-            few days in the two weeks before it.
+            <strong>Exam</strong>{' '}takes a weight, like 30%. Today shows how many days
+            are left, and Recall asks you about that course again before the exam.
           </li>
-          <li>Everything else is a plain task.</li>
+          <li>Anything else is a <strong>task</strong>, like an assignment or an essay.</li>
         </ul>
-        <p>
-          Finished tasks fade rather than disappearing, so the list still shows what the
-          week looked like.
-        </p>
+        <p>Finished tasks stay on the list in a lighter colour.</p>
       </Section>
 
       <Section id="timer" title="The timer">
         <p>
-          Press <strong>Start</strong>{' '}on Up next to begin at the length it shows, or{' '}
-          <strong>Another length</strong>{' '}for a <strong>block</strong>{' '}of 25, 45 or 60
-          minutes, or <strong>Untimed</strong>{' '}if you just want it to run. The play mark
-          beside any task or course asks for a length the same way. The clock runs over a
-          drawn sea. A jellyfish in the course&apos;s colour sinks as you study, from the light
-          at the top down into the dark, and other animals pass on the way. The longer you
-          study, the deeper it goes, and every sitting gets a sea of its own. Take a break from the timer screen;
-          when you end it, the next block waits at zero until you press Start.
+          Press <strong>Start</strong>{' '}on Up next, or the play button beside any task or course.
+          Choose 25, 45 or 60 minutes, or <strong>Untimed</strong>{' '}for no limit.
         </p>
         <p>
-          When you stop, it asks for a line about what you did. Write one. Those lines are
-          your Stats journal, and you can keep one for recall.
-        </p>
-      </Section>
-
-      <Section id="marks" title="Your marks">
-        <p>
-          Open a course and tell it how the course is marked: the quizzes, the midterm, the
-          final and what each is worth. <strong>Ask Claude to read the
-          outline</strong>{' '}gives you a message for Claude. It puts in the deadlines and the
-          weights together, and the weights wait for you to accept them. Or type them in
-          yourself with <strong>Type it in</strong>.
+          While it runs, a jellyfish swims down through the sea. The longer you study, the deeper
+          it goes and the more animals you see. It has the colour of your course, and every session
+          has a different sea.
         </p>
         <p>
-          As marks come back, write them in. The number at the top is your grade out of what
-          has been marked so far, not out of 100. If you got 80% on a quiz worth 10, you are
-          on 80%, not 8%. It also knows the rules where not everything counts, like best six
-          of seven quizzes.
+          Press <strong>Break</strong>{' '}to rest. Breaks are not added to your study hours. When
+          you finish, save the session. You can add a short note about what you did, and it shows
+          in Stats.
         </p>
       </Section>
 
-      <Section id="recall" title="Recall" aside="a few a day, a couple of minutes">
+      <Section id="marks" title="Your grade">
         <p>
-          The hours say how long you sat there. Recall asks whether any of it stuck.
+          Akada needs to know what each quiz, midterm and final is worth. Open a course and press{' '}
+          <strong>Ask Claude to read the outline</strong>, and Claude finds this for you. Check it,
+          then accept it. Or press <strong>Type it in</strong>{' '}and add it yourself.
         </p>
         <p>
-          When you tick off a reading, it comes back the next day on Today as a question.
-          Answer it from memory with the book shut, then say how it went:{' '}
-          <strong>clear</strong>, <strong>hazy</strong>{' '}or <strong>gone</strong>. Clear
-          pushes it further away (a day, then 3, 7, 16, 35). Hazy or gone brings it back
-          soon. You can keep anything else too, like a formula or a line from the end of a
-          session.
+          Add your marks when you get them. The number at the top is your grade on the work marked
+          so far. For example, 80% on your only marked quiz shows as 80%. If only your best six of
+          seven quizzes count, Akada works that out too.
+        </p>
+      </Section>
+
+      <Section id="recall" title="Recall">
+        <p>Recall checks if you still remember what you studied.</p>
+        <p>
+          When you finish a reading, Akada asks you about it the next day. Answer from memory,
+          without opening the book. Then press <strong>Got it</strong>, <strong>Roughly</strong>
+          {' '}or <strong>Blank</strong>. After Got it, Akada waits longer before it asks again:
+          1 day, then 3, 7, 16 and 35. After Roughly or Blank, it asks again soon.
         </p>
         <p>
-          <strong>ask Claude</strong>{' '}on a card copies a message so Claude can quiz you
-          on it properly instead of you marking your own homework.
+          You can also add your own question, like a formula you want to remember. Press{' '}
+          <strong>Ask Claude</strong>{' '}on a question and Claude can ask it and check your answer.
         </p>
       </Section>
 
       <Section id="notes" title="Study">
         <p>
-          A shelf for study notes. Write one, paste one in, drop a text file on the page, or
-          have Claude write one straight onto the shelf. The reader remembers where you
-          stopped, and a note linked to a task can be studied with the timer running.
-          Claude can also send you a quiz on your notes, which you take on the same shelf.
+          Study is for your notes and quizzes. Write a note, open a text file, or ask Claude to
+          write one. Akada remembers where you stopped reading. Claude can also make a quiz from
+          your notes, and you take it here.
         </p>
       </Section>
 
       <Section id="stats" title="Stats and the Record">
         <p>
-          <strong>Stats</strong>{' '}is the honest one: a heatmap of every day you studied,
-          you against last week, the records to beat, and a journal of every session.
+          <strong>Stats</strong>{' '}shows your study hours by day, week and course, and a list of
+          every session.
         </p>
         <p>
-          <strong>Record</strong>{' '}is the fun one, and it shows up after your first
-          session. Every 40 minutes on a course inks a <strong>tally</strong>{' '}on that
-          course&apos;s page, and 15 tallies bind the page. Your run is counted in weeks,
-          not days, so missing a Saturday costs nothing. Stamps are struck as the term adds
-          up. It is all worked out from your sessions, so there is nothing to keep up.
+          <strong>Record</strong>{' '}shows up after your first session. You get one{' '}
+          <strong>tally</strong>{' '}for every 40 minutes you study a course, and 15 tallies fill a
+          page. It also counts how many weeks in a row you have studied, and gives you a{' '}
+          <strong>stamp</strong>{' '}when you reach a number of hours or full pages. All of it
+          comes from the sessions you save.
         </p>
       </Section>
 
-      <Section id="claude" title="Letting Claude fill it in">
+      <Section id="claude" title="Let Claude add your deadlines">
         <p>
-          Claude is an AI app like ChatGPT. Let it into Akada once, and it can read your
-          planner and write into it. You need a Claude account, which is free. Setting up
-          takes {SETUP_TIME}, and the{' '}
+          Claude is an AI app like ChatGPT. Connect it to Akada one time, and it can read your
+          planner and add to it. You need a Claude account, which is free. Setting up
+          takes {SETUP_TIME}. Here is{' '}
           <Link className="hand-underline text-ink" href="/claude#setup">
-            steps are here
+            how to connect it
           </Link>
           .
         </p>
         <p>
-          Then give Claude a course outline and send the message Akada copies for you. Every
-          quiz, assignment, reading and exam in it goes in, with its date and what it is
-          worth. Check the dates after.{' '}
+          Then give Claude a course outline and send the message Akada copies for you. Claude adds
+          every quiz, assignment, reading and exam, with its date and what it is worth. Check the
+          dates after.{' '}
           <Link className="hand-underline text-ink" href="/claude">
             Akada in Claude
           </Link>{' '}
-          has more things to ask and says exactly what happens to your data.
+          has more things to ask, and what happens to your data.
         </p>
       </Section>
 
-      <Section id="small" title="Small things worth knowing">
+      <Section id="small" title="Tips">
         <ul>
           <li>
             <strong>Put it on your phone.</strong>{' '}Open Akada in your phone&apos;s browser
             and use <strong>Add to Home Screen</strong>. It opens like an app.
           </li>
           <li>
-            <strong>Late nights count for the right day.</strong>{' '}In Settings you can say
-            your day ends as late as 11am, so a 2am session goes on the day you were still
-            living in.
+            <strong>If you study after midnight,</strong>{' '}set when your day ends in Settings.
+            Then a 2am session counts for the day before.
           </li>
           <li>
-            <strong>Make it look how you like.</strong>{' '}Settings has five paper colours,
-            including a dark one for night, and a few fonts.
+            <strong>Change how it looks.</strong>{' '}Settings has five page colours, one of them
+            dark, and four heading fonts.
           </li>
           <li>
-            <strong>Your data is yours.</strong>{' '}Settings exports every session as a
-            spreadsheet, and deleting your account deletes everything. The{' '}
+            <strong>Export or delete your data.</strong>{' '}Settings saves all your sessions as a
+            spreadsheet file. Deleting your account deletes everything in it. Read more on the{' '}
             <Link className="hand-underline text-ink" href="/privacy">
               privacy page
-            </Link>{' '}
-            has the detail.
+            </Link>
+            .
           </li>
         </ul>
         <p>
-          Stuck on anything? Write to{' '}
+          If you need help, write to{' '}
           <a className="hand-underline text-ink" href={`mailto:${CONTACT_EMAIL}`}>
             {CONTACT_EMAIL}
           </a>{' '}

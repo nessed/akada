@@ -53,8 +53,8 @@ export default function OutlinePicture({
           </li>
         ))}
       </ul>
-      <figcaption className="mt-0.5 text-right font-hand text-[17px] leading-[1.1] text-muted">
-        an example. your outline, your dates
+      <figcaption className="mt-1 text-right text-[12.5px] leading-[1.4] text-muted">
+        An example. Your outline, your dates.
       </figcaption>
     </figure>
   );

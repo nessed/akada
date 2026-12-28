@@ -45,8 +45,8 @@ export default function TermsPage() {
           Course codes, sections, meeting times and rooms come from the university&rsquo;s
           published memo and from a schedule dataset maintained by another student. They
           go out of date, sections move, and rooms change after add/drop. Check anything
-          that matters against the registrar. Akada is a planner, not a source of truth
-          for your timetable.
+          that matters against the registrar. Your registrar&rsquo;s timetable is the
+          official one.
         </p>
       </Section>
 

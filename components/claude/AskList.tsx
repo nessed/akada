@@ -29,7 +29,7 @@ export default function AskList({ asks }: { asks: { say: string; note?: string }
           <div className="min-w-0 flex-1">
             <p className="!m-0 font-serif !text-[18px] !leading-[1.55] !text-ink">&ldquo;{ask.say}&rdquo;</p>
             {ask.note && (
-              <p className="!m-0 !mt-1 font-serif !text-[14px] italic !text-muted">{ask.note}</p>
+              <p className="!m-0 !mt-1 !font-sans !text-[14px] !text-muted">{ask.note}</p>
             )}
           </div>
           <button
@@ -37,7 +37,7 @@ export default function AskList({ asks }: { asks: { say: string; note?: string }
             onClick={() => copy(i, ask.say)}
             className="eyebrow mt-0.5 h-9 touch:h-10 font-sans min-w-[64px] shrink-0 rounded-[9px] border border-line-strong px-3 transition-colors hover:bg-bg-tint hover:text-ink"
           >
-            {copied === i ? 'copied' : 'copy'}
+            {copied === i ? 'Copied' : 'Copy'}
           </button>
         </li>
       ))}

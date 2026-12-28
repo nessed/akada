@@ -91,7 +91,7 @@ Typography in Akada blends modern readability with classic literary elegance.
 - **Sans-Serif (`Inter`)**: Used for the majority of the UI, providing clean, highly legible structure.
 - **Serif (`Fraunces`)**: Applied to headings, quotes, or focal points to give the application an elegant, editorial, and sophisticated character. It is the default; **Cormorant Garamond**, **Lora** and **Merriweather** are selectable in Look & feel and swap in through `--font-serif`, so no component names a family.
 - **Monospace (`IBM Plex Mono`)**: Digits only, the timer face, hour counts, grades and anything tabular. It replaced JetBrains Mono, which is a code editor typeface and read like one on paper; Plex carries the same `0.600em` character advance, so the swap moved nothing. Its x-height is lower (`0.516em` against `0.550em`), which is why the handful of labels under 11px are set half a pixel larger than the face they replaced. Mono never sets prose.
-- **Handwriting (`Caveat`)**: Reserved for marginalia, the `HandNote` primitive and the `.font-hand` utility. At most one note a page, and only where it points at something. Never for UI text.
+- **Handwriting (`Caveat`)**: Reserved for marginalia, the `HandNote` primitive and the `.font-hand` utility. At most one note a page, and only where it points at something. Never for UI text. It is not preloaded: it is 75 KB, and the public pages have no hand notes.
 
 ### The Eyebrow
 One caption spec, `.eyebrow` in `globals.css`: 12px, 600 weight, sentence
@@ -3558,8 +3558,8 @@ met, and never again:
   and always has a **Start** for that course at the length it would give it,
   beside **Bring it back** or **Add a task** (see What Up next picks).
 
-**Setup** (`/onboarding`) follows the same idea. It is four steps: what
-Akada is, the courses (searched in the catalog, section picked, weekly goal
+**Setup** (`/onboarding`) follows the same idea. It is four steps: a welcome
+that says the order and how long it takes, the courses (searched in the catalog, section picked, weekly goal
 set at two hours a credit, a typed name for anything not listed), the term
 (the one under way, or the next to start, is already chosen; terms and their
 dates come from `lib/terms.ts`, never one that is over), and **what's due**: the two ways to
@@ -3577,7 +3577,7 @@ default and lives in Settings. Adding a new term's courses
 - **The last step, "Now, what's due", shows before it asks.**
   `components/claude/OutlinePicture.tsx` draws one message going in and the
   list filling up, with the reader's own first course code, its colour, and
-  dates in their own term, captioned as an example. Under it is one filled
+  dates in their own semester, captioned as an example. Under it is one filled
   button, **Let Claude fill it in**, with one line of Roman Urdu (`ur-Latn`)
   saying the same thing, then what Claude costs: an AI app like ChatGPT, a free
   account, a phone number for new people, and the set-up time. **Type them in
@@ -3600,8 +3600,7 @@ one shell, `LegalPage`, drawn the way the app is on a laptop:
   documents in `DOC_PAGES`, the open one on a `bg-tint` wash), the open
   page's sections under it (read off the sheet, any `section[id]` with an
   h2, so a page never restates its headings; the one being read follows the
-  scroll), and at the foot "new here?" in the hand face over Create account
-  and Open Akada. Laptop only (`lg`).
+  scroll), and at the foot Create account and Open Akada. Laptop only (`lg`).
 - **The sheet**: the page itself, `ruled-paper` with the margin rule, lying
   over the desk with the curved left edge and `--sheet-shadow`, exactly like
   `.page-sheet` in the app. On a phone there is no desk: a bar with the mark
@@ -3610,15 +3609,15 @@ one shell, `LegalPage`, drawn the way the app is on a laptop:
   pages), a 21px standfirst, section headings at 32px on a `line-strong`
   rule, prose at 17px/1.7 (`.legal-prose`). Steps a reader follows in order
   are `<ol class="doc-steps">`, numbered in mono in the margin.
-- **Margin notes**: `Section` takes an `aside`, a few words in the hand face,
-  out in the right margin at `xl` and under the heading below that. One or
-  two a page, never a sentence of their own content that the page needs.
+- **No margin notes.** `Section` used to take a few words in the hand face;
+  they repeated the heading beside them and were hard to read, so they went.
 - **The pager** at the foot: previous and next in the reading order.
 - A document's own "On this page" list (the guide and `/docs` have one)
   hides at `lg`, where the rail already lists the sections.
 
-The shell changes how `/docs` and `/privacy` look without touching what they
-say; their words belong to the connector's own work.
+The words are short and plain, for a reader whose second language is English:
+"session" and "semester", never "sitting" and "term", and the labels exactly
+as the screens print them (Got it, Roughly, Blank).
 
 ### The guide
 `/guide` is the one place the app is allowed to explain itself at length,
@@ -3626,23 +3625,23 @@ which is why a screen explains a thing only once (see Explained once): the scree
 stay quiet and the guide does the talking. It is public, set in the same
 document shell as the privacy page and the terms (`LegalPage`, above, with a
 standfirst instead of an "Updated" date), and written for someone who has
-never used a planner. It opens on **Your first week**, the three habits everything
-else is worked out from (deadlines in, the timer running, recall answered),
+never used a planner. It opens on **Your first week**, the three things to do
+first (add deadlines, start the timer, answer Recall),
 because that is the question a new reader actually arrives with; the
 screens come after. Every sentence in it has to stay true of the app, so a
 screen that changes changes its sentence here too. Bold words in it are the labels on the screen, so a
 reader can go and find them.
 
-It is reached from the landing page (the hero line, the feature rows, which
-each link to their section, and the footer), from the onboarding welcome
+It is reached from the landing page (the header from `sm`, "Read how it all
+works" and the footer), from the onboarding welcome
 and from Settings. Today used to carry a "New here? How Akada works" line
 too; nobody leaves the app to read a guide on day one, and the empty states
 do that job in place, so it went.
 
 **Akada in Claude** (`/claude`) is the guide's sibling for the connector,
 in the same shell and public for the same reason: it is the page to send a
-friend. It shows the exchange (an outline handed over, the deadlines landing
-on Today) as a drawn example labelled as one, the setup steps, things
+friend. It shows the exchange (`ChatSketch`: one message, Claude's answer, then a
+photograph of Coming with the deadlines in it) labelled as an example, the setup steps, things
 to say with a copy beside each, and what happens to data, in claims the code
 backs. It never says "MCP", says "connector" only where Claude's own screens
 do, and names the free plan only to say it is enough.
@@ -3701,57 +3700,45 @@ phone with its button showing. The password is not focused on arrival, so the
 page is read from the top. It is served as plain HTML, so it has the cream
 paper only.
 
-**The landing page** is written for a LUMS student arriving from a group
-chat link on a phone. The hero says the outcome (every deadline this term on
-one page), then explains Claude in five words, "a free AI app like ChatGPT". A
-line under the buttons says LUMS courses are already listed and that a student
-at another university types theirs in.
+**The landing page** (`app/page.tsx`) is written for a first-year at any
+university, arriving from a group chat link on a phone. One phone screen has
+to say what Akada does, that Claude adds the deadlines, that it is free, and
+that their university works too. Then it goes in one order:
 
-It is drawn in the app's own hand, because the page it replaced looked
-nothing like the app it was selling: boxed cards on a flat ground, and cream
-screenshots on a dark page. Now the page is **ruled paper** (`.ruled-paper`,
-one faint line every 36px) with the notebook's **margin rule** down the left
-(`.margin-rule`, a thin double line in faded rose), and everything sits on
-rules rather than in panels:
+- **The hero**: the outcome as the heading, one paragraph, **Create account**,
+  the line about universities, "Free. No card needed.", and the timer. On a
+  laptop the timer stands beside the words.
+- **Claude reads your outline and adds the deadlines**: what to send, the
+  connector in one key sentence (the same one the connect sheet says), and the
+  exchange (`ChatSketch`, shared with `/claude`).
+- **Akada tells you what to study next**: Today with Up next on it.
+- **What else it does**: three ruled rows of words. A new feature does not
+  earn a row by existing; the guide lists the rest.
+- **Create account** again. It is the page's one filled button, said twice.
+  Sign in is outlined at the top right on every width.
 
-- **Today, drawn** (`components/public/TodaySketch.tsx`) as a loose sheet
-  (`.lift`, `bg-paper`) taped down (`.tape-strip`) over a second sheet turned
-  the other way. Markup, not a screenshot, so it sits on the reader's paper.
-  The screenshots it replaced went stale twice, once in tone and once in
-  words; the drawing goes stale the same way if nobody minds it, so **when
-  Today's parts or their names change, change the sketch in the same PR**.
-  It shows only what Today really shows: the date line, Up next with its
-  course rule, its title and the serif-italic reason under it, its row of
-  figures (Session with "your usual", Spent, Steps), one "Start with" line of
-  its plan (a weak point, since the recall line points at a deck "just
-  below" that the sheet does not draw), **Start 40 min** / Done / Not now,
-  one Or row with its outlined play mark, today's hours with the day ledger,
-  and Coming with its dates. It is also an evening the ranking would put up,
-  down to the ledger: a MATH sitting there would have settled the run-up and
-  put the Or row up in its place.
-- **Margin notes** in the hand face (`font-hand`, muted ink), a few words
-  each, with a drawn arrow where one points at something. Only where there is
-  a margin: the ones beside the sketch appear at `xl`.
-- **How it goes**: three steps divided by rules, numbered in mono (`01` `02`
-  `03`), since those are digits.
-- **Works inside Claude**: the same drawn exchange as `/claude` (ChatSketch,
-  now two taped sheets), and beside the copy a two-column **Akada gets / Never
-  gets** under a rule, each headed by a course rule in sage or rose rather
-  than coloured text, which would fail contrast on cream.
-- **What a to-do list doesn't do**: six rows on rules, two columns wide, each
-  with a small drawing of the thing itself (48 pages over 2h 24m, a mono 80,
-  clear/hazy/gone, week squares, a tally gate, a jellyfish). Each row links to its
-  guide section. If a row's claim stops being true, change the row.
-- **The timer**: the real jellyfish of the deep (`StudyFan` with
-  `species="jelly"`) over a rule, not boxed. The sea is too heavy to load here.
+**The pictures are the app, photographed.** `scripts/landing-shots.mjs` opens
+the real screens for a made-up student at a fixed time, on the night paper,
+and writes `public/landing/*.webp`: the timer in the deep, Today and Coming.
+They are shown by `components/public/AppShot.tsx` with a width, a height and an
+alt, and only the first loads before it is scrolled to. The page never imports
+`lib/ocean`: the sea is a still. **When Today, Coming or the timer changes how
+it looks, run the script again and commit the pictures.** The drawings and
+older screenshots these replaced went stale because nothing redrew them.
 
-Highlighter (`.hl`) goes under "on one page" twice, top and bottom, and
-nowhere else. The page makes no claim it cannot back: it said "works
-offline" for a while, with no service worker behind it.
+It sits on the reader's own paper with the notebook's margin rule
+(`.margin-rule`) down the left. No ruled lines, taped or tilted sheets, hand
+notes or numbered steps: together they were most of the page and said nothing
+the words did not. Highlighter (`.hl`) goes under "on one page" once. Small
+type is the sans, sections are `py-14` on a phone and `py-20` above, and a
+focused link has a 2px ink outline.
+
+It makes no claim it cannot back: no student counts, no reviews, and no
+"works offline", which it once said with no service worker behind it.
 
 ### The connector docs
-`/docs` is the guide's sibling for the Claude connector, in the same
-`LegalPage` shell with a standfirst: how to connect, what connecting allows,
+`/docs`, "What Claude can do in Akada", is the guide's sibling for the Claude
+connector, in the same `LegalPage` shell with a standfirst: how to connect, what connecting allows,
 and every tool. It is public, since the directory listing links to it. Each
 tool is a row of its name, set like the guide's server URL (sans `code` on
 `bg-tint`, never mono, since a tool name is a word and not a figure), and an

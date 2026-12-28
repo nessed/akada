@@ -95,6 +95,9 @@ const caveat = localFont({
   variable: '--font-hand',
   display: 'swap',
   adjustFontFallback: false,
+  // A word or two on a few screens and none on the public pages, so it loads
+  // where it is used.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -104,7 +107,7 @@ export const metadata: Metadata = {
     template: '%s - Akada',
   },
   description:
-    'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
+    'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
   applicationName: 'Akada',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
@@ -115,7 +118,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Akada - Study Planner',
     description:
-      'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
+      'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
     type: 'website',
     siteName: 'Akada',
   },
@@ -123,7 +126,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Akada - Study Planner',
     description:
-      'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
+      'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
   },
   icons: {
     icon: [

@@ -62,20 +62,14 @@ export default function LegalPage({
   );
 }
 
-/**
- * One titled part of a document, ruled off under its heading. `aside` is a
- * few words in the hand face: out in the margin beside the section where the
- * page is wide enough to have one, under the heading where it is not.
- */
+/** One titled part of a document, ruled off under its heading. */
 export function Section({
   id,
   title,
-  aside,
   children,
 }: {
   id?: string;
   title: string;
-  aside?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -83,11 +77,6 @@ export function Section({
       <h2 className="m-0 border-b border-line-strong pb-3 font-serif text-[27px] font-normal tracking-[-0.015em] sm:text-[32px]">
         {title}
       </h2>
-      {aside && (
-        <p className="m-0 mt-3 -rotate-1 font-hand text-[20px] leading-[1.15] text-muted xl:absolute xl:left-[calc(100%+48px)] xl:top-24 xl:mt-0 xl:w-[190px] xl:rotate-2 xl:text-[22px]">
-          {aside}
-        </p>
-      )}
       <div className="legal-prose mt-5">{children}</div>
     </section>
   );

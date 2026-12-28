@@ -24,7 +24,7 @@ export default function AkadaMark({ size = 34, letter = 'A', className }: Props)
         x="28"
         y="33"
         textAnchor="middle"
-        fontFamily="var(--font-cormorant), 'Cormorant Garamond', Georgia, serif"
+        fontFamily="var(--font-fraunces), 'Fraunces', Georgia, serif"
         fontSize="22"
         fontStyle="italic"
         fontWeight="500"

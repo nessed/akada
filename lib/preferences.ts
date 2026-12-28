@@ -21,7 +21,7 @@ export type Density = 'cozy' | 'comfy' | 'compact';
 export type PrimaryAccent = 'classic' | 'green';
 /**
  * The drawings StudyFan can make. The timer only uses 'ocean', the deep
- * (lib/ocean); the others are for the landing page and the retired wood.
+ * (lib/ocean); the others are older drawings, kept for the retired wood.
  */
 export type TimerDrawing = 'tree' | 'jelly' | 'ocean' | 'wood';
 

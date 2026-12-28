@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Akada Study Planner',
     short_name: 'Akada',
     description:
-      'A free study planner for LUMS students. See every deadline in one place, time your study and check your grade.',
+      'A free study planner for university students. See every deadline in one place, time your study and check your grade.',
     start_url: '/',
     display: 'standalone',
     // The night paper's ground, since that is the tone the app opens on.
