@@ -607,6 +607,7 @@ export default function CoursePage() {
                       placeholder="Due"
                       compact
                       clearLabel="Open ended"
+                      label="due date"
                       className="w-[132px]"
                     />
                     <button

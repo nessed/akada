@@ -340,6 +340,14 @@ knows a finger is on it.
   from the visual viewport into `--keyboard`, and every bottom sheet carries
   `.sheet-lift`, which takes that as padding and holds the panel to what is
   still visible, so the field and the button under it stay on screen.
+- **A sheet fits the screen, and the page behind it holds still.** With no
+  keyboard up, `.sheet-lift` still holds its panel to the screen's height less
+  12px and the notch, and the panel scrolls inside that: a small phone, a phone
+  on its side and large text all make a sheet that would run off the top. The
+  calendar and the course list hang out of their fields, which a scrolling
+  panel would cut off, so in a sheet they are fixed to the window
+  (`lib/use-placed.ts`). Under a finger the page cannot scroll while a sheet or
+  the start popover (`data-holds-page`) is open.
 - **Focus mode comes back on a tap.** A cursor brings the bar back by
   moving; a finger does it with a tap on the page that lands on nothing
   else.

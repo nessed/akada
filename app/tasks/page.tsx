@@ -813,6 +813,7 @@ function TasksPageContent() {
             placeholder="Due"
             compact
             clearLabel="Open ended"
+            label="due date"
             className="w-[132px]"
           />
           <button
@@ -1291,6 +1292,7 @@ function TasksPageContent() {
                 onChange={setEditDue}
                 placeholder="Due date"
                 clearLabel="Open ended"
+                label="due date"
               />
             </div>
 

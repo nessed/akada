@@ -175,7 +175,7 @@ export default function LogTimeSheet({
 
         <p className="eyebrow m-0 mt-6">On</p>
         <div className="mt-2">
-          <DatePicker value={date} onChange={(value) => setDate(value || isoDate())} allowClear={false} />
+          <DatePicker value={date} onChange={(value) => setDate(value || isoDate())} allowClear={false} label="study day" />
         </div>
 
         {choices.length > 0 && (

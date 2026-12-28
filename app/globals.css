@@ -956,10 +956,35 @@ input[type='date']::-webkit-calendar-picker-indicator {
   padding-bottom: var(--keyboard, 0px);
   transition: padding-bottom 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-:root[data-keyboard] .sheet-lift > .relative {
-  max-height: calc(var(--visible, 100dvh) - 16px);
+/* Never taller than the screen, keyboard or not: a short phone, a phone on
+   its side and large text all make a sheet that would otherwise run off the
+   top, where nothing can bring it back. A panel hung off a field in here (the
+   calendar, a list) is fixed to the window for the same reason: see
+   lib/use-placed.ts. */
+.sheet-lift > .relative {
+  max-height: calc(100vh - 12px - env(safe-area-inset-top));
+  max-height: calc(100dvh - 12px - env(safe-area-inset-top));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+:root[data-keyboard] .sheet-lift > .relative {
+  max-height: calc(var(--visible, 100dvh) - 16px);
+}
+/* A field on the page itself, under a keyboard: whatever is brought into view
+   stops short of the keyboard as well as of the bottom bar. */
+:root[data-keyboard] {
+  scroll-padding-bottom: calc(var(--keyboard, 0px) + 72px);
+}
+
+/* The page holds still while a sheet is up. A finger that ran off the end of
+   a sheet, or started on the dimmed page, used to scroll the page behind it,
+   and closing the sheet left the reader somewhere else. Touch only: a mouse
+   has a scrollbar, and taking it away would shift the page sideways. */
+:root[data-input='touch']:has(.sheet-lift:not(.sheet-leaving), [data-holds-page]) {
+  overflow: hidden;
+}
+.sheet-lift > .scrim {
+  touch-action: none;
 }
 
 /* iOS zooms the page into any field set under 16px the moment it takes focus,
