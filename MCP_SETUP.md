@@ -24,7 +24,7 @@ AES-256-GCM under `AKADA_MCP_TOKEN_SECRET` (`lib/mcp-auth.ts`).
 | Piece | Where |
 | --- | --- |
 | Protected resource metadata (RFC 9728) | `/.well-known/oauth-protected-resource/mcp`, also `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-protected-resource` for clients that probe |
-| Authorization server metadata (RFC 8414) | `/.well-known/oauth-authorization-server`, issuer = `NEXT_PUBLIC_SITE_URL` |
+| Authorization server metadata (RFC 8414) | `/.well-known/oauth-authorization-server`, issuer = the address asked on: `NEXT_PUBLIC_SITE_URL`, or the other production address (`app/api/mcp/_shared.ts`) |
 | Dynamic client registration (RFC 7591) | `POST /api/mcp/register`. Only known callbacks: `https://claude.ai/api/mcp/auth_callback`, ChatGPT's (`https://chatgpt.com/connector/oauth/<id>`, `…/connector_platform_oauth_redirect`, `platform.openai.com/apps-manage/oauth`), Gemini's, and `http://localhost` / `127.0.0.1` `/callback` or `/oauth/callback` on any port (Claude Code, Gemini CLI) |
 | Authorization + consent | `GET/POST /api/mcp/authorize`. PKCE S256 required. The user must be signed in to Akada, then confirms their password, which starts a Supabase session that only the connector refreshes |
 | Token | `POST /api/mcp/token`, form-encoded, public client (`none`). `authorization_code` and `refresh_token` grants |
@@ -584,10 +584,11 @@ the course page rather than reporting the grading as saved.
 
 #### Where the prompt comes from
 
-The student does not write the prompt. **Say how it is marked** on the course
-page copies one built from `lib/grading-prompt.ts` with that course's id and
-code filled in, and it instructs the model to ask for the outline and to parse
-nothing and call nothing until a file is actually attached. A model that
+The student does not write the prompt. **Ask Claude to read the outline**
+on the course page copies `outlinePrompt` from `lib/claude-asks.ts`, the same
+message every outline button uses. It names the course by its code, never an id
+or a tool, asks for the deadlines and the grading together, and tells the model
+to ask for the outline if it cannot see one. A model that
 starts from the course code alone produces a scheme that looks plausible and
 is invented, which is the failure this whole path is shaped to avoid.
 

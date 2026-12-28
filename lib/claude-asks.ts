@@ -4,19 +4,35 @@
  * "Get them in with Claude" on Today, "have Claude write one" on the Study
  * shelf and "quiz me" on the quiz shelf used to send the reader to a docs
  * page and leave the asking to them. Each is now the exact words the shared
- * Claude sheet copies (components/claude/ClaudeSheet.tsx). The grading,
- * recall and note-format prompts keep living where they were
- * (lib/grading-prompt.ts, lib/recall/prompt.ts, lib/notes/prompt.ts).
+ * Claude sheet copies (components/claude/ClaudeSheet.tsx). The recall
+ * and note-format prompts keep living where they were (lib/recall/prompt.ts,
+ * lib/notes/prompt.ts).
  */
 
-/** Every deadline in the outlines, into Akada. */
+const OUTLINE_LEAD = 'Put everything from';
+
+/**
+ * One course outline, into Akada: the deadlines and the grading together.
+ *
+ * The one outline message in the app. The course page used to copy another,
+ * which asked only for the grading, so a student could accept five weights
+ * and have no deadlines. That one also carried the course's raw id and a
+ * tool's name. A student reads this before sending it, so it has neither:
+ * Claude finds the course by its code, and the connector tells it how.
+ *
+ * The last line is load-bearing. A model that starts from a course code
+ * with no file attached makes up a scheme that looks right.
+ */
 export function outlinePrompt(courseCodes: string[]): string {
-  const courses = courseCodes.length ? courseCodes.join(', ') : 'my courses';
-  return `My courses in Akada are ${courses}. I'm going to attach one course outline to start. Wait until I have actually attached it before you do anything.
+  const which = courseCodes.length === 1 ? `this ${courseCodes[0]} outline` : 'this course outline';
+  return `${OUTLINE_LEAD} ${which} into Akada: every quiz, assignment, reading and exam, with its date and what it is worth, and how the course is graded.
 
-Then read it and put every assignment, reading, quiz and exam into Akada under its course, with the due date and what it is worth as a percentage of the course where the outline says. Mark readings as readings with their page count when the outline gives one, and exams as exams. Put how the course is graded into its grading scheme too, for me to accept in Akada.
+If a date or a weight is not in the outline, tell me. Don't guess. If you can't see an outline, ask me for it first.`;
+}
 
-Don't guess a date or a weight the outline doesn't give. Tell me what was missing or unclear instead, and list what you added when you're done. Remind me to check the dates in Akada's Tasks and accept the proposed grading scheme on the course page. Then we can do the next outline.`;
+/** Whether a message is the outline one, which the Claude sheet explains further. */
+export function isOutlinePrompt(prompt: string): boolean {
+  return prompt.startsWith(OUTLINE_LEAD);
 }
 
 /** A study note on something, written onto the Study shelf. */

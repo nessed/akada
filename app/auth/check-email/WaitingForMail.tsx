@@ -48,8 +48,8 @@ export default function WaitingForMail() {
         Open it to finish setting up Akada.
       </p>
       <p className="mx-auto mt-5 mb-0 max-w-[320px] font-serif text-[14px] italic leading-[1.6] text-muted">
-        The subject is &ldquo;Confirm your signup&rdquo;, and it may say it is from Supabase, the
-        service that handles Akada&apos;s sign-in. Look in spam if it is not there in a minute.
+        The subject starts with &ldquo;Confirm&rdquo;. Look in spam if it is not there in a
+        minute.
       </p>
 
       {/* A plain load, not a Link: the router hands back the sign-up page it

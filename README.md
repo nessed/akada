@@ -173,7 +173,7 @@ from the registrar's enrolment list instead, which is how Spring 2027 was made.
 ## Claude can write into it
 
 Akada is a connector for Claude: a remote MCP endpoint at `/api/mcp` with its
-own OAuth flow. A student presses **Open Akada in Claude**, which
+own OAuth flow. A student presses **Open Claude**, which
 opens Claude with Akada filled in (`components/claude/ConnectSteps.tsx`; the
 directory submission is `docs/claude-directory.md`), signs in,
 and from then on can attach a course outline and say "put
@@ -197,16 +197,16 @@ database's row security is what keeps it inside their planner. Akada only
 receives what Claude asks it for; it never sees the conversation. `/claude`
 says this to students in plain words, and `/privacy` has the policy.
 
-Inside the app, everything that hands work to Claude (**Say how it is
-marked**, **ask Claude** on a recall card, the Notes prompt, the quiz shelf)
-says "a Claude chat with Akada switched on" in the same words and leads to
-`/claude` for anyone not connected yet.
+Inside the app, everything that hands work to Claude (**Ask Claude to
+read the outline**, **ask Claude** on a recall card, the Notes prompt, the quiz
+shelf) opens one sheet: how to let Claude in the first time, and the message to
+send after that.
 
 The grading pair is the one place the app asks a model to read a document and
-believes the answer, so it is built not to. **Say how it is marked** on a
-course no longer opens the form: it copies a prompt with that course's id and
-code filled in, and the prompt tells the model to ask for the outline and to
-parse nothing and call nothing until a file has actually been attached. A
+believes the answer, so it is built not to. **Ask Claude to read the outline** on a
+course opens the Claude sheet with a message that names the course by its code
+and tells the model to ask for the outline if it cannot see one, and to say
+which dates and weights are missing instead of guessing them. A
 model that starts from the course code alone writes a scheme that looks
 plausible and is invented.
 

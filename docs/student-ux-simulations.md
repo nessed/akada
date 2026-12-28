@@ -134,3 +134,5 @@ The simulations above describe the inspected baseline, before the following chan
 - The public guide explains how changed LMS/class-chat deadlines reach the planner; the landing-page promise no longer says never type a deadline.
 
 Still requiring a real signed-in launch rehearsal: signup/email round trip, free Claude account eligibility, prefilled connector after login, permission approval, first import, unresolved-date handling, grading acceptance, first saved session and reconnect. The production hostname mismatch also needs deployment-configuration review. The simulated student test plan above remains necessary; code checks cannot substitute for it.
+
+Follow-up: `docs/claude-directory.md` identifies `akada.vercel.app` as the established connector address and warns that moving it requires continuity for existing users. The shared steps now explain that original address when it is the configured endpoint, before students open Claude. The endpoint itself is unchanged. Signup also uses a neutral email placeholder, avoiding the implication that a university email is required. Deployment configuration has not been changed or verified through Vercel access.

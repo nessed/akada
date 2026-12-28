@@ -4,6 +4,8 @@ import LegalPage, { Section } from '@/components/LegalPage';
 import AskList from '@/components/claude/AskList';
 import ChatSketch from '@/components/claude/ChatSketch';
 import ConnectSteps from '@/components/claude/ConnectSteps';
+import { outlinePrompt } from '@/lib/claude-asks';
+import { SETUP_TIME } from '@/lib/claude-page';
 import { PASTEL_PALETTE } from '@/lib/utils';
 
 const [SAGE, ROSE] = PASTEL_PALETTE;
@@ -18,15 +20,16 @@ export const metadata: Metadata = {
 
 // The student-facing half of the connector. /docs is the reference (every
 // tool, what each one reads or deletes, Claude Code setup); this page is the
-// one to send a friend. It never says "MCP", says "connector" once because
+// one to send a friend. It never says "MCP", and says "connector" because
 // Claude's own screens use the word. A free Claude account can add one custom
 // connector (Claude's help centre, checked December 2026), which is all this
 // needs.
 
 const ASKS = [
-  { say: 'Brief me.', note: 'Claude reads where you stand in one go, the same reading Today makes, and starts from there.' },
+  { say: 'Brief me from Akada.', note: 'Claude reads what is due and how your week is going, and starts from there.' },
   {
-    say: "Here's my outline for ECON 100. Put every assignment, reading and exam into Akada with the right dates and weights.",
+    say: outlinePrompt(['ECON 100']),
+    note: 'Attach the outline first. One course at a time works best on a free Claude account.',
   },
   { say: 'What do I have due this week, and what should I start first?' },
   { say: 'Quiz me on what is due for recall today in Akada.' },
@@ -42,45 +45,50 @@ export default function ClaudePage() {
       title="Akada in Claude"
       standfirst={
         <>
-          Connect Akada to Claude once and you can talk to Claude about your semester.
-          It can see what is due and add deadlines from your course outlines, ready
-          for you to check in Akada.
+          Claude is an AI app like ChatGPT. Let it into Akada once, and it can put a whole
+          course outline in for you, tell you what is due, and quiz you.
         </>
       }
     >
       <ChatSketch />
 
-      <Section id="setup" title="Link, send, then check" aside="start with one course">
+      <Section id="setup" title="Let Claude in" aside="you only do this once">
         <p>
-          Allow about ten minutes for your first course, easiest on a laptop. Once
-          linked, you can use Akada through Claude on your phone too.
+          This takes {SETUP_TIME}. It is easiest on a laptop. After that it works in Claude
+          on your phone too.
         </p>
         <p>
-          <strong>Set Akada up first.</strong>{' '}
+          <strong>You need two accounts, both free.</strong>{' '}One in Akada, with your courses
+          picked (
           <Link className="hand-underline text-ink" href="/auth?mode=signup">
-            Make an account
+            create it here
           </Link>{' '}
-          and pick your courses, or tell Claude which ones you are taking once it is
-          connected. It files each deadline under a course.
+            if you have none). If you skipped picking courses, tell Claude which ones you are
+            taking once it is in. And one in Claude, which asks new people for a phone number
+            and is for people aged 18 and over.
         </p>
         <ConnectSteps />
         <p>
-          Then start a new chat, attach one outline, and say &ldquo;put the deadlines
-          from this outline into Akada; tell me if any dates are missing&rdquo;.
-          If Claude says it can&apos;t reach Akada, press <strong>+</strong> in
-          the chat, then <strong>Connectors</strong>, and switch Akada on.
+          <strong>Then give it an outline.</strong>{' '}Start a new chat in Claude, attach the
+          outline of one course (a PDF or a clear photo), and send the outline message{' '}
+          <a className="hand-underline text-ink" href="#ask">
+            from the list below
+          </a>
+          . Claude may ask before it uses Akada: press <strong>Allow once</strong>. If Claude does
+          not know Akada, press <strong>+</strong> in the chat, then <strong>Connectors</strong>,
+          and switch Akada on.
         </p>
         <p>
-          Come back to <Link className="hand-underline text-ink" href="/tasks">Tasks</Link>{' '}
-          and check the dates against your outline. On your course page, review and
-          accept the suggested grading scheme. If a deadline changes in your LMS or
+          <strong>Then check it.</strong>{' '}Come back to{' '}
+          <Link className="hand-underline text-ink" href="/tasks">Tasks</Link>{' '}
+          and check the dates against your outline. On the course page, accept the grading. If a deadline changes in your LMS or
           class chat later, tell Claude or edit it in Akada; those announcements are
           not imported automatically.
         </p>
         <p>
-          Prefer to start without Claude? You can{' '}
+          No Claude?{' '}
           <a className="hand-underline text-ink" href="#without">
-            do everything by hand
+            Here is what works without it
           </a>
           .
         </p>
@@ -93,9 +101,8 @@ export default function ClaudePage() {
         </p>
         <AskList asks={ASKS} />
         <p>
-          Inside Akada, anything marked <strong>ask Claude</strong> or{' '}
-          <strong>Say how it is marked</strong> copies a message made for exactly that.
-          Paste it into a chat with Akada switched on.
+          Inside Akada, any button that says <strong>ask Claude</strong> shows you a message made
+          for that one thing, copies it and opens Claude.
         </p>
         <p>
           Claude&apos;s <strong>+</strong> menu has a few more under Akada: plan my week,
@@ -147,8 +154,8 @@ export default function ClaudePage() {
           </li>
           <li>
             <strong>You stay in charge.</strong>{' '}In Claude&apos;s Connectors
-            settings you can make it ask before every change, or remove Akada and it
-            stops at once. What it already wrote stays in your planner.
+            settings you can make it ask before every change, or remove Akada:
+            open Akada there, press the three dots, then Remove. What it already wrote stays in your planner.
           </li>
         </ul>
         <p>
@@ -166,12 +173,14 @@ export default function ClaudePage() {
 
       <Section id="without" title="Without Claude">
         <p>
-          Everything still works, and you need no Claude account. Add deadlines on <strong>Tasks</strong>, start a timer
-          from any of them, and{' '}
+          You can use Akada without a Claude account. Type your deadlines in on{' '}
+          <strong>Tasks</strong>, about a minute each, and Today, the timer, your grades, recall and
+          Stats all work from them. Two things do need Claude: quizzes made for you, and the list
+          of your weak points.{' '}
           <Link className="hand-underline text-ink" href="/guide">
-            the guide
+            The guide
           </Link>{' '}
-          walks through the rest.
+          explains the rest.
         </p>
       </Section>
     </LegalPage>

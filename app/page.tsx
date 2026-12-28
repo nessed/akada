@@ -6,6 +6,7 @@ import TodaySketch from '@/components/public/TodaySketch';
 import StudyFan from '@/components/StudyFan';
 import { PASTEL_PALETTE } from '@/lib/utils';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { SETUP_TIME } from '@/lib/claude-page';
 
 export const metadata: Metadata = {
   // The one indexable page, so it carries the brand itself rather than
@@ -30,7 +31,7 @@ const [SAGE, ROSE] = PASTEL_PALETTE;
 const steps = [
   {
     title: 'Pick your courses',
-    text: `Search the LUMS ${CATALOG_TERM} list and choose your section. Instructor and class times come with it.`,
+    text: `Search the LUMS ${CATALOG_TERM} list and choose your section. Instructor and class times come with it. Not at LUMS? Type your courses in.`,
   },
   {
     title: 'Get your deadlines in',
@@ -115,18 +116,16 @@ const features: { title: string; text: string; href: string; glyph: React.ReactN
   },
   {
     title: 'A timer worth watching',
-    text: 'Start it from any task or course. A drawing grows in the course colour while you study, instead of a clock ticking down.',
+    text: 'Start it from any task or course. While it runs, a jellyfish sinks through a drawn sea. The longer you study, the deeper you go.',
     href: '/guide#timer',
     glyph: (
-      <svg width="72" height="62" viewBox="0 0 80 70" fill="none" strokeWidth="1.8" strokeLinecap="round" style={{ stroke: SAGE.value }}>
-        <path d="M40 68 L40 38" />
-        <path d="M40 40 L24 22" />
-        <path d="M40 40 L58 20" />
-        <path d="M24 22 L14 10" />
-        <path d="M24 22 L28 6" />
-        <path d="M58 20 L52 6" />
-        <path d="M58 20 L70 10" />
-        <path d="M40 50 L30 42" />
+      <svg width="72" height="66" viewBox="0 0 72 66" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: SAGE.value }}>
+        <path d="M14 28 C14 12 24 4 36 4 C48 4 58 12 58 28" />
+        <path d="M14 28 q5.5 5 11 0 q5.5 5 11 0 q5.5 5 11 0 q5.5 5 11 0" />
+        <path d="M19 32 c-4 9 4 14 0 25" />
+        <path d="M30 32 c-3 10 3 16 -1 30" />
+        <path d="M42 32 c3 10 -3 16 1 30" />
+        <path d="M53 32 c4 9 -4 14 0 25" />
       </svg>
     ),
   },
@@ -177,9 +176,9 @@ export default function LandingPage() {
             </em>
           </h1>
           <p className="mt-6 mb-0 max-w-[540px] font-serif text-[18px] leading-[1.6] text-ink-soft sm:text-[20px]">
-            Pick your courses off the {CATALOG_TERM} list, hand Claude your outlines, and every
-            quiz, reading and midterm goes in with its date and weight. Then Akada tells
-            you what to do next, and times you while you do it.
+            Give your course outline to Claude, a free AI app like ChatGPT. It writes every
+            quiz, reading and exam into Akada, with dates. Then Akada tells you what to do
+            next.
           </p>
           <div className="mt-8 flex flex-col gap-2.5 sm:flex-row">
             <Link
@@ -195,7 +194,10 @@ export default function LandingPage() {
               See how Claude fills it in
             </Link>
           </div>
-          <p className="mt-5 mb-0 font-serif text-[14px] italic text-muted">
+          <p className="mt-5 mb-0 font-serif text-[15.5px] leading-[1.5] text-ink-soft">
+            LUMS courses are already listed. At another university? Type yours in.
+          </p>
+          <p className="mt-1.5 mb-0 font-serif text-[14px] italic text-muted">
             Akada is free. Delete your account and everything in it goes with it.
           </p>
         </div>
@@ -222,7 +224,7 @@ export default function LandingPage() {
       <section className={`${WRAP} pt-20 sm:pt-28`}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-strong pb-3">
           <p className="eyebrow m-0">How it goes</p>
-          <p className="m-0 font-hand text-[20px] text-muted">about ten minutes, then the term runs itself</p>
+          <p className="m-0 font-hand text-[20px] text-muted">{SETUP_TIME}</p>
         </div>
         <ol className="m-0 grid list-none p-0 md:grid-cols-3">
           {steps.map((step, i) => (
@@ -316,9 +318,9 @@ export default function LandingPage() {
         </ul>
       </section>
 
-      {/* The timer, shown rather than described. The fan is the one part of
-          the app that has to be watched to be understood, so it is the real
-          one, standing on a rule of its own rather than boxed in. */}
+      {/* The timer, shown rather than described: the real jellyfish the deep is
+          drawn around, over a rule of its own rather than boxed in. The sea
+          itself is too heavy to load here. */}
       <section className={`${WRAP} grid items-end gap-8 pt-24 sm:pt-36 md:grid-cols-[minmax(0,1fr)_minmax(0,520px)] md:gap-16`}>
         <div className="min-w-0 md:pb-14">
           <p className="eyebrow m-0">The timer</p>
@@ -326,9 +328,9 @@ export default function LandingPage() {
             A block with a target, <em className="font-light">or untimed.</em>
           </h2>
           <p className="mt-5 mb-0 max-w-[500px] font-serif text-[17px] leading-[1.65] text-ink-soft sm:text-[18.5px]">
-            The drawing grows while you read: one stem splitting two or three ways at every
-            step, in the colour of the course you are on. A block fills its frame exactly
-            when the time is up. An open session just keeps going.
+            The clock runs over a drawn sea. A jellyfish in the colour of your course sinks as
+            you study, from the light at the top down into the dark, and other animals pass
+            on the way. The longer you study, the deeper it goes. Every sea is different.
           </p>
           <p className="mt-6 mb-0 flex items-baseline gap-3">
             <span className="eyebrow">Open</span>
@@ -337,18 +339,14 @@ export default function LandingPage() {
         </div>
         <div className="relative h-[300px] min-w-0 border-b border-line-strong sm:h-[440px]">
           <StudyFan
+            species="jelly"
             progress={0.82}
             seed="landing"
             color={SAGE.value}
-            depth={9}
-            tripleP={0.3}
-            trunkWidth={13}
-            padTop={24}
-            widthFill={0.92}
             className="absolute inset-0 h-full w-full"
           />
           <p aria-hidden className="absolute right-0 top-4 m-0 w-[140px] rotate-3 text-right font-hand text-[20px] leading-[1.1] text-muted">
-            72 minutes of Mankiw, drawn
+            72 minutes in, below the light
           </p>
         </div>
       </section>
@@ -363,7 +361,7 @@ export default function LandingPage() {
           </em>
         </h2>
         <p className="mt-4 mb-0 font-serif text-[17px] text-ink-soft sm:text-[18.5px]">
-          Two minutes to set up. Your courses are already on the list.
+          It takes {SETUP_TIME}.
         </p>
         <Link
           href="/auth?mode=signup"

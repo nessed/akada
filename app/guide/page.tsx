@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import LegalPage, { Section } from '@/components/LegalPage';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { SETUP_TIME } from '@/lib/claude-page';
 
 export const metadata: Metadata = {
   title: 'How it works',
@@ -136,12 +137,10 @@ export default function GuidePage() {
           Press <strong>Start</strong>{' '}on Up next to begin at the length it shows, or{' '}
           <strong>Another length</strong>{' '}for a <strong>block</strong>{' '}of 25, 45 or 60
           minutes, or <strong>Untimed</strong>{' '}if you just want it to run. The play mark
-          beside any task or course asks for a length the same way. While it runs a small
-          branching drawing grows in the course&apos;s colour, so there is something to
-          look at that isn&apos;t a clock ticking down. In Settings it can be a jellyfish
-          instead, or <strong>the deep</strong>: an ocean you sink through as you study,
-          filling with animals nobody else will see, or <strong>a wood</strong> that grows up
-          round the tree the longer you sit. Take a break from the timer screen;
+          beside any task or course asks for a length the same way. The clock runs over a
+          drawn sea. A jellyfish in the course&apos;s colour sinks as you study, from the light
+          at the top down into the dark, and other animals pass on the way. The longer you
+          study, the deeper it goes, and every sitting gets a sea of its own. Take a break from the timer screen;
           when you end it, the next block waits at zero until you press Start.
         </p>
         <p>
@@ -153,9 +152,10 @@ export default function GuidePage() {
       <Section id="marks" title="Your marks">
         <p>
           Open a course and tell it how the course is marked: the quizzes, the midterm, the
-          final and what each is worth. <strong>Say how it is marked</strong>{' '}copies a
-          message for Claude to read the weights off the outline, and nothing counts until
-          you accept what it found. Or type them in yourself.
+          final and what each is worth. <strong>Ask Claude to read the
+          outline</strong>{' '}gives you a message for Claude. It puts in the deadlines and the
+          weights together, and the weights wait for you to accept them. Or type them in
+          yourself with <strong>Type it in</strong>.
         </p>
         <p>
           As marks come back, write them in. The number at the top is your grade out of what
@@ -208,17 +208,18 @@ export default function GuidePage() {
 
       <Section id="claude" title="Letting Claude fill it in">
         <p>
-          If you use Claude, connect Akada to it once and from then on just talk to it. It
-          can read your planner and write into it. It takes about five minutes, a free Claude
-          account is enough, and the{' '}
+          Claude is an AI app like ChatGPT. Let it into Akada once, and it can read your
+          planner and write into it. You need a Claude account, which is free. Setting up
+          takes {SETUP_TIME}, and the{' '}
           <Link className="hand-underline text-ink" href="/claude#setup">
             steps are here
           </Link>
-          , and there is nothing to type but your password.
+          .
         </p>
         <p>
-          Then attach a course outline and ask it to put everything into Akada. Every quiz,
-          assignment, reading and exam goes in with its date and weight.{' '}
+          Then give Claude a course outline and send the message Akada copies for you. Every
+          quiz, assignment, reading and exam in it goes in, with its date and what it is
+          worth. Check the dates after.{' '}
           <Link className="hand-underline text-ink" href="/claude">
             Akada in Claude
           </Link>{' '}
