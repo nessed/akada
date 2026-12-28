@@ -3749,7 +3749,12 @@ them; one that has gets the prompt and a **How to connect** line. Which it is
 comes off the account (`lib/use-claude-connected.ts`, written by the consent
 page), and it means "has connected", since Claude never says when Akada is
 removed. The shared steps explain the separate Claude account before the outgoing
-link and distinguish linking from importing. After copying, the primary action
+link and distinguish linking from importing.
+When the configured connector still uses `akada.vercel.app`, the steps name it
+as Akada's original address before the outgoing link, so the service identity
+does not change without explanation. That note disappears when the configured
+endpoint moves; the UI does not change the endpoint or existing connections.
+After copying, the primary action
 becomes **Open Claude to paste**, with a **Copy again** line and an explicit
 "Message copied, not sent" status. Outline requests carry `reviewOutline`: they
 start with one outline and include return links to check Tasks and review course

@@ -32,6 +32,12 @@ export default function ConnectSteps() {
       it read and update your Akada planner when you ask. Keep Akada open while you
       set it up in the other tab.
     </p>
+    {CONNECTOR_URL === 'https://akada.vercel.app/api/mcp' && (
+      <p>
+        This connection uses <strong>akada.vercel.app</strong>, Akada&apos;s original
+        address. Use your existing Akada account if it asks you to sign in there.
+      </p>
+    )}
     <ol className="doc-steps">
       <li>
         {open}
