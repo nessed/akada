@@ -675,10 +675,17 @@ function TasksPageContent() {
   }
 
   async function saveSubtasks(task: Task, subtasks: NonNullable<Task['subtasks']>) {
+    // The open sheet moves first, as in reorderSubtasks: the next step is
+    // built from the list it shows, so one added while this was still saving
+    // was written without this one in it.
+    setViewingTask((viewing) => (viewing?.id === task.id ? { ...viewing, subtasks } : viewing));
     try {
       await updateTaskOptimistic(task.id, { subtasks });
-      setViewingTask((current) => current?.id === task.id ? { ...current, subtasks } : current);
     } catch {
+      // Unless a later step is showing by now: that one was written with this in it.
+      setViewingTask((viewing) =>
+        viewing?.id === task.id && viewing.subtasks === subtasks ? { ...viewing, subtasks: task.subtasks } : viewing,
+      );
       notify('That subtask change did not save.');
     }
   }

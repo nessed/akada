@@ -75,21 +75,21 @@ export function useOnboardingComplete() {
 
 export function useCourses() {
   const { data, error, mutate: revalidate } = useSWR(KEY.courses, () =>
-    db.getCourses(),
+    readList(KEY.courses, () => db.getCourses()),
   );
   return { courses: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
 
 export function useSessions() {
   const { data, error, mutate: revalidate } = useSWR(KEY.sessions, () =>
-    db.getSessions(),
+    readList(KEY.sessions, () => db.getSessions()),
   );
   return { sessions: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
 
 export function useTasks() {
   const { data, error, mutate: revalidate } = useSWR(KEY.tasks, () =>
-    db.getTasks(),
+    readList(KEY.tasks, () => db.getTasks()),
   );
   return { tasks: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
@@ -141,7 +141,9 @@ export function useRecallRecords() {
  * notes some of the time, since every note carries its whole markdown.
  */
 export function useNotes(enabled = true) {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(enabled ? KEY.notes : null, () => db.getNotes());
+  const { data, error, isLoading, mutate: revalidate } = useSWR(enabled ? KEY.notes : null, () =>
+    readList(KEY.notes, () => db.getNotes()),
+  );
   return {
     notes: data?.notes ?? NONE,
     loaded: data !== undefined,
@@ -154,7 +156,9 @@ export function useNotes(enabled = true) {
 
 /** Every quiz an assistant has sent, newest first. `enabled` as for useNotes. */
 export function useQuizzes(enabled = true) {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(enabled ? KEY.quizzes : null, () => db.getQuizzes());
+  const { data, error, isLoading, mutate: revalidate } = useSWR(enabled ? KEY.quizzes : null, () =>
+    readList(KEY.quizzes, () => db.getQuizzes()),
+  );
   return {
     quizzes: data?.quizzes ?? NONE,
     loaded: data !== undefined,
@@ -166,7 +170,9 @@ export function useQuizzes(enabled = true) {
 }
 
 export function useWeakPoints() {
-  const { data, error, isLoading } = useSWR(KEY.weakPoints, () => db.getWeakPoints());
+  const { data, error, isLoading } = useSWR(KEY.weakPoints, () =>
+    readList(KEY.weakPoints, () => db.getWeakPoints()),
+  );
   return {
     weakPoints: data?.weakPoints ?? NONE,
     loaded: data !== undefined,
@@ -214,6 +220,124 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+/* ───────── Changing a list ───────── */
+
+type Traffic = { reads: number; writes: number; readAgain: boolean };
+const traffic = new Map<string, Traffic>();
+
+function trafficOf(key: string): Traffic {
+  let on = traffic.get(key);
+  if (!on) traffic.set(key, (on = { reads: 0, writes: 0, readAgain: false }));
+  return on;
+}
+
+/** Reads a list, noting when a write was out at the same time: see changeList. */
+async function readList<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const on = trafficOf(key);
+  on.reads += 1;
+  if (on.writes > 0) on.readAgain = true;
+  try {
+    return await read();
+  } finally {
+    on.reads -= 1;
+  }
+}
+
+/**
+ * Changes a cached list on the spot, then writes it.
+ *
+ * Every write to tasks, sessions, courses, notes, quizzes and weak points goes
+ * through here, because several can be out at once: ticking three tasks is
+ * three writes. SWR's own optimistic updates hand each of them the list as it
+ * was before any began and keep the last one's result, so the other two ticks
+ * came off the screen. Here each change is made to the list as it stands, and
+ * a write that fails takes back only its own row.
+ *
+ * A read that overlaps a write may have missed it, so the list is read once
+ * more when the last write is done. It is also read after a failure, and when
+ * it had not been read at all: a list still loading is left alone, or the one
+ * new row would pass for everything there is.
+ */
+async function changeList<D, R>(
+  key: string,
+  change: {
+    /** The list with the change made. */
+    now: (current: D) => D;
+    write: () => Promise<R>;
+    /** What the database sent back, put into the list. */
+    landed?: (current: D, result: R) => D;
+    /** The list with this change, and nothing else, taken back out. */
+    undo: (current: D, before: D) => D;
+  },
+): Promise<R> {
+  const on = trafficOf(key);
+  on.writes += 1;
+  if (on.reads > 0) on.readAgain = true;
+  let before: D | undefined;
+  const edit = (apply: (current: D) => D) =>
+    void mutate<D | undefined>(
+      key,
+      (current) => (current === undefined ? undefined : apply(current)),
+      { revalidate: false },
+    );
+  edit((current) => {
+    before = current;
+    return change.now(current);
+  });
+  if (before === undefined) on.readAgain = true;
+  try {
+    const result = await change.write();
+    if (change.landed) edit((current) => change.landed!(current, result));
+    return result;
+  } catch (error) {
+    on.readAgain = true;
+    if (before !== undefined) edit((current) => change.undo(current, before as D));
+    throw error;
+  } finally {
+    on.writes -= 1;
+    if (on.writes === 0 && on.readAgain) {
+      on.readAgain = false;
+      void mutate(key);
+    }
+  }
+}
+
+type Row = { id: string };
+
+const withoutRow = <T extends Row>(list: T[], id: string): T[] => list.filter((row) => row.id !== id);
+
+/** The saved row in place of its stand-in, once, wherever the stand-in was. */
+function landRow<T extends Row>(list: T[], standInId: string, saved: T): T[] {
+  const rest = list.filter((row) => row.id !== saved.id);
+  return rest.some((row) => row.id === standInId)
+    ? rest.map((row) => (row.id === standInId ? saved : row))
+    : [...rest, saved];
+}
+
+/** A deleted row, back where it was. */
+function putBackRow<T extends Row>(list: T[], before: T[], id: string): T[] {
+  const at = before.findIndex((row) => row.id === id);
+  if (at === -1 || list.some((row) => row.id === id)) return list;
+  return [...list.slice(0, at), before[at], ...list.slice(at)];
+}
+
+const patchRow = <T extends Row>(list: T[], id: string, patch: Partial<T>): T[] =>
+  list.map((row) => (row.id === id ? { ...row, ...patch } : row));
+
+/** Takes a patch back off a row, except where a later change has already replaced it. */
+function unpatchRow<T extends Row>(list: T[], before: T[], id: string, patch: Partial<T>): T[] {
+  const was = before.find((row) => row.id === id);
+  if (!was) return list;
+  return list.map((row) => {
+    if (row.id !== id) return row;
+    const back = { ...row };
+    for (const field of Object.keys(patch) as (keyof T)[]) {
+      if (Object.is(row[field], patch[field])) back[field] = was[field];
+    }
+    return back;
+  });
+}
+
 /* ───────── Course mutations ───────── */
 
 export async function addCourseOptimistic(
@@ -224,23 +348,12 @@ export async function addCourseOptimistic(
     id: optimisticId(),
     createdAt: nowIso(),
   };
-  await mutate(
-    KEY.courses,
-    async (current: Course[] | undefined) => {
-      const list = current ?? [];
-      const saved = await db.addCourse(course);
-      return [...list.filter((c) => c.id !== optimistic.id), saved];
-    },
-    {
-      optimisticData: (current: Course[] | undefined) => [
-        ...(current ?? []),
-        optimistic,
-      ],
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<Course[], Course>(KEY.courses, {
+    now: (list) => [...list, optimistic],
+    write: () => db.addCourse(course),
+    landed: (list, saved) => landRow(list, optimistic.id, saved),
+    undo: (list) => withoutRow(list, optimistic.id),
+  });
   return optimistic;
 }
 
@@ -248,21 +361,11 @@ export async function updateCourseOptimistic(
   id: string,
   patch: Partial<Course>,
 ) {
-  await mutate(
-    KEY.courses,
-    async (current: Course[] | undefined) => {
-      await db.updateCourse(id, patch);
-      const list = current ?? [];
-      return list.map((c) => (c.id === id ? { ...c, ...patch } : c));
-    },
-    {
-      optimisticData: (current: Course[] | undefined) =>
-        (current ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<Course[], unknown>(KEY.courses, {
+    now: (list) => patchRow(list, id, patch),
+    write: () => db.updateCourse(id, patch),
+    undo: (list, before) => unpatchRow(list, before, id, patch),
+  });
 }
 
 /**
@@ -280,47 +383,38 @@ export async function reorderCoursesOptimistic(orderedIds: string[]) {
   const rank = new Map(orderedIds.map((id, index) => [id, index]));
   // Courses the caller did not name — one added in another tab, say — keep
   // the position they had and settle after the ones that were placed.
-  const place = (current: Course[] | undefined) =>
-    [...(current ?? [])]
-      .map((course) => {
-        const position = rank.get(course.id);
-        return position === undefined ? course : { ...course, position };
-      })
-      .sort(
-        (a, b) =>
-          (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+  const inOrder = (list: Course[], order: Map<string, number>) =>
+    [...list].sort(
+      (a, b) =>
+        (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
+  await changeList<Course[], unknown>(KEY.courses, {
+    now: (list) =>
+      inOrder(
+        list.map((course) => {
+          const position = rank.get(course.id);
+          return position === undefined ? course : { ...course, position };
+        }),
+        rank,
+      ),
+    write: () => db.reorderCourses(orderedIds),
+    undo: (list, before) => {
+      const were = new Map(before.map((course) => [course.id, course.position]));
+      return inOrder(
+        list.map((course) => (were.has(course.id) ? { ...course, position: were.get(course.id) } : course)),
+        new Map(before.map((course, index) => [course.id, index])),
       );
-  await mutate(
-    KEY.courses,
-    async (current: Course[] | undefined) => {
-      await db.reorderCourses(orderedIds);
-      return place(current);
     },
-    {
-      optimisticData: place,
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  });
 }
 
 export async function deleteCourseOptimistic(id: string) {
-  await mutate(
-    KEY.courses,
-    async (current: Course[] | undefined) => {
-      await db.deleteCourse(id);
-      return (current ?? []).filter((c) => c.id !== id);
-    },
-    {
-      optimisticData: (current: Course[] | undefined) =>
-        (current ?? []).filter((c) => c.id !== id),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<Course[], unknown>(KEY.courses, {
+    now: (list) => withoutRow(list, id),
+    write: () => db.deleteCourse(id),
+    undo: (list, before) => putBackRow(list, before, id),
+  });
   // Sessions/tasks may reference this course, invalidate them. Its recall
   // went with it through the cascade.
   mutate(KEY.sessions);
@@ -348,50 +442,28 @@ export async function addTaskOptimistic(
     completedAt: null,
     createdAt: nowIso(),
   };
-  let written = optimistic;
-  await mutate(
-    KEY.tasks,
-    async (current: Task[] | undefined) => {
-      const saved = await db.addTask(task);
-      written = saved;
-      const list = current ?? [];
-      return [...list.filter((t) => t.id !== optimistic.id), saved];
-    },
-    {
-      optimisticData: (current: Task[] | undefined) => [
-        ...(current ?? []),
-        optimistic,
-      ],
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
-  return written;
+  return changeList<Task[], Task>(KEY.tasks, {
+    now: (list) => [...list, optimistic],
+    write: () => db.addTask(task),
+    landed: (list, saved) => landRow(list, optimistic.id, saved),
+    undo: (list) => withoutRow(list, optimistic.id),
+  });
 }
 
 export async function updateTaskOptimistic(id: string, patch: Partial<Task>) {
   // A task moved to another course leaves its place in the old list behind,
   // as both adapters do, so it reads at the bottom of the new one straight away.
-  const apply = (t: Task): Task =>
-    t.id !== id
-      ? t
-      : patch.courseId !== undefined && patch.courseId !== t.courseId
-        ? { ...t, ...patch, position: undefined }
-        : { ...t, ...patch };
-  await mutate(
-    KEY.tasks,
-    async (current: Task[] | undefined) => {
-      await db.updateTask(id, patch);
-      return (current ?? []).map(apply);
-    },
-    {
-      optimisticData: (current: Task[] | undefined) => (current ?? []).map(apply),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  const patchOn = (list: Task[]): Partial<Task> => {
+    const held = list.find((task) => task.id === id);
+    return held && patch.courseId !== undefined && patch.courseId !== held.courseId
+      ? { ...patch, position: undefined }
+      : patch;
+  };
+  await changeList<Task[], unknown>(KEY.tasks, {
+    now: (list) => patchRow(list, id, patchOn(list)),
+    write: () => db.updateTask(id, patch),
+    undo: (list, before) => unpatchRow(list, before, id, patchOn(before)),
+  });
 }
 
 /**
@@ -401,25 +473,15 @@ export async function updateTaskOptimistic(id: string, patch: Partial<Task>) {
  * where the database has no tasks.sort_order, after putting the rows back.
  */
 export async function reorderTasksOptimistic(orderedIds: string[]) {
-  const rank = new Map(orderedIds.map((id, index) => [id, index]));
-  const place = (current: Task[] | undefined) =>
-    (current ?? []).map((task) => {
-      const position = rank.get(task.id);
-      return position === undefined ? task : { ...task, position };
-    });
-  await mutate(
-    KEY.tasks,
-    async (current: Task[] | undefined) => {
-      await db.reorderTasks(orderedIds);
-      return place(current);
-    },
-    {
-      optimisticData: place,
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  const rank = new Map<string, Task['position']>(orderedIds.map((id, index) => [id, index]));
+  const place = (list: Task[], places: Map<string, Task['position']>) =>
+    list.map((task) => (places.has(task.id) ? { ...task, position: places.get(task.id) } : task));
+  await changeList<Task[], unknown>(KEY.tasks, {
+    now: (list) => place(list, rank),
+    write: () => db.reorderTasks(orderedIds),
+    undo: (list, before) =>
+      place(list, new Map(before.filter((task) => rank.has(task.id)).map((task) => [task.id, task.position]))),
+  });
 }
 
 export async function toggleTaskOptimistic(task: Task) {
@@ -447,20 +509,11 @@ export async function skipTaskOptimistic(task: Task) {
 }
 
 export async function deleteTaskOptimistic(id: string) {
-  await mutate(
-    KEY.tasks,
-    async (current: Task[] | undefined) => {
-      await db.deleteTask(id);
-      return (current ?? []).filter((t) => t.id !== id);
-    },
-    {
-      optimisticData: (current: Task[] | undefined) =>
-        (current ?? []).filter((t) => t.id !== id),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<Task[], unknown>(KEY.tasks, {
+    now: (list) => withoutRow(list, id),
+    write: () => db.deleteTask(id),
+    undo: (list, before) => putBackRow(list, before, id),
+  });
   // A note studied under the task is unlinked by the database (and by the
   // local adapter). The cache is unlinked the same way rather than every
   // note's markdown being read back to learn it.
@@ -479,51 +532,28 @@ export async function deleteTaskOptimistic(id: string) {
 /** Writes a sitting, and hands back the row as the database kept it. */
 export async function addSessionOptimistic(
   session: Omit<Session, 'id' | 'createdAt'>,
-): Promise<Session | null> {
+): Promise<Session> {
   const optimistic: Session = {
     ...session,
     id: optimisticId(),
     createdAt: nowIso(),
   };
-  let written: Session | null = null;
-  await mutate(
-    KEY.sessions,
-    async (current: Session[] | undefined) => {
-      const saved = await db.addSession(session);
-      written = saved;
-      const list = current ?? [];
-      // A sitting already logged from another device comes back as that row,
-      // which may be in the list already.
-      return [saved, ...list.filter((s) => s.id !== optimistic.id && s.id !== saved.id)];
-    },
-    {
-      optimisticData: (current: Session[] | undefined) => [
-        optimistic,
-        ...(current ?? []),
-      ],
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
-  return written;
+  return changeList<Session[], Session>(KEY.sessions, {
+    now: (list) => [optimistic, ...list],
+    write: () => db.addSession(session),
+    // A sitting already logged from another device comes back as that row,
+    // which may be in the list already.
+    landed: (list, saved) => landRow(list, optimistic.id, saved),
+    undo: (list) => withoutRow(list, optimistic.id),
+  });
 }
 
 export async function deleteSessionOptimistic(id: string) {
-  await mutate(
-    KEY.sessions,
-    async (current: Session[] | undefined) => {
-      await db.deleteSession(id);
-      return (current ?? []).filter((s) => s.id !== id);
-    },
-    {
-      optimisticData: (current: Session[] | undefined) =>
-        (current ?? []).filter((s) => s.id !== id),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<Session[], unknown>(KEY.sessions, {
+    now: (list) => withoutRow(list, id),
+    write: () => db.deleteSession(id),
+    undo: (list, before) => putBackRow(list, before, id),
+  });
 }
 
 /* ───────── Recall mutations ───────── */
@@ -788,9 +818,8 @@ export async function deleteAccountAndData() {
 
 /* ───────── Note mutations ───────── */
 
-function placeNote(current: StudyNotes | undefined, note: StudyNote): StudyNotes {
-  const notes = (current?.notes ?? []).filter((n) => n.id !== note.id);
-  return { notes: [note, ...notes], available: true };
+function placeNote(current: StudyNotes, note: StudyNote): StudyNotes {
+  return { notes: [note, ...withoutRow(current.notes, note.id)], available: true };
 }
 
 /**
@@ -798,170 +827,94 @@ function placeNote(current: StudyNotes | undefined, note: StudyNote): StudyNotes
  * comes from the database, and the page opens the note by it.
  */
 export async function saveNote(input: StudyNoteInput): Promise<StudyNote> {
-  const saved = await db.saveNote(input);
-  await mutate(KEY.notes, (current: StudyNotes | undefined) => placeNote(current, saved), { revalidate: false });
-  return saved;
+  return changeList<StudyNotes, StudyNote>(KEY.notes, {
+    now: (current) => current,
+    write: () => db.saveNote(input),
+    landed: placeNote,
+    undo: (current) => current,
+  });
 }
 
-export async function setNoteChecksOptimistic(id: string, checks: Record<string, NoteCheckResult>) {
-  await mutate(
-    KEY.notes,
-    async (current: StudyNotes | undefined) => {
-      await db.setNoteChecks(id, checks);
-      return { notes: (current?.notes ?? []).map((n) => (n.id === id ? { ...n, checks } : n)), available: true };
-    },
-    {
-      optimisticData: (current: StudyNotes | undefined) => ({
-        notes: (current?.notes ?? []).map((n) => (n.id === id ? { ...n, checks } : n)),
-        available: current?.available ?? true,
-      }),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+/** Patches one note in the cached list, writes it, and takes the patch off again if that fails. */
+async function changeNote(id: string, patch: Partial<StudyNote>, write: () => Promise<void>) {
+  await changeList<StudyNotes, unknown>(KEY.notes, {
+    now: (current) => ({ ...current, notes: patchRow(current.notes, id, patch) }),
+    write,
+    undo: (current, before) => ({ ...current, notes: unpatchRow(current.notes, before.notes, id, patch) }),
+  });
 }
 
-/** Patches one note in the cached list. */
-function patchNote(current: StudyNotes | undefined, id: string, patch: Partial<StudyNote>): StudyNotes {
-  return {
-    notes: (current?.notes ?? []).map((n) => (n.id === id ? { ...n, ...patch } : n)),
-    available: current?.available ?? true,
-  };
+export function setNoteChecksOptimistic(id: string, checks: Record<string, NoteCheckResult>) {
+  return changeNote(id, { checks }, () => db.setNoteChecks(id, checks));
 }
 
 /** Puts a note under a task (and its course), or takes it out from under one. */
-export async function setNoteStudyOptimistic(id: string, patch: { taskId?: string | null; courseId?: string | null }) {
+export function setNoteStudyOptimistic(id: string, patch: { taskId?: string | null; courseId?: string | null }) {
   const next: Partial<StudyNote> = {};
   if (patch.taskId !== undefined) next.taskId = patch.taskId;
   if (patch.courseId !== undefined) next.courseId = patch.courseId;
-  await mutate(
-    KEY.notes,
-    async (current: StudyNotes | undefined) => {
-      await db.setNoteStudy(id, patch);
-      return patchNote(current, id, next);
-    },
-    {
-      optimisticData: (current: StudyNotes | undefined) => patchNote(current, id, next),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  return changeNote(id, next, () => db.setNoteStudy(id, patch));
 }
 
 /** Adds one timed read-through to a note, keeping the last MAX_READS. */
-export async function addNoteReadOptimistic(note: StudyNote, read: NoteRead) {
+export function addNoteReadOptimistic(note: StudyNote, read: NoteRead) {
   const reads = cleanReads([...note.reads, read]);
-  await mutate(
-    KEY.notes,
-    async (current: StudyNotes | undefined) => {
-      await db.setNoteReads(note.id, reads);
-      return patchNote(current, note.id, { reads });
-    },
-    {
-      optimisticData: (current: StudyNotes | undefined) => patchNote(current, note.id, { reads }),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  return changeNote(note.id, { reads }, () => db.setNoteReads(note.id, reads));
 }
 
 export async function deleteNoteOptimistic(id: string) {
-  await mutate(
-    KEY.notes,
-    async (current: StudyNotes | undefined) => {
-      await db.deleteNote(id);
-      return { notes: (current?.notes ?? []).filter((n) => n.id !== id), available: true };
-    },
-    {
-      optimisticData: (current: StudyNotes | undefined) => ({
-        notes: (current?.notes ?? []).filter((n) => n.id !== id),
-        available: current?.available ?? true,
-      }),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<StudyNotes, unknown>(KEY.notes, {
+    now: (current) => ({ ...current, notes: withoutRow(current.notes, id) }),
+    write: () => db.deleteNote(id),
+    undo: (current, before) => ({ ...current, notes: putBackRow(current.notes, before.notes, id) }),
+  });
 }
 
 /* ───────── Quiz mutations ───────── */
 
-function patchQuiz(current: Quizzes | undefined, id: string, patch: Partial<Quiz>): Quizzes {
-  return {
-    quizzes: (current?.quizzes ?? []).map((q) => (q.id === id ? { ...q, ...patch } : q)),
-    available: current?.available ?? true,
-  };
-}
-
 /** Files one sitting of a quiz under it, keeping the last QUIZ_ATTEMPTS_MAX. */
 export async function addQuizAttemptOptimistic(quiz: Quiz, attempt: QuizAttempt) {
-  const optimistic = cleanAttempts([...quiz.attempts, attempt]);
-  await mutate(
-    KEY.quizzes,
-    async (current: Quizzes | undefined) => {
-      const attempts = await db.addQuizAttempt(quiz.id, attempt);
-      return patchQuiz(current, quiz.id, { attempts });
-    },
-    {
-      optimisticData: (current: Quizzes | undefined) => patchQuiz(current, quiz.id, { attempts: optimistic }),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  const attempts = cleanAttempts([...quiz.attempts, attempt]);
+  await changeList<Quizzes, QuizAttempt[]>(KEY.quizzes, {
+    now: (current) => ({ ...current, quizzes: patchRow(current.quizzes, quiz.id, { attempts }) }),
+    write: () => db.addQuizAttempt(quiz.id, attempt),
+    landed: (current, stored) => ({
+      ...current,
+      quizzes: patchRow(current.quizzes, quiz.id, { attempts: stored }),
+    }),
+    undo: (current, before) => ({
+      ...current,
+      quizzes: unpatchRow(current.quizzes, before.quizzes, quiz.id, { attempts }),
+    }),
+  });
 }
 
 export async function deleteQuizOptimistic(id: string) {
-  await mutate(
-    KEY.quizzes,
-    async (current: Quizzes | undefined) => {
-      await db.deleteQuiz(id);
-      return { quizzes: (current?.quizzes ?? []).filter((q) => q.id !== id), available: true };
-    },
-    {
-      optimisticData: (current: Quizzes | undefined) => ({
-        quizzes: (current?.quizzes ?? []).filter((q) => q.id !== id),
-        available: current?.available ?? true,
-      }),
-      rollbackOnError: true,
-      populateCache: true,
-      revalidate: false,
-    },
-  );
+  await changeList<Quizzes, unknown>(KEY.quizzes, {
+    now: (current) => ({ ...current, quizzes: withoutRow(current.quizzes, id) }),
+    write: () => db.deleteQuiz(id),
+    undo: (current, before) => ({ ...current, quizzes: putBackRow(current.quizzes, before.quizzes, id) }),
+  });
 }
 
 /** Ticks a weak point fixed, or open again, on the spot. */
 export async function setWeakPointStatusOptimistic(id: string, status: WeakPointStatus) {
-  const fixedAt = status === 'fixed' ? new Date().toISOString() : null;
-  const patch = (current: WeakPoints | undefined): WeakPoints => ({
-    weakPoints: (current?.weakPoints ?? []).map((w) => (w.id === id ? { ...w, status, fixedAt } : w)),
-    available: current?.available ?? true,
+  const patch = { status, fixedAt: status === 'fixed' ? new Date().toISOString() : null };
+  await changeList<WeakPoints, unknown>(KEY.weakPoints, {
+    now: (current) => ({ ...current, weakPoints: patchRow(current.weakPoints, id, patch) }),
+    write: () => db.setWeakPointStatus(id, status),
+    undo: (current, before) => ({
+      ...current,
+      weakPoints: unpatchRow(current.weakPoints, before.weakPoints, id, patch),
+    }),
   });
-  await mutate(
-    KEY.weakPoints,
-    async (current: WeakPoints | undefined) => {
-      await db.setWeakPointStatus(id, status);
-      return patch(current);
-    },
-    { optimisticData: patch, rollbackOnError: true, populateCache: true, revalidate: false },
-  );
 }
 
 /** Takes a weak point off the books entirely, not just off the open list. */
 export async function deleteWeakPointOptimistic(id: string) {
-  const without = (current: WeakPoints | undefined): WeakPoints => ({
-    weakPoints: (current?.weakPoints ?? []).filter((w) => w.id !== id),
-    available: current?.available ?? true,
+  await changeList<WeakPoints, unknown>(KEY.weakPoints, {
+    now: (current) => ({ ...current, weakPoints: withoutRow(current.weakPoints, id) }),
+    write: () => db.deleteWeakPoint(id),
+    undo: (current, before) => ({ ...current, weakPoints: putBackRow(current.weakPoints, before.weakPoints, id) }),
   });
-  await mutate(
-    KEY.weakPoints,
-    async (current: WeakPoints | undefined) => {
-      await db.deleteWeakPoint(id);
-      return without(current);
-    },
-    { optimisticData: without, rollbackOnError: true, populateCache: true, revalidate: false },
-  );
 }
