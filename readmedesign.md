@@ -3423,7 +3423,7 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
     51m"). Every rule is on one scale, so the longest is the course that got
     the most. Beside it the last eight weeks as small bars with the goal as
     a dash, whole weeks on goal ("5/7", the week being lived never counted
-    as a miss), sittings and the usual one, and when it was last sat ("last
+    as a miss, nor any week after the term's last day), sittings and the usual one, and when it was last sat ("last
     sat 9d ago" in `warn` past a week). The figure, right, carries its own
     change. Hours against hours: nothing on it is a percentage. Each row is
     a link to the course.
@@ -3447,6 +3447,9 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
   week's goal as a dashed line, with weeks still to come as dashed empty
   slots so the chart says where in the term today is. This week's number
   is on the highlighter. Over it, "a usual week 6h 38m · on goal 3 of 5".
+  Once the term is over the chart stops at its last week, or at the last one
+  with something logged in it; a week of the break is neither a miss nor part
+  of what is usual.
   **A tap opens the week** underneath: its seven days as small stacked bars,
   each course's hours on a rule against a tick at its goal ("2h 52m / 4h"),
   and days, sittings, tasks finished and how far over or under a usual week

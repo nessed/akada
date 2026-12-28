@@ -43,7 +43,7 @@ export default function TermWeeks({
   const open = weeks.find((w) => w.start === picked) ?? current;
 
   const lived = weeks.filter((w) => !w.future);
-  const whole = lived.filter((w) => !w.current);
+  const whole = lived.filter((w) => !w.current && !w.after);
   const usual = median(whole.map((w) => w.seconds));
   const top = Math.max(3600, goalSeconds * 1.08, ...lived.map((w) => w.seconds));
   const px = (sec: number) => Math.round((sec / top) * TOP_PX);

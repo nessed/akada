@@ -34,6 +34,7 @@ import {
 } from '@/lib/stats-reading';
 import {
   daysIn,
+  mondayOf,
   readLengths,
   readRhythm,
   readSpan,
@@ -310,8 +311,8 @@ export default function StatsPage() {
     [lensSessions, lensTasks, windows],
   );
   const standings = useMemo(
-    () => readStandings(lensCourses, sessions, windows, today, termStart),
-    [lensCourses, sessions, windows, today, termStart],
+    () => readStandings(lensCourses, sessions, windows, today, termStart, semester?.endDate ?? null),
+    [lensCourses, sessions, windows, today, termStart, semester?.endDate],
   );
   const rhythm = useMemo(
     () => readRhythm(lensSessions, windows.now, prefs.dayEndingHour),
@@ -550,7 +551,7 @@ export default function StatsPage() {
         <Heatmap
           sessions={lensSessions}
           accent={accent}
-          weeks={Math.min(26, Math.max(13, termWeeks.filter((w) => !w.future).length))}
+          weeks={Math.min(26, Math.max(13, Math.ceil(daysIn({ from: mondayOf(termStart ?? today), to: today }) / 7)))}
           hideWeekends={prefs.hideWeekends}
         />
       </section>
