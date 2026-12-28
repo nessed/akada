@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="26 September 2026">
+    <LegalPage title="Privacy" updated="28 December 2026">
       <Section title="Who holds your data">
         <p>
           Akada is run by {CONTROLLER_NAME}. Anything in this policy, and any request
@@ -78,10 +78,11 @@ export default function PrivacyPage() {
 
       <Section title="Who else touches it">
         <p>
-          Two companies process data on Akada&rsquo;s behalf: <strong>Supabase</strong>,
-          which holds the database and runs sign-in, and <strong>Vercel</strong>, which
-          hosts the site. Both keep server logs. Neither uses your data for anything of
-          their own. Nobody else receives it, unless you connect an assistant yourself,
+          Three companies process data on Akada&rsquo;s behalf: <strong>Supabase</strong>,
+          which holds the database and runs sign-in, <strong>Vercel</strong>, which
+          hosts the site, and <strong>Resend</strong>, which delivers the sign-up and
+          password emails and so receives your email address. All three keep server
+          logs. None uses your data for anything of their own. Nobody else receives it, unless you connect an assistant yourself,
           as below.
         </p>
       </Section>
