@@ -77,6 +77,46 @@ test('register: Claude and any-port loopback callbacks are accepted, others are 
   assert.equal((await register(['https://chatgpt.com/connector/oauth/abc/../evil'])).status, 400);
   assert.equal((await register([CLAUDE_CALLBACK, 'https://evil.example/callback'])).status, 400);
   assert.equal((await register(['https://evil.example/callback'])).status, 400);
+  // A long list came back whole, twice over: 1 MB in, 2 MB out, no sign-in.
+  assert.equal((await register(Array(11).fill(CLAUDE_CALLBACK))).status, 400);
+});
+
+/** The consent form posted by a signed-in browser, with whatever Supabase says to the password. */
+async function consent(signIn: () => Response, accept?: string) {
+  const { POST } = await import('./authorize/route');
+  const user = { id: 'user-1', aud: 'authenticated', email: 'a@akada.test' };
+  const session = { access_token: 'e30.e30.sig', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user };
+  supabase = (url) => url.includes('/token?grant_type=password') ? signIn() : json(url.endsWith('/user') ? user : {});
+  return POST(new NextRequest(`${SITE}/api/mcp/authorize`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      origin: SITE,
+      cookie: `sb-supabase-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`,
+      ...(accept ? { accept } : {}),
+    },
+    body: new URLSearchParams({
+      response_type: 'code', client_id: registerMcpClient([CLAUDE_CALLBACK], 'Claude'), redirect_uri: CLAUDE_CALLBACK,
+      code_challenge: pkceChallenge(VERIFIER), code_challenge_method: 'S256', password: 'the-password',
+    }).toString(),
+  }));
+}
+
+test('consent: without script, the browser leaves with a GET and the password stays here', async () => {
+  const session = { access_token: 'sb-access', refresh_token: 'sb-refresh', token_type: 'bearer', expires_in: 3600, user: { id: 'user-1', aud: 'authenticated' } };
+  const response = await consent(() => json(session));
+  // 307 and 308 repeat the POST, form and all, at the address they point to.
+  assert.equal(response.status, 303);
+  assert.ok(response.headers.get('location')?.startsWith(`${CLAUDE_CALLBACK}?code=akm1.`));
+  assert.doesNotMatch(response.headers.get('location') ?? '', /the-password/);
+});
+
+test('consent: a password Supabase could not check is not called wrong', async () => {
+  const busy = await consent(() => json({ msg: 'Request rate limit reached' }, 429), 'application/json');
+  assert.equal(busy.status, 503);
+  assert.doesNotMatch((await busy.json()).error_description, /does not match/);
+  const wrong = await consent(() => json({ error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400), 'application/json');
+  assert.equal(wrong.status, 401);
 });
 
 test('authorize: a foreign resource is refused, and a signed-out user is sent to sign in', async () => {
