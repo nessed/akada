@@ -1614,17 +1614,21 @@ export class SupabaseAdapter implements DataProvider {
 
   async resetAll(): Promise<void> {
     const uid = await this.userId();
-    // Delete in FK-safe order. recall_items would go with its courses anyway;
-    // it is named so a project without the table simply skips it.
-    await this.supabase.from('recall_items').delete().eq('user_id', uid);
-    await this.supabase.from('weak_points').delete().eq('user_id', uid);
-    await this.supabase.from('quizzes').delete().eq('user_id', uid);
-    await this.supabase.from('notes').delete().eq('user_id', uid);
-    await this.supabase.from('sessions').delete().eq('user_id', uid);
-    await this.supabase.from('tasks').delete().eq('user_id', uid);
-    await this.supabase.from('courses').delete().eq('user_id', uid);
-    await this.supabase.from('semesters').delete().eq('user_id', uid);
-    await this.supabase.from('user_settings').delete().eq('user_id', uid);
+    // Delete in FK-safe order, stopping at the first that fails: reported as
+    // done with rows still there, the planner looked empty and then refilled.
+    // The settings row goes last, so a reset that stopped can be run again.
+    // A project without one of the later tables simply skips it.
+    for (const table of [
+      'recall_items', 'weak_points', 'quizzes', 'notes',
+      'sessions', 'tasks', 'courses', 'semesters', 'user_settings',
+    ]) {
+      const { error } = await this.supabase.from(table).delete().eq('user_id', uid);
+      if (error && !isMissingRecall(error)) throw error;
+    }
+    // The time zone went with the settings row, so it has to be sent again.
+    try {
+      window.localStorage.removeItem(CLOCK_KEY);
+    } catch { /* private mode: it was never remembered */ }
     // The remembered semester id now names a row that is gone. The next read
     // re-reads, finds nothing, and the self-healing path makes a fresh term.
     this.forgetSemester();

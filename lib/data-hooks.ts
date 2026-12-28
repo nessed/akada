@@ -40,7 +40,6 @@ import { db } from './data';
 import { NOT_SIGNED_IN } from './data/data-provider';
 import { cleanReads } from './notes/reads';
 import { cleanAttempts } from './quiz/format';
-import { clearStoredTimerState } from './timer-context';
 
 const KEY = {
   onboarding: 'onboarding-complete',
@@ -774,8 +773,8 @@ export async function markOnboardingComplete() {
   await mutate(KEY.onboarding, true, { revalidate: false });
 }
 
+/** The timer lives in its own context: the caller clears it, once this has worked. */
 export async function resetAllData() {
-  clearStoredTimerState();
   await db.resetAll();
   // Wipe every cached resource so pages re-fetch fresh.
   await Promise.all([
@@ -799,7 +798,6 @@ export async function resetAllData() {
  * nothing to come back to afterwards.
  */
 export async function deleteAccountAndData() {
-  clearStoredTimerState();
   await db.deleteAccount();
   await Promise.all([
     mutate(KEY.onboarding, false, { revalidate: false }),
