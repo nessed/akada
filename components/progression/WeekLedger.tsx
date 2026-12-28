@@ -131,6 +131,7 @@ function Row({
         <span className="min-w-0">
           <span className={`eyebrow whitespace-nowrap ${week.run.inProgress ? 'text-ink' : ''}`}>Wk {week.n}</span>
           <span className="ml-2 whitespace-nowrap text-[13px] text-muted md:ml-0 md:block">{date}</span>
+          {isBest && <span className="block text-[12px] text-muted md:hidden">Best week</span>}
         </span>
 
         {/* The days, as the run draws them. */}
@@ -161,7 +162,7 @@ function Row({
               <span className="font-mono text-[11px] tabular-nums text-muted md:hidden">+{week.marks}</span>
             )}
             {isBest && (
-              <span className="text-[12px] text-muted">Best week</span>
+              <span className="hidden text-[12px] text-muted md:inline">Best week</span>
             )}
           </span>
           <span aria-hidden className="mt-1 hidden h-[2px] w-full rounded-full bg-line-soft md:block">

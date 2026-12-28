@@ -378,7 +378,7 @@ export default function CoursePage() {
           <Marginalia courseId={course.id} className="mt-2.5" />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={handleStartSession}

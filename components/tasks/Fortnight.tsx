@@ -145,7 +145,7 @@ function Column({
       }`}
     >
       <span
-        className={`eyebrow block truncate text-[11px] ${
+        className={`eyebrow block whitespace-nowrap text-[11px] ${
           tone === 'late' ? 'text-warn' : tone === 'today' ? 'text-ink' : ''
         }`}
       >
