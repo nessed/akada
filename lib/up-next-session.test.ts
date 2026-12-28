@@ -299,12 +299,11 @@ function weak(id: string, patch: Partial<WeakPoint> = {}): WeakPoint {
   };
 }
 
-test('the plan: recall, then a weak point, then the pages, at most two', () => {
+test('the plan: a weak point, then the pages', () => {
   const midterm = task('midterm', { title: 'Midterm I', kind: 'exam', weight: 25, dueDate: '2026-10-03' });
   const reading = task('ch3', { kind: 'reading', pages: 30 });
   const c = cand(reading, { piece: midterm, pieceDays: 4 });
   const s = sizeSession(c, ctx());
-  const queue = [{ courseId: 'math' }, { courseId: 'pol' }, { courseId: 'math' }];
   const points = [
     weak('course-most-missed', { timesMissed: 5 }),
     weak('this-task', { taskId: 'ch3', timesMissed: 1, section: '1.3', pageRef: 'p.22-24' }),
@@ -312,15 +311,11 @@ test('the plan: recall, then a weak point, then the pages, at most two', () => {
     weak('other-course', { courseId: 'pol', timesMissed: 9 }),
   ];
 
-  const plan = planFor(c, s, { recallQueue: queue, weakPoints: points });
-  assert.deepEqual(plan.map((m) => m.kind), ['recall', 'weak-point']);
-  assert.deepEqual(plan[0], { kind: 'recall', count: 2, code: 'MATH' });
+  const plan = planFor(c, s, { weakPoints: points });
+  assert.deepEqual(plan.map((m) => m.kind), ['weak-point', 'pages']);
   // The task's own weak point beats a more-missed one elsewhere in the course.
-  assert.deepEqual(plan[1], { kind: 'weak-point', summary: 'this-task', where: '§ 1.3, p.22-24' });
-
-  const noRecall = planFor(c, s, { recallQueue: [], weakPoints: points });
-  assert.deepEqual(noRecall.map((m) => m.kind), ['weak-point', 'pages']);
-  const pages = noRecall[1];
+  assert.deepEqual(plan[0], { kind: 'weak-point', summary: 'this-task', where: '§ 1.3, p.22-24' });
+  const pages = plan[1];
   assert.equal(pages.kind, 'pages');
   if (pages.kind === 'pages') {
     assert.equal(pages.spent, false);
@@ -328,18 +323,17 @@ test('the plan: recall, then a weak point, then the pages, at most two', () => {
   }
 
   // No weak point without a piece, and none when they could not be read.
-  assert.deepEqual(planFor(cand(reading), s, { recallQueue: [], weakPoints: points }).map((m) => m.kind), ['pages']);
-  assert.deepEqual(planFor(c, s, { recallQueue: [], weakPoints: null }).map((m) => m.kind), ['pages']);
+  assert.deepEqual(planFor(cand(reading), s, { weakPoints: points }).map((m) => m.kind), ['pages']);
+  assert.deepEqual(planFor(c, s, { weakPoints: null }).map((m) => m.kind), ['pages']);
 
   // Without one tied to the task, the course's most missed, and no where when it has none.
   const general = planFor(cand(task('other'), { piece: midterm }), sizeSession(cand(task('other')), ctx()), {
-    recallQueue: [],
     weakPoints: points,
   });
   assert.deepEqual(general, [{ kind: 'weak-point', summary: 'course-most-missed', where: null }]);
 
   // Some of the reading already read.
   const partly = cand(reading, { spentSeconds: 30 * 60 });
-  const partlyPlan = planFor(partly, sizeSession(partly, ctx()), { recallQueue: [], weakPoints: null });
+  const partlyPlan = planFor(partly, sizeSession(partly, ctx()), { weakPoints: null });
   assert.equal(partlyPlan[0].kind === 'pages' && partlyPlan[0].spent, true);
 });

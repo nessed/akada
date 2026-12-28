@@ -30,7 +30,6 @@ import { QUIET, tankScene } from '@/lib/ocean/tank';
 import { jellyForBlock } from '@/lib/ocean/lineage';
 import { HUES } from '@/lib/ocean/palette';
 import SessionChain from '@/components/SessionChain';
-import NextMarkLine from '@/components/progression/NextMarkLine';
 import TallyMarks from '@/components/progression/TallyMarks';
 import { MARKS_PER_PAGE } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
@@ -1081,10 +1080,6 @@ export default function TimerPage() {
                 </span>
               )}
 
-              {/* What the sitting has done, and only that. This screen holds
-                  one thing and is not given a prompt; a mark that landed
-                  while the reader sat is not a prompt, it is the record. */}
-              <NextMarkLine surface="timer" night onlyLanded align="start" className="mt-3" />
               {blockNoteLine ? <div className="mt-5 max-w-[280px]">{blockNoteLine}</div> : null}
 
               {resting && liveChain.length > 1 ? (
@@ -1261,14 +1256,7 @@ export default function TimerPage() {
 
         {controls}
 
-        {/* Next Mark, quietly, under the controls. It says what this sitting
-            is approaching and stays silent when nothing is near. It is kept
-            off the open-mode night screen on purpose: that screen exists to
-            hold one thing, and this would be a second one.
-
-            A break takes the same slot rather than adding one: what the
-            sitting has come to so far is the thing to look at while resting,
-            and what it is approaching is not. */}
+        {/* On a break, what the session has come to so far. */}
         {blockNoteLine}
 
         {resting && liveChain.length > 1 ? (
@@ -1277,9 +1265,7 @@ export default function TimerPage() {
             color={color}
             className={`w-full max-w-[340px] ${blockNoteLine ? '' : '-mt-4'}`}
           />
-        ) : (
-          <NextMarkLine surface="timer" className="-mt-4" />
-        )}
+        ) : null}
 
         <p className="key-hint m-0 -mt-3 font-mono text-[11px] text-muted">
           {resting

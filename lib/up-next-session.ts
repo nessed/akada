@@ -2,7 +2,6 @@ import type { WeakPoint } from './data/types';
 import { HABIT_MIN_BLOCKS, hourLabel, roughMinutes, settled, usualStopOffset, type Habits } from './progression/habits';
 import { shiftDate } from './student-day';
 import type { UpNextCandidate } from './up-next';
-import { shortCode } from './up-next-copy';
 import { rankWeakPoints } from './weak-points';
 
 /**
@@ -212,41 +211,31 @@ export function sizeSession(
 }
 
 /**
- * One line of the plan under the facts. `recall` names the course's cards in
- * today's recall queue (`code` is the course's short code, "MATH", ready for
- * the clause); `weak-point` one thing the reader keeps getting wrong in the
+ * One line of the plan under the facts. `weak-point` is one thing the reader keeps getting wrong in the
  * course, with where it is and no count; `pages` how far into a reading this
  * session goes, `spent` when some of it has already been read.
  */
 export type PlanMove =
-  | { kind: 'recall'; count: number; code: string }
   | { kind: 'weak-point'; summary: string; where: string | null }
   | { kind: 'pages'; reading: NonNullable<UpNextSession['reading']>; spent: boolean };
-
-const PLAN_MOVES = 2;
 
 /**
  * What the session starts with, at most two lines, in this order.
  *
- * Recall first, because retrieval is the best supported thing a session can
- * open with and the cards are right below. Then, when the work leads up to an
- * exam, one weak point to go at: the one tied to this task if there is one,
- * else the course's most missed, with its section and page and never how
- * many times, since a miss count beside the exam's name is the anxiety line
+ * When the work leads up to an exam, one weak point to go at: the one tied to
+ * this task if there is one, else the course's worst, with its section and
+ * page and never how many times, since a miss count beside the exam's name is the anxiety line
  * the design rules out. Then, for a reading, how many pages.
  *
  * These shape the session and never the order: the pick is settled before
- * any of them loads, so a recall queue arriving late cannot move it.
+ * any of them loads, so weak points arriving late cannot move it.
  */
 export function planFor(
   c: UpNextCandidate,
   s: UpNextSession,
-  ctx: { recallQueue: { courseId: string }[]; weakPoints: WeakPoint[] | null },
+  ctx: { weakPoints: WeakPoint[] | null },
 ): PlanMove[] {
   const moves: PlanMove[] = [];
-
-  const count = ctx.recallQueue.filter((q) => q.courseId === c.course.id).length;
-  if (count > 0) moves.push({ kind: 'recall', count, code: shortCode(c.course.code) });
 
   if (c.piece && ctx.weakPoints) {
     const course = rankWeakPoints(ctx.weakPoints.filter((w) => w.status === 'open' && w.courseId === c.course.id));
@@ -262,5 +251,5 @@ export function planFor(
     moves.push({ kind: 'pages', reading: s.reading, spent: c.spentSeconds > 0 && s.reading.pagesLeft < s.reading.pages });
   }
 
-  return moves.slice(0, PLAN_MOVES);
+  return moves;
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestSitting, cleanAttempts, markQuiz, parseQuiz, writtenTally } from './format';
+import { bestSitting, cleanAttempts, cleanQuestions, clearedWeakPoints, markQuiz, parseQuiz, withAttempt, writtenTally } from './format';
 
 const GOOD = `# Cell respiration
 BIO 101 · Chapter 4
@@ -112,4 +112,59 @@ test('an unclear question is left out of score and total, right or wrong', () =>
   assert.equal(markQuiz(parsed.quiz.questions, [0]).unclear, undefined);
   assert.deepEqual(cleanAttempts([wrong])[0].unclear, [1]);
   assert.equal(bestSitting([right, wrong]), wrong);
+});
+
+const WP = '3f2b8c1e-1111-4a2b-9c3d-000000000001';
+
+test('a question can carry the weak point it tests, and a bad id is dropped, not an error', () => {
+  const parsed = parseQuiz(`# Quiz
+
+1. What does the matrix hold?
+A) Krebs
+B) Glycolysis
+Answer: A
+Why: It runs there.
+Weak point: ${WP}
+
+2. And the cytoplasm?
+A) Krebs
+B) Glycolysis
+Answer: B
+Weak point: the one about cells
+
+3. Explain why.
+Model answer: Because.
+**Weak point:** \`${WP}\``);
+  assert.ok(parsed.ok);
+  if (!parsed.ok) return;
+  const [one, two, three] = parsed.quiz.questions;
+  assert.equal(one.weakPointId, WP);
+  assert.equal(one.explain, 'It runs there.');
+  assert.equal(two.weakPointId, undefined);
+  assert.deepEqual(two.options, ['Krebs', 'Glycolysis']);
+  assert.equal(three.weakPointId, WP);
+  assert.equal(three.modelAnswer, 'Because.');
+});
+
+test('stored questions keep their weak point, under either spelling', () => {
+  const q = { prompt: 'p', options: ['a', 'b'], answer: 0 };
+  const read = cleanQuestions([{ ...q, weakPointId: WP }, { ...q, weak_point_id: WP }, { ...q, weakPointId: 7 }, q]);
+  assert.deepEqual(read.map((r) => r.weakPointId), [WP, WP, undefined, undefined]);
+});
+
+test('a right answer clears its weak point, and a wrong or unclear one leaves it open', () => {
+  const q = (weakPointId?: string) => ({ prompt: 'p', options: ['a', 'b'], answer: 0, ...(weakPointId ? { weakPointId } : {}) });
+  const open = { kind: 'open' as const, prompt: 'p', options: [], answer: -1, modelAnswer: 'm', weakPointId: 'written' };
+  const questions = [q('right'), q('wrong'), q('blank'), q('both'), q('both'), q('half'), q('half'), q(), q('unclear'), open];
+  const attempt = markQuiz(questions, [0, 1, -1, 0, 0, 0, 1, 0, 0, -1], { 9: 'an answer' }, [8]);
+  assert.deepEqual(clearedWeakPoints(questions, attempt), ['right', 'both']);
+});
+
+test('filing the same attempt twice keeps one', () => {
+  const questions = [{ prompt: 'p', options: ['a', 'b'], answer: 0 }];
+  const attempt = markQuiz(questions, [0]);
+  const later = { ...attempt, at: '2099-01-01T00:00:00.000Z' };
+  const once = withAttempt([], attempt);
+  assert.equal(withAttempt(once, attempt).length, 1);
+  assert.equal(withAttempt(once, later).length, 2);
 });

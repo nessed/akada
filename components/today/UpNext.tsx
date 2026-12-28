@@ -9,7 +9,7 @@ import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
 import { useTimerState } from '@/lib/timer-context';
 import { useMinuteClock, type UpNextView } from '@/lib/use-up-next';
 import type { UpNextCandidate } from '@/lib/up-next';
-import { dayWord, orLine, pickLine, quietCopy, reasonParts, shortCode, type LinePart } from '@/lib/up-next-copy';
+import { dayWord, orLine, pickLine, quietCopy, shortCode, type LinePart } from '@/lib/up-next-copy';
 import { bringBackAll } from '@/lib/up-next-day';
 import { planFor, type PlanMove, type UpNextSession } from '@/lib/up-next-session';
 import { shiftDate } from '@/lib/student-day';
@@ -46,8 +46,6 @@ export interface UpNextProps {
    * the pick never sees the live sitting.
    */
   sessions: Session[];
-  /** Today's recall queue, for the plan's "Start with". */
-  recallQueue: { courseId: string }[];
   /** Null unless the weak points have loaded and the table exists. */
   weakPoints: WeakPoint[] | null;
   onStart(c: UpNextCandidate, minutes: number): void;
@@ -168,7 +166,6 @@ function CourseLine({ course, drawn = false }: { course: Course; drawn?: boolean
 export function UpNext({
   view,
   sessions,
-  recallQueue,
   weakPoints,
   onStart,
   onPickLength,
@@ -233,9 +230,8 @@ export function UpNext({
   const course = pick.course;
   const onClock = active !== null && active.courseId === course.id && active.taskId === (task?.id ?? null);
   const session = sizeOf(pick, now);
-  const plan = planFor(pick, session, { recallQueue, weakPoints });
+  const plan = planFor(pick, session, { weakPoints });
   const line = pickLine(pick, today);
-  const { high } = reasonParts(pick, today);
   // Mirrors the order of the reason's first half (lib/up-next-copy.ts): a
   // course key and a lifted task say something else first, so only then is
   // "you were on this" what the line says, and the Spent suffix would repeat it.
@@ -297,16 +293,9 @@ export function UpNext({
 
         {/* Why this one, and when it is due, in one serif line under the
             title: never a mono kicker over it. */}
-        {(line.length > 0 || high) && (
+        {line.length > 0 && (
           <p className="m-0 mt-2 max-w-[560px] font-serif text-[15px] leading-[1.45] text-ink-soft">
             <Line parts={line} />
-            {high && (
-              <span
-                className={`eyebrow ${line.length > 0 ? 'ml-2' : ''} rounded-[4px] bg-priorityTint px-1.5 py-[3px] text-priority not-italic`}
-              >
-                High
-              </span>
-            )}
           </p>
         )}
 
@@ -544,16 +533,6 @@ function spentWhen(lastSat: string, today: string): string {
 
 /** One line of the plan, as a noun phrase. */
 function PlanText({ move }: { move: PlanMove }) {
-  if (move.kind === 'recall') {
-    return (
-      <>
-        the <Figure>{move.count}</Figure> {move.code} {move.count === 1 ? 'card' : 'cards'}{' '}
-        <a href="#recall" className="hand-underline text-ink-soft no-underline">
-          in recall, just below
-        </a>
-      </>
-    );
-  }
   if (move.kind === 'weak-point') {
     return (
       <>

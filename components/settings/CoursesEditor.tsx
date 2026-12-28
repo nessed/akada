@@ -15,6 +15,8 @@ import {
   hasDuplicateCourseCodes,
 } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
+import CreditsPicker from '@/components/CreditsPicker';
+import { weeklyGoalForCredits } from '@/lib/catalog';
 import WeeklyGoalSlider from '@/components/WeeklyGoalSlider';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import ReorderList from '@/components/ReorderList';
@@ -36,13 +38,14 @@ interface DraftCourse {
   name: string;
   color: string;
   tint: string;
-  credits: number;
+  /** Null when the course has none set. */
+  credits: number | null;
   weeklyGoalHours: number;
 }
 
 /**
  * Courses already on the list, edited in place: the code, the name, the
- * accent and the weekly goal.
+ * accent, the credits and the weekly goal.
  *
  * Adding is deliberately not here. There is one add-course flow in the app,
  * the catalog-backed one on the dashboard, and this view hands the reader to
@@ -67,7 +70,7 @@ export default function CoursesEditor({
         name: c.name,
         color: c.color,
         tint: c.tint || PASTEL_PALETTE[0].tint,
-        credits: typeof c.credits === 'number' && c.credits > 0 ? c.credits : 4,
+        credits: typeof c.credits === 'number' && c.credits > 0 ? c.credits : null,
         weeklyGoalHours: clampWeeklyGoalHours(c.weeklyGoalHours),
       })),
     [courses],
@@ -271,6 +274,24 @@ export default function CoursesEditor({
         >
           Remove
         </button>
+      </div>
+
+      <div className="mt-4">
+        <span className="eyebrow mb-1.5 block">Credits</span>
+        <CreditsPicker
+          value={c.credits}
+          // A goal still at the usual two hours a credit moves with it. One
+          // the reader set stays where they put it.
+          onChange={(credits) =>
+            update(i, {
+              credits,
+              ...(c.weeklyGoalHours === weeklyGoalForCredits(c.credits)
+                ? { weeklyGoalHours: weeklyGoalForCredits(credits) }
+                : {}),
+            })
+          }
+          label={`Credits for ${c.code || c.name || `course ${i + 1}`}`}
+        />
       </div>
 
       <div className="mt-4">

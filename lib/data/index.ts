@@ -46,8 +46,6 @@ export type {
   Course,
   RecallAnswer,
   RecallRecord,
-  RecallRecordInput,
-  RecallRecords,
   RecallSource,
   RecallVerdict,
   Session,

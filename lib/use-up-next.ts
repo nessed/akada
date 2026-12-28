@@ -22,7 +22,7 @@ import { isoDate } from '@/lib/utils';
  * allowed to depend on. The reading (what is up, and in what order) depends
  * on the logged record, the date, and this device's Not now and promoted row,
  * and on nothing that moves by the minute: no clock, no sitting on the timer,
- * no recall count, no weak points. So it is computed once per change in the
+ * no weak points. So it is computed once per change in the
  * record, not once per render, and the pick holds still all evening. The
  * clock reaches only `sizeOf`, which the caller hands the minute it wants to
  * size for, and only UpNext itself subscribes to the minute (useMinuteClock):

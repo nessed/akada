@@ -260,7 +260,7 @@ function paper(ctx: AudioContext, at: number, level: number): void {
 
 const VOICES: Record<SoundName, (ctx: AudioContext, t: number) => void> = {
   // A knuckle on the lid of a small wooden box: a choice made, a place moved
-  // to, "hazy" in recall.
+  // to.
   knock: (ctx, t) =>
     body(
       ctx,

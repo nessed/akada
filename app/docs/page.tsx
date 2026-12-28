@@ -87,7 +87,7 @@ export default function DocsPage() {
           <li>&ldquo;Log two hours on CS 200 from this afternoon.&rdquo;</li>
           <li>&ldquo;I got 17 out of 20 on the second quiz in PSY 101, write it in.&rdquo;</li>
           <li>&ldquo;What do I need on the final to get an A-?&rdquo;</li>
-          <li>&ldquo;Quiz me on what&apos;s due for recall today.&rdquo;</li>
+          <li>&ldquo;Quiz me on my weak points in PSY 101.&rdquo;</li>
           <li>&ldquo;Make a ten-question quiz from my notes on chapter 4 and send it to Akada.&rdquo;</li>
         </ul>
       </Section>
@@ -113,7 +113,7 @@ export default function DocsPage() {
       <Section id="access" title="What connecting allows">
         <p>
           Claude can read everything in your planner: courses, tasks, study sessions,
-          grades, recall, notes and quizzes. It can add to them, change them, and
+          grades, notes, quizzes and weak points. It can add to them, change them, and
           permanently delete them. It cannot see anyone else&apos;s planner, your password,
           or your account settings, and it cannot delete your account.
         </p>

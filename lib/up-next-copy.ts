@@ -128,13 +128,11 @@ function whyClause(c: UpNextCandidate): string | null {
  * more than STALE_DAYS late) is only "open since", a loose end said calmly
  * rather than a red number that grows every morning. Reading the tier rather
  * than repeating the threshold keeps the words and the order from drifting
- * apart. Undated work says "no date" only when it is high priority, since
- * that is the reason it came up; a note to self has nothing to add.
+ * apart. Undated work has nothing to add.
  */
 function whenPart(c: UpNextCandidate, today: string): LinePart | null {
   const task = c.task;
-  if (!task) return null;
-  if (!task.dueDate) return task.priority === 'high' ? { text: 'no date' } : null;
+  if (!task?.dueDate) return null;
   const d = daysAhead(task.dueDate, today);
   if (Number.isNaN(d)) return null;
   if (d === 0) return { text: 'due today' };
@@ -146,15 +144,14 @@ function whenPart(c: UpNextCandidate, today: string): LinePart | null {
 }
 
 /**
- * The reason, in its halves: why, when, and whether the High tag follows.
- * Weight is never here, and neither is a count of days to the exam: the
+ * The reason, in its halves: why and when. Weight is never here, and neither is a count of days to the exam: the
  * exam is named by its title only, as what the work is for.
  */
 export function reasonParts(
   c: UpNextCandidate,
   today: string,
-): { why: string | null; when: LinePart | null; high: boolean } {
-  return { why: whyClause(c), when: whenPart(c, today), high: c.task?.priority === 'high' };
+): { why: string | null; when: LinePart | null } {
+  return { why: whyClause(c), when: whenPart(c, today) };
 }
 
 /** The pick's line: why · when, either half dropped when it has nothing to say. */
@@ -203,6 +200,12 @@ export function quietCopy(q: UpNextQuiet, today: string): { heading: string; lin
 }
 
 function quietHeading(q: UpNextQuiet, today: string): string {
+  if (q.why === 'waiting' && q.next?.dueDate) {
+    const name = examName(q.next, q.course);
+    const ahead = daysAhead(q.next.dueDate, today);
+    if (ahead <= 1) return `${name} is ${ahead === 1 ? 'tomorrow' : 'today'}.`;
+    return `${name} is next, on ${dayWord(q.next.dueDate, today)}.`;
+  }
   if (q.why === 'far' && q.nextDue) {
     const day = dayWord(q.nextDue, today);
     return q.examFirst ? `Apart from exams, no work is due before ${day}.` : `No work is due before ${day}.`;
@@ -240,7 +243,6 @@ export type UpNextWhy =
   | 'overdue'
   | 'due today'
   | 'due soon'
-  | 'high priority, no date'
   | 'exam prep'
   | 'next on the list'
   | 'due later';
@@ -256,6 +258,5 @@ export function whyOf(c: UpNextCandidate, today: string): UpNextWhy {
     if (d <= 7) return 'due soon';
     return 'due later';
   }
-  if (c.tier === 'catch-up' || c.task.priority === 'high') return 'high priority, no date';
   return 'next on the list';
 }

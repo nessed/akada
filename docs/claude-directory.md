@@ -27,7 +27,7 @@ password reset from it go astray.
 Your study planner in Claude. Attach a course outline and every deadline goes in, ask what to do next, log study time, and be quizzed on what you have read.
 
 **Description** (2,000 at most).
-Akada is a study planner for university students: what is due in each course, the hours put in, grades, notes, and what is coming back for recall.
+Akada is a study planner for university students: what is due in each course, the hours put in, grades, notes, and what you keep getting wrong.
 
 With Akada connected, Claude can:
 
@@ -55,7 +55,7 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 
 **Slug.** `akada`. Permanent once published.
 
-**Use cases.** Turning course outlines into a dated term plan; deciding what to study next; logging study time; recall practice and marked quizzes; working out the grade still needed.
+**Use cases.** Turning course outlines into a dated term plan; deciding what to study next; logging study time; quizzes that are marked, and practice on what went wrong; working out the grade still needed.
 
 **Before connecting.** A free Akada account. Courses can be added from Claude.
 

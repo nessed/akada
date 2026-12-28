@@ -425,7 +425,7 @@ export default function SettingsPage() {
                 <SettingGroup label="Sound">
                   <SettingToggleRow
                     label="Button sounds"
-                    sub="For tasks, the timer, switches and recall answers"
+                    sub="For tasks, the timer and switches"
                     value={prefs.uiSounds}
                     onChange={(v) => setPrefs({ uiSounds: v })}
                   />

@@ -30,6 +30,7 @@ import {
   parseCourseInput,
   weeklyGoalForCredits,
   type CatalogCourse,
+  DEFAULT_CREDITS,
 } from '@/lib/catalog';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import OutlinePicture from '@/components/claude/OutlinePicture';
@@ -378,7 +379,7 @@ function CoursesStep({
       // typed, or is built from the name.
       code: cleanCourseCode(parsed.code || deriveCourseCode(name)),
       name,
-      credits: 4,
+      credits: DEFAULT_CREDITS,
       section: null,
       instructor: null,
       meetingTime: null,
@@ -712,8 +713,8 @@ function SemesterStep({
 
 /* ─── Deadlines step ─── */
 /**
- * The step that makes the rest of the app work. Up next, Coming, the reading
- * hours and recall all read the deadlines, so setup ends by getting them in
+ * The step that makes the rest of the app work. Up next, Coming and the
+ * reading left all read the deadlines, so setup ends by getting them in
  * rather than by leaving the reader on an empty page.
  *
  * It shows what Claude does before it says anything about Claude, then says

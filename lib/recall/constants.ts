@@ -56,16 +56,6 @@ export const RECALL_PER_COURSE_PER_DAY = 3;
 export const RECALL_EXAM_WINDOW_DAYS = 21;
 
 /**
- * A piece worth at least this much of a course counts as one to prepare for,
- * alongside anything marked as an exam. Twenty rather than ten because a
- * course with a weekly problem set worth ten per cent always has one within
- * the window, and pulling everything in before each of those undoes the
- * widening gaps entirely: a reading answered clear every time would be asked
- * every week of the term.
- */
-export const RECALL_EXAM_MIN_WEIGHT = 20;
-
-/**
  * Asked this many days before the eve of an exam or closer, a thing has
  * already been asked with the exam in view and is not pulled in again. The
  * pull is for what the ordinary schedule would carry past the exam unasked,

@@ -6,10 +6,9 @@ import type {
   RecallVerdict,
   Task,
 } from '../data';
-import { isSkipped, workedTaskIds } from '../derive';
+import { READ_PREFIX, isSkipped, looksLikeReading, preparesFor, workedTaskIds } from '../derive';
 import { addDays, daysBetween, isoDate, logicalDateOf } from '../utils';
 import {
-  RECALL_EXAM_MIN_WEIGHT,
   RECALL_EXAM_RUNUP_DAYS,
   RECALL_EXAM_WINDOW_DAYS,
   RECALL_HISTORY_MAX,
@@ -21,6 +20,8 @@ import {
 } from './constants';
 
 export * from './constants';
+// Still read from here by the connector; everything else imports lib/derive.
+export { looksLikeReading } from '../derive';
 
 /**
  * Recall.
@@ -159,43 +160,11 @@ export interface RecallInput {
 
 /* ── What counts as a reading ─────────────────────────────────────────── */
 
-const READ_PREFIX = /^\s*(re-?read|reading|read)\b[\s:–—-]*/i;
-// "(2011)", "(1912)", "(2013a)": an author-date citation, which is how a
-// syllabus names a reading and how nothing else on a task list is written.
-const CITATION = /\(\s*(1[5-9]|20)\d{2}[a-z]?\s*\)/;
-const CHAPTER = /\b(ch\.?|chapters?)\s*\d+/i;
 // "— done with Claude", "- done": a completion written into the title.
 const DONE_SUFFIX = /\s+[–—-]+\s*done\b.*$/i;
 // The class meeting a title is filed under ("— Session 4", "- week 3"): when
 // it is due, not what it is.
 const MEETING_SUFFIX = /\s*[–—-]+\s*(session|week|class|lecture|seminar|tutorial)\s*\d+\b.*$/i;
-// Work that names a chapter without being the reading of it: "Practice
-// response paper: Machiavelli Ch 15 & 18", "Watch the Ch 3 lecture".
-const NOT_READING = /^\s*(practice|watch|write|solve|submit|attempt|draft)\b/i;
-// Work that is named as work anywhere in the title, whatever chapter it
-// cites: "Ch 3 problem set", "Lab 4: lists", "HW 2 (2024)". A task marked a
-// reading by hand is still one; this only reads a title.
-const NAMED_WORK =
-  /\b(problem\s*sets?|p-?sets?|ps\s*\d+|homework|hw\s*\d*|assignments?|quiz(zes)?|labs?|tutorials?|exercises?)\b/i;
-
-/**
- * Whether a finished task is a reading, for the purpose of recalling it.
- *
- * `kind` says so when anybody set it. Most tasks arrive without one, typed
- * quickly or read off a syllabus, so the title is read as well, for the three
- * ways a reading announces itself on a list: it starts with "Read", it cites
- * an author and a year, or it names a chapter. A false match costs one tap,
- * since anything can be let go; a missed one costs a reading that is never
- * asked about, which is the more expensive mistake.
- */
-export function looksLikeReading(task: Pick<Task, 'kind' | 'title'>): boolean {
-  if (task.kind === 'reading') return true;
-  if (task.kind === 'exam') return false;
-  const title = task.title ?? '';
-  if (NOT_READING.test(title) || NAMED_WORK.test(title)) return false;
-  return READ_PREFIX.test(title) || CITATION.test(title) || CHAPTER.test(title);
-}
-
 /**
  * The reading as it is asked about: no "Read:" in front, and none of the
  * bookkeeping behind it, "— done with Claude" or the "— Session 4" it was
@@ -318,29 +287,6 @@ export function applyVerdict(
 }
 
 /* ── Exams ────────────────────────────────────────────────────────────── */
-
-// A midterm or a final, named as one.
-const MAJOR_EXAM = /\b(mid-?terms?|finals?|exams?|examinations?)\b/i;
-
-/**
- * Whether a piece is one to prepare for, and so pulls its course's recall in.
- * By its weight whenever the weight is known, exam or not: a weekly quiz is
- * marked as an exam as often as not, and one worth two per cent pulling
- * everything in every week undoes the widening gaps as surely as a weekly
- * problem set would. With no weight, only an exam that calls itself a
- * midterm, a final or an exam, which is what an unweighted midterm looks
- * like on a list.
- */
-/**
- * Whether a piece is one recall prepares for: worth a fifth of the course,
- * or an unweighted exam that calls itself a midterm, a final or an exam.
- * Weekly work is not, whatever it is marked as. Shared with the Coming list,
- * which shows a course's recall standing under these and nothing else.
- */
-export function preparesFor(task: Pick<Task, 'weight' | 'kind' | 'title'>): boolean {
-  if (task.weight != null) return task.weight >= RECALL_EXAM_MIN_WEIGHT;
-  return task.kind === 'exam' && MAJOR_EXAM.test(task.title);
-}
 
 /**
  * The nearest exam, or heavily weighted piece, still ahead in each course,

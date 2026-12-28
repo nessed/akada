@@ -5,12 +5,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
-import NextMarkLine from '@/components/progression/NextMarkLine';
 import { useProgression } from '@/lib/progression/use-progression';
-import RecallDeck from '@/components/recall/RecallDeck';
-import BeforeExamPanel from '@/components/today/BeforeExamPanel';
-import { useRecall } from '@/lib/recall/use-recall';
-import type { RecallState } from '@/lib/recall';
+import WeakPointsToday from '@/components/today/WeakPointsToday';
 import WithLiveSessions from '@/components/WithLiveSessions';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
@@ -26,7 +22,6 @@ import { ReaderAvatar } from '@/components/SettingsGlyph';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
 import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
-import HandCheck from '@/components/notebook/HandCheck';
 import { useNotice } from '@/components/Notice';
 import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
@@ -36,15 +31,16 @@ import BetweenTerms from '@/components/today/BetweenTerms';
 import FillIn from '@/components/today/FillIn';
 import LooseEnds from '@/components/today/LooseEnds';
 import { atRest } from '@/lib/terms';
-import { awaitsDate, isOverdue, isPastExam } from '@/lib/derive';
+import { awaitsDate, FINALS_ASK_DAYS, finalsToAsk, isOverdue, isPastExam } from '@/lib/derive';
 import { useTerm } from '@/lib/use-term';
 import CourseSearchInput from '@/components/CourseSearchInput';
+import CreditsPicker from '@/components/CreditsPicker';
 import type { Course, Task } from '@/lib/data';
 import { useUpNext } from '@/lib/use-up-next';
-import { recallFirst, setAsideKeys, type UpNextCandidate } from '@/lib/up-next';
+import { setAsideKeys, type UpNextCandidate } from '@/lib/up-next';
 import { choose, readUpNextDay, setAside, takeBack } from '@/lib/up-next-day';
 import type { CatalogCourse } from '@/lib/catalog';
-import { courseFromCatalog, deriveCourseCode, parseCourseInput, weeklyGoalForCredits } from '@/lib/catalog';
+import { courseFromCatalog, DEFAULT_CREDITS, deriveCourseCode, parseCourseInput, weeklyGoalForCredits } from '@/lib/catalog';
 import {
   addDays,
   daysBetween,
@@ -86,6 +82,8 @@ type PendingTimer = { courseId: string; taskId: string | null } & (
   | { then: 'start'; targetSeconds: number | null }
   | { then: 'pick'; task: Task | null; course: Course; anchor: HTMLElement; minutes?: number | null }
 );
+
+const FINAL_TITLE = 'Final exam';
 
 /** The quiet uppercase caption every other form in the app labels a field with. */
 function SheetField({ label, children }: { label: string; children: React.ReactNode }) {
@@ -170,7 +168,6 @@ function DashboardPageContent() {
   const [addingTaskFor, setAddingTaskFor] = useState<string | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDue, setNewTaskDue] = useState('');
-  const [newTaskHigh, setNewTaskHigh] = useState(false);
   const newTaskKind = useKindDraft();
 
   /** The play mark that opened the start popover, and what it points at. */
@@ -197,7 +194,8 @@ function DashboardPageContent() {
   const [newCourseName, setNewCourseName] = useState('');
   const [newCourseColor, setNewCourseColor] = useState(PASTEL_PALETTE[0].value);
   const [newCourseTint, setNewCourseTint] = useState(PASTEL_PALETTE[0].tint);
-  const [newCourseGoal, setNewCourseGoal] = useState(8);
+  const [newCourseCredits, setNewCourseCredits] = useState(DEFAULT_CREDITS);
+  const [newCourseGoal, setNewCourseGoal] = useState(weeklyGoalForCredits(DEFAULT_CREDITS));
 
   function beginTimer(courseId: string, taskId: string | null, targetSeconds: number | null = null) {
     start(courseId, taskId, targetSeconds);
@@ -306,6 +304,15 @@ function DashboardPageContent() {
 
   function openAddTaskFor(courseId: string) {
     newTaskKind.reset();
+    // A final that was offered and not added does not wait in the next form.
+    setNewTaskTitle((title) => (title === FINAL_TITLE ? '' : title));
+    setAddingTaskFor(courseId);
+  }
+
+  /** The new task sheet with a final already written in, so only its date is left. */
+  function openAddFinalFor(courseId: string) {
+    newTaskKind.reset({ kind: 'exam' });
+    setNewTaskTitle(FINAL_TITLE);
     setAddingTaskFor(courseId);
   }
 
@@ -415,13 +422,12 @@ function DashboardPageContent() {
         courseId: addingTaskFor,
         title,
         dueDate: newTaskDue || null,
-        priority: newTaskHigh ? 'high' : 'normal',
+        priority: 'normal',
         ...newTaskKind.fields(title),
       });
       setAddingTaskFor(null);
       setNewTaskTitle('');
       setNewTaskDue('');
-      setNewTaskHigh(false);
       newTaskKind.reset();
     } catch (error) {
       console.error('Failed to add task:', error);
@@ -442,7 +448,8 @@ function DashboardPageContent() {
     setNewCourseName('');
     setNewCourseColor(next.value);
     setNewCourseTint(next.tint);
-    setNewCourseGoal(8);
+    setNewCourseCredits(DEFAULT_CREDITS);
+    setNewCourseGoal(weeklyGoalForCredits(DEFAULT_CREDITS));
     setAddingCourse(true);
   }
 
@@ -488,7 +495,7 @@ function DashboardPageContent() {
       // typed, or is built from the name, and only the card ever shows it.
       code: cleanCourseCode(parsed.code || uniqueCourseCode(deriveCourseCode(name))),
       name,
-      credits: 4,
+      credits: newCourseCredits,
       section: newCourseSection || null,
       instructor: null,
       meetingTime: null,
@@ -552,19 +559,6 @@ function DashboardPageContent() {
      jumping at once when the sitting is logged. Only the drawings read it,
      so only they re-render with the clock; anything that decides something
      (what is up next, which course has gone quiet) still reads the record. */
-  /* What is due to be recalled, within the day's few. Reads the same caches
-     as everything above, plus the recall rows. */
-  const { reading: recall, available: recallAvailable } = useRecall();
-
-  /** After a slip, back to the material: the task it came from, or the course. */
-  function studyRecall(state: RecallState, anchor: HTMLElement) {
-    const course = courses.find((c) => c.id === state.courseId);
-    if (!course) return;
-    openStartFor(state.task, anchor, course);
-  }
-
-
-
   if (loading) {
     return (
       <PageShell>
@@ -662,10 +656,7 @@ function DashboardPageContent() {
             type="button"
             onClick={() => {
               if (courses.length === 0) openAddCourse();
-              else {
-                newTaskKind.reset();
-                setAddingTaskFor(courses[0].id);
-              }
+              else openAddTaskFor(courses[0].id);
             }}
             className="h-10 rounded-[10px] border border-line-strong px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
           >
@@ -706,7 +697,6 @@ function DashboardPageContent() {
                 <UpNext
                   view={up}
                   sessions={shown}
-                  recallQueue={recall?.queue ?? []}
                   weakPoints={weakLoaded && weakAvailable ? weakPoints : null}
                   onStart={startPick}
                   onPickLength={pickLength}
@@ -740,41 +730,24 @@ function DashboardPageContent() {
                 tasks={tasks}
                 courses={courses}
                 sessions={sessions}
-                recall={recall}
                 onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
               />
-              {tasks.length > 0 && <FillIn courses={courses} tasks={tasks} onAddTask={openAddTaskFor} />}
+              {tasks.length > 0 && (
+                <FillIn
+                  courses={courses}
+                  tasks={tasks}
+                  askFinals={progress && progress.daysLeft <= FINALS_ASK_DAYS ? finalsToAsk(courses, tasks, today) : []}
+                  onAddTask={openAddTaskFor}
+                  onAddFinal={openAddFinalFor}
+                />
+              )}
             </div>}
 
             {/* The rest of the day's work sits under Up next, in the same
-                column: the recall card, Overdue and Due today are what Start
-                is for after this one. Below the fold they left the band's
-                left half empty for as long as the hours ran beside it.
-
-                `#recall` is what the plan's "in recall, just below" points
-                at. It is on this column rather than on a wrapper round the
-                deck, because the deck renders nothing on a day with no cards
-                and an empty wrapper here would still take its share of the
-                divided rhythm; on a day the plan names cards, the deck is
-                this column's first child. */}
-            <div
-              id="recall"
-              className="mt-8 flex scroll-mt-6 flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7"
-            >
-            {/* Recall. A few things from the term to bring back with the book
-                shut, and nothing at all on a day with none due. Under Up next
-                rather than over it: it is a few minutes, and the day's work
-                is still the day's work. The pick's course goes first, so the
-                card directly under Up next is the one its plan starts with.
-                See lib/recall. */}
-            {!between && <RecallDeck
-              states={recallFirst(recall?.queue ?? [], up.reading.pick?.course.id ?? null)}
-              courses={courses}
-              closing="That's today's recall."
-              onStudy={studyRecall}
-              available={recallAvailable}
-            />}
-
+                column: Overdue and Due today are what Start is for after this
+                one. Below the fold they left the band's left half empty for
+                as long as the hours ran beside it. */}
+            <div className="mt-8 flex flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7">
             {!between && overdueRest.length > 0 && (
               <TaskSection
                 title="Overdue"
@@ -864,16 +837,6 @@ function DashboardPageContent() {
                 <WithLiveSessions sessions={sessions}>{(shown) => <WeekHours courses={restingCourses} sessions={shown} resting={standing !== 'on'} />}</WithLiveSessions>
               </div>
             )}
-            {/* Next Mark. One quiet line naming the nearest true thing, and
-                nothing when nothing is close. A reward line rather than a
-                to-do, so it sits under the hours it comes from, not over Up
-                next; and it waits for the first session, since before that
-                it is a distance to a tally nobody has met. */}
-            {standing === 'on' && !sessionsLoading && rawSessions.length > 0 && (
-              <div className="mt-4">
-                <NextMarkLine surface="today" href="/stamps" />
-              </div>
-            )}
           </div>
         </div>
         <div aria-hidden className="fold my-8 md:mb-9" />
@@ -890,11 +853,11 @@ function DashboardPageContent() {
             <WithLiveSessions sessions={sessions}>{(shown) => <CourseLine courses={restingCourses} sessions={shown} tasks={tasks} />}</WithLiveSessions>
           </div>
 
-          {/* The readings: weak points before an exam, and the two numbers that
+          {/* The readings: weak points, and the two numbers that
               only matter in passing. The pencil column rule belongs to them,
               so it ends where they do. */}
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
-            <div className="mb-7 empty:hidden"><BeforeExamPanel tasks={tasks} courses={courses} /></div>
+            <div className="mb-7 empty:hidden">{!between && <WeakPointsToday tasks={tasks} courses={courses} />}</div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-[12.5px] text-muted">
               {/* Continuity is measured in weeks now, not days. A daily
                   streak asks a student to study on the Saturday of a wedding
@@ -1003,35 +966,19 @@ function DashboardPageContent() {
               }}
             />
             {/* Task, Reading or Exam, picked from the title until picked by
-                hand: a reading is what gets turned into hours and asked
-                about later, so the form says it knows the difference. */}
+                hand: a reading is what gets turned into hours, so the form
+                says it knows the difference. */}
             <div className="mt-2.5">
               <KindFields draft={newTaskKind} title={newTaskTitle} />
             </div>
-            <div className="mt-2.5 flex items-center gap-2">
+            <div className="mt-2.5">
               <DatePicker
                 value={newTaskDue}
                 onChange={setNewTaskDue}
                 placeholder="Due date"
                 clearLabel="Open ended"
                 label="due date"
-                className="flex-1"
               />
-              <button
-                type="button"
-                onClick={() => setNewTaskHigh((v) => !v)}
-                aria-pressed={newTaskHigh}
-                className="flex items-center gap-2 bg-transparent px-1 py-2"
-              >
-                <span className="scribble-box flex h-4 w-4 items-center justify-center">
-                  {newTaskHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-                </span>
-                <span
-                  className={`font-hand text-[15px] ${newTaskHigh ? 'text-priority' : 'text-muted'}`}
-                >
-                  !! high
-                </span>
-              </button>
             </div>
             <div className="mt-4 flex gap-2.5">
               <button
@@ -1114,6 +1061,20 @@ function DashboardPageContent() {
                   />
                 )}
               </SheetField>
+
+              {/* The catalog knows its courses' credits. A typed one is asked. */}
+              {!pickedCourse && canAddCourse && (
+                <SheetField label="Credits">
+                  <CreditsPicker
+                    value={newCourseCredits}
+                    onChange={(credits) => {
+                      setNewCourseCredits(credits);
+                      setNewCourseGoal(weeklyGoalForCredits(credits));
+                    }}
+                    label="Credits for this course"
+                  />
+                </SheetField>
+              )}
 
               <SheetField label="Accent colour">
                 <div className="flex flex-wrap gap-2.5">

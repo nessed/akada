@@ -40,9 +40,13 @@ export default function PrivacyPage() {
           <li>Your study sessions: date, duration and any note you wrote on one.</li>
           <li>Your semester dates and your weekly and daily goals.</li>
           <li>
-            The marks you record and how each course is graded, the things you keep for
-            recall and how each recall went, your notes, and your quizzes with their
-            answers and marks.
+            The marks you record and how each course is graded, your notes, your quizzes
+            with their answers and marks, and your weak points.
+          </li>
+          <li>
+            If you used Recall, which Akada no longer has, the questions you kept and how
+            you answered them. Akada does not show them, and they are deleted with their
+            course or with your account.
           </li>
         </ul>
         <p>
@@ -96,7 +100,7 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>What the assistant can see and do.</strong>{' '}Everything in your
-            planner: courses, tasks, study sessions, marks, recall, notes and quizzes. It
+            planner: courses, tasks, study sessions, marks, notes, quizzes and weak points. It
             can add, change and delete them. It never sees your password or anyone
             else&apos;s planner, and it cannot delete your account. Here is{' '}
             <Link className="hand-underline text-ink" href="/docs">
@@ -136,8 +140,8 @@ export default function PrivacyPage() {
       <Section title="How long it is kept">
         <p>
           For as long as your account exists. Delete the account and the courses, tasks,
-          sessions, semesters, marks, recall, notes, quizzes and settings are deleted
-          along with it, immediately and by the database itself, and any connected
+          sessions, semesters, marks, notes, quizzes, weak points, old Recall answers and
+          settings are deleted along with it, immediately and by the database itself, and any connected
           assistant loses its access. Server and crash logs age out on the providers&rsquo; own
           schedules, within weeks.
         </p>

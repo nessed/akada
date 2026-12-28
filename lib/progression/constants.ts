@@ -164,16 +164,6 @@ export const PEAK_MIN_DAYS = 3;
 export const USUAL_STOP_SHARE = 0.9;
 
 /**
- * The ranking learns. Each Next Mark line shown is logged with whether a
- * sitting followed within the hour (./log.ts). Once a kind of line has been
- * shown this many times, its follow rate against the others moves it up or
- * down the ranking by at most half a tier: enough to prefer the lines this
- * reader acts on, never enough to jump a course with an exam over one without.
- */
-export const LEARN_MIN_IMPRESSIONS = 6;
-export const LEARN_MAX_SHIFT = 0.5;
-
-/**
  * Raw duration alone must not keep generating marks all day. Once this many
  * marks have been inked today, Next Mark stops offering the plain time-served
  * candidates and only speaks if there is course or week structure behind it.

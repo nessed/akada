@@ -84,7 +84,7 @@ export function courseFromCatalog(course: CatalogCourse, sectionId: string) {
   return {
     code: cleanCourseCode(course.code),
     name: cleanCourseName(course.title),
-    credits: course.credits ?? 4,
+    credits: course.credits ?? DEFAULT_CREDITS,
     section: sectionId || null,
     instructor: chosen?.instructor ?? null,
     // The room earns its place only when it does not push the line past
@@ -92,6 +92,9 @@ export function courseFromCatalog(course: CatalogCourse, sectionId: string) {
     meetingTime: (withRoom.length <= MEETING_TIME_MAX ? withRoom : chosen?.meets) || null,
   };
 }
+
+/** What a course typed in by hand starts at: most courses in the catalog carry three. */
+export const DEFAULT_CREDITS = 3;
 
 /** Two hours a week per credit hour, the usual rule for work outside class. */
 export function weeklyGoalForCredits(credits: number | null | undefined): number {

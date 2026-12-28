@@ -7,8 +7,9 @@ import type { Course, Task } from '@/lib/data';
 import { useClaudeConnected } from '@/lib/use-claude-connected';
 
 /**
- * The gaps in the planner, one line each: courses with no task in them, and
- * the offer to connect Claude while it has never been connected.
+ * The gaps in the planner, one line each: courses with no task in them, the
+ * courses whose final has no date in the last month of the semester, and the
+ * offer to connect Claude while it has never been connected.
  *
  * Today used to offer Claude only while there were no tasks at all, so typing
  * one deadline took the offer away for good, and a course with nothing in it
@@ -18,11 +19,16 @@ import { useClaudeConnected } from '@/lib/use-claude-connected';
 export default function FillIn({
   courses,
   tasks,
+  askFinals = [],
   onAddTask,
+  onAddFinal,
 }: {
   courses: Course[];
   tasks: Task[];
+  /** Courses to ask for a final's date (`finalsToAsk`). Empty until the last month. */
+  askFinals?: Course[];
   onAddTask: (courseId: string) => void;
+  onAddFinal: (courseId: string) => void;
 }) {
   const claude = useClaudeSheet();
   const connected = useClaudeConnected();
@@ -33,7 +39,8 @@ export default function FillIn({
   // Undefined is still being read; showing the line for that moment would
   // flash it at everybody who connected long ago.
   const offer = !connected && connected !== undefined && !hidden.includes(CLAUDE);
-  if (empty.length === 0 && !offer) return null;
+  const finals = askFinals.filter((c) => !hidden.includes(finalKey(c.id)));
+  if (empty.length === 0 && finals.length === 0 && !offer) return null;
 
   const does = 'Claude reads your course outline and adds every deadline to Akada, with its date and weight.';
   const codes = empty.map((c) => c.code);
@@ -46,6 +53,18 @@ export default function FillIn({
           <LineButton onClick={() => claude.ask({ does, prompt: outlinePrompt(codes) })}>Add with Claude</LineButton>
           <LineButton onClick={() => onAddTask(empty[0].id)}>Type it in</LineButton>
           <Hide label={`Hide the note about ${list(codes)}`} onClick={() => hide(empty.map((c) => c.id))} />
+        </li>
+      )}
+      {finals.length > 0 && (
+        <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="basis-full sm:basis-auto">
+            {finals.length === 1 ? 'When is the final for' : 'When are the finals for'} {list(finals.map((c) => c.code))}?
+          </span>
+          <LineButton onClick={() => onAddFinal(finals[0].id)}>Add the date</LineButton>
+          <Hide
+            label={`Do not ask about the final for ${list(finals.map((c) => c.code))} again`}
+            onClick={() => hide(finals.map((c) => finalKey(c.id)))}
+          />
         </li>
       )}
       {offer && (
@@ -93,6 +112,7 @@ function list(codes: string[]): string {
 
 const KEY = 'akada.today.hidden.v1';
 const CLAUDE = 'claude';
+const finalKey = (courseId: string) => `final:${courseId}`;
 const NONE: readonly string[] = [];
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; keys: readonly string[] } = { raw: null, keys: NONE };

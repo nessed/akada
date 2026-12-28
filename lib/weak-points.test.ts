@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareSections, examsWithin, confusionKey, findSameWeakPoint, groupBySection, inSection, nearlySameSummary, rankWeakPoints } from './weak-points';
+import { examsWithin, confusionKey, findSameWeakPoint, inSection, nearlySameSummary, rankWeakPoints, weakPointCourses } from './weak-points';
 
 test('a confusion is the same whichever side is named first', () => {
   assert.equal(confusionKey('Core values vs. objectives'), confusionKey('objectives versus core values'));
@@ -34,18 +34,20 @@ test('ranked by times missed, then most recent', () => {
   assert.deepEqual(ranked.map((r) => r.id), [2, 3, 1]);
 });
 
-test('sections sort naturally, with no section last, and nest', () => {
-  assert.deepEqual(['1.10', '', '2', '1.2'].sort(compareSections), ['1.2', '1.10', '2', '']);
+test('a point missed once, long ago, is at the bottom', () => {
+  const ranked = rankWeakPoints([
+    { id: 'once-long-ago', timesMissed: 1, lastSeenAt: '2026-06-01' },
+    { id: 'twice-long-ago', timesMissed: 2, lastSeenAt: '2026-06-01' },
+    { id: 'once-this-week', timesMissed: 1, lastSeenAt: '2026-09-25' },
+  ]);
+  assert.deepEqual(ranked.map((r) => r.id), ['twice-long-ago', 'once-this-week', 'once-long-ago']);
+});
+
+test('a section takes the ones under it', () => {
   assert.ok(inSection('1.3', '1'));
   assert.ok(inSection('1.3', '1.3'));
   assert.ok(!inSection('1.30', '1.3'));
   assert.ok(!inSection('11.2', '1'));
-  const groups = groupBySection([
-    { section: '2', timesMissed: 1, lastSeenAt: 'a' },
-    { section: '1.3', timesMissed: 1, lastSeenAt: 'a' },
-    { section: '1.3', timesMissed: 4, lastSeenAt: 'a' },
-  ]);
-  assert.deepEqual(groups.map((g) => [g.section, g.items.map((i) => i.timesMissed)]), [['1.3', [4, 1]], ['2', [1]]]);
 });
 
 test('the nearest exam per course within a week', () => {
@@ -60,4 +62,15 @@ test('the nearest exam per course within a week', () => {
     t('f', '2026-09-20'),
   ], '2026-09-26');
   assert.deepEqual(found.map((f) => [f.exam.courseId, f.exam.dueDate, f.days]), [['b', '2026-09-30', 4], ['a', '2026-10-02', 6]]);
+});
+
+test('the courses with weak points: a near exam first, then the most open, and no exam is needed', () => {
+  const point = (id: string, courseId: string) => ({ id, courseId });
+  const found = weakPointCourses(
+    [point('1', 'none'), point('2', 'many'), point('3', 'many'), point('4', 'soon')],
+    [{ id: 'x', courseId: 'soon', kind: 'exam' as const, completed: false, dueDate: '2026-09-30' }],
+    '2026-09-26',
+  );
+  assert.deepEqual(found.map((c) => [c.courseId, c.days, c.points.length]), [['soon', 4, 1], ['many', null, 2], ['none', null, 1]]);
+  assert.deepEqual(weakPointCourses([], [], '2026-09-26'), []);
 });

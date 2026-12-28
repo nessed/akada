@@ -29,8 +29,7 @@ it is the one place a bar gets drawn.
 
 Quiet is for the thirtieth visit, though, and a screen written only for
 that reader is a wall on the first. So a thing explains itself once, in
-place, the first time someone meets it, and goes quiet after: the first
-recall card says what recall is until one has been answered, the Record says
+place, the first time someone meets it, and goes quiet after: the Record says
 what a tally and a page are until one binds. When each note leaves is worked
 out from the reader's own data, never a dismissed flag.
 
@@ -116,19 +115,11 @@ game layer deliberately saturates well before a real study day does: a long
 day earns less per hour, never nothing per hour, and Stats, the heatmap and
 every export always show the true unmodified figure.
 
-**Recall** is the part that asks what came out of the hours rather than how
-many there were. Finished readings come into it on their own, the day after
-they are ticked, and anything else can be kept by hand: the ticked steps of a
-concept list, a finished task, a line written at the end of a sitting or on a
-course page. Today asks for a few a day, one at a time, to be given back with
-the book shut and answered clear, hazy or gone. The gaps widen with every
-clear (a day, 3, 7, 16, 35) and close again on a slip, an exam in the course
-pulls in to the day before anything that would otherwise go past it unasked,
-and a concept step that has gone is unticked on its list, since its tick
-claimed it could be done fresh.
-A course page shows what it is keeping and how much of it is settled, and the
-Coming panel draws that under an exam's countdown. Like the record, the
-schedule is worked out from the answers on every read and never stored.
+**Weak points** are what a student keeps getting wrong, written down by Claude
+when it marks a quiz. A course page shows the worst five and Today a few of
+them, and **Quiz me on these** hands Claude the message for a quiz on exactly
+those. Each question names the weak point it tests, so a right answer marks it
+fixed as the quiz is handed in, and a wrong one leaves it where it is.
 
 **Settings** covers the daily goal, when your day ends (anywhere up to 11am, so
 a 2am session counts toward the right day), whether weekends count, CSV export,
@@ -198,8 +189,8 @@ receives what Claude asks it for; it never sees the conversation. `/claude`
 says this to students in plain words, and `/privacy` has the policy.
 
 Inside the app, everything that hands work to Claude (**Ask Claude to
-read the outline**, **ask Claude** on a recall card, the Notes prompt, the quiz
-shelf) opens one sheet: how to let Claude in the first time, and the message to
+read the outline**, **Quiz me on these** over the weak points, the Notes prompt,
+the quiz shelf) opens one sheet: how to let Claude in the first time, and the message to
 send after that.
 
 The grading pair is the one place the app asks a model to read a document and

@@ -7,8 +7,6 @@ import { useParams, useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import BackButton from '@/components/BackButton';
 import CoursePagePanel from '@/components/progression/CoursePagePanel';
-import CourseRecallPanel from '@/components/recall/CourseRecallPanel';
-import { useRecall } from '@/lib/recall/use-recall';
 import Marginalia from '@/components/progression/Marginalia';
 import { useProgression } from '@/lib/progression/use-progression';
 import ConfirmSheet from '@/components/ConfirmSheet';
@@ -119,8 +117,6 @@ export default function CoursePage() {
     courseId,
     !loading && !course && courseId !== '',
   );
-
-  const { reading: recall, available: recallAvailable } = useRecall();
 
   const courseSessions = useMemo(() => {
     if (!course) return [];
@@ -650,22 +646,13 @@ export default function CoursePage() {
             <GradeStanding course={course} tasks={courseTasks} today={today} />
           </div>
 
-          {/* What this course is keeping, and how much of it came back clear.
-              See lib/recall. */}
-          <CourseRecallPanel
-            course={course}
-            reading={recall}
-            available={recallAvailable}
-            onStudy={(state, el) => setStartTarget({ task: state.task, course, anchor: el })}
-          />
+          {/* What keeps going wrong, as Claude found it marking quizzes.
+              Drawn only once there is something. */}
+          <div id="weak" className="scroll-mt-24 empty:hidden"><WeakPointsPanel course={course} /></div>
 
           {/* This course's page, with its marks in the margin. Faded when the
               course has been left alone, and never a word about the fading. */}
           <CoursePageFromRecord course={course} />
-
-          {/* What keeps going wrong, as Claude found it marking quizzes.
-              Drawn only once there is something. */}
-          <WeakPointsPanel course={course} />
 
           {/* The goal the hours above are read against. Set once a semester,
               so it comes last. */}

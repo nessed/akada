@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Course, Session, SessionSegment } from '../data/types';
 import { readHabits, usualStopOffset } from './habits';
-import { followsLine, ledgerEntriesFromRows, mergeLedgers, rankingBias } from './log';
 import { readObservations, pickMarginNote } from './observations';
 
 /**
  * What the term teaches, checked at the seams: a habit is withheld until
- * there is enough behind it, the reach becomes the reader's own, the notes
- * say what the rows say, and the ranking leans toward what was followed.
+ * there is enough behind it, the reach becomes the reader's own, and the
+ * notes say what the rows say.
  */
 
 const MATH: Course = {
@@ -120,21 +119,6 @@ test('a sitting logged days after the fact is not placed on the clock', () => {
   assert.equal(habits.sittings.n, 1);
 });
 
-test('the ranking leans toward the kinds that were followed, by at most half a tier', () => {
-  const rates = new Map<'course-mark' | 'week-counts' | 'day-threshold', { shown: number; followed: number }>([
-    ['course-mark', { shown: 10, followed: 1 }],
-    ['week-counts', { shown: 8, followed: 7 }],
-    ['day-threshold', { shown: 2, followed: 2 }],
-  ]);
-  const bias = rankingBias(rates);
-  assert.ok((bias['week-counts'] ?? 0) < 0, 'the followed kind moves up');
-  assert.ok((bias['course-mark'] ?? 0) > 0, 'the ignored kind moves down');
-  assert.equal(bias['day-threshold'], undefined, 'too few impressions to take part');
-  assert.ok(Math.abs(bias['week-counts'] ?? 0) <= 0.5);
-  assert.deepEqual(rankingBias(new Map([['course-mark', { shown: 10, followed: 1 }]])), {});
-});
-
-
 /* ── The part of the term that predates all of this ────────────────────── */
 
 /** A sitting with no chain: logged before continuous mode, or through MCP. */
@@ -189,82 +173,6 @@ test('a chainless sitting that reports rest is not read as one unbroken stretch'
   assert.equal(habits.sittings.n, 7, 'it is still a sitting');
 });
 
-/* ── The impressions the server already held ───────────────────────────── */
-
-test('stored impressions are read back by the kind that was shown, and the junk is dropped', () => {
-  const entries = ledgerEntriesFromRows([
-    {
-      shown_at: '2026-09-01T10:00:00.000Z',
-      shown_id: 'week',
-      candidates: [{ id: 'mark:math', kind: 'course-mark' }, { id: 'week', kind: 'week-counts' }],
-      followed_at: '2026-09-01T10:20:00.000Z',
-    },
-    {
-      shown_at: '2026-09-02T10:00:00.000Z',
-      shown_id: 'mark:math',
-      candidates: [{ id: 'mark:math', kind: 'course-mark' }],
-      followed_at: null,
-    },
-    // A kind this version does not know, a shown id absent from its own
-    // candidates, and an unreadable stamp. None of them are guessed at.
-    { shown_at: '2026-09-03T10:00:00.000Z', shown_id: 'x', candidates: [{ id: 'x', kind: 'invented' }] },
-    { shown_at: '2026-09-04T10:00:00.000Z', shown_id: 'y', candidates: [{ id: 'z', kind: 'week-goal' }] },
-    { shown_at: 'not a date', shown_id: 'week', candidates: [{ id: 'week', kind: 'week-counts' }] },
-  ]);
-  assert.equal(entries.length, 2);
-  assert.deepEqual(
-    entries.map((e) => [e.kind, e.followed]),
-    [
-      ['week-counts', true],
-      ['course-mark', false],
-    ],
-  );
-});
-
-test('merging keeps the device\'s answer for an impression the server also holds', () => {
-  const at = Date.parse('2026-09-01T10:00:00.000Z');
-  const server = [
-    { id: 'week', kind: 'week-counts' as const, at, followed: false },
-    { id: 'mark:math', kind: 'course-mark' as const, at: at + 86_400_000, followed: false },
-  ];
-  // The device watched the same first impression and saw a sitting follow it.
-  const mine = [{ id: 'week', kind: 'week-counts' as const, at, followed: true }];
-  const merged = mergeLedgers(mine, server);
-  assert.equal(merged.length, 2, 'the shared impression is one fact, not two');
-  assert.equal(merged.find((e) => e.id === 'week')?.followed, true);
-  assert.deepEqual(merged.map((e) => e.at), [at, at + 86_400_000], 'oldest first');
-});
-
-test('a term of stored impressions can bias the ranking on its own', () => {
-  // What a returning reader's history looks like once it is read back: the
-  // week's line acted on, the mark's line walked past.
-  const rows = [
-    ...Array.from({ length: 8 }, (_, i) => ({
-      shown_at: new Date(Date.UTC(2026, 8, i + 1, 10)).toISOString(),
-      shown_id: 'week',
-      candidates: [{ id: 'week', kind: 'week-counts' }],
-      followed_at: i < 6 ? new Date(Date.UTC(2026, 8, i + 1, 10, 20)).toISOString() : null,
-    })),
-    ...Array.from({ length: 8 }, (_, i) => ({
-      shown_at: new Date(Date.UTC(2026, 8, i + 10, 10)).toISOString(),
-      shown_id: 'mark:math',
-      candidates: [{ id: 'mark:math', kind: 'course-mark' }],
-      followed_at: null,
-    })),
-  ];
-  const entries = mergeLedgers([], ledgerEntriesFromRows(rows));
-  const rates = new Map<string, { shown: number; followed: number }>();
-  for (const entry of entries) {
-    const row = rates.get(entry.kind) ?? { shown: 0, followed: 0 };
-    row.shown += 1;
-    if (entry.followed) row.followed += 1;
-    rates.set(entry.kind, row);
-  }
-  const bias = rankingBias(rates as Parameters<typeof rankingBias>[0]);
-  assert.ok((bias['week-counts'] ?? 0) < 0);
-  assert.ok((bias['course-mark'] ?? 0) > 0);
-});
-
 test('a course pace is the median of its readings, not one pooled ratio', () => {
   const reading = (id: string, pages: number) => ({
     id, courseId: 'math', title: id, dueDate: null, priority: 'normal' as const,
@@ -311,18 +219,6 @@ test('a sitting over four hours or closed for the reader moves no median', () =>
   const habits = readHabits([MATH], [...usual, forgotten, held], []);
   assert.equal(habits.sittings.n, 5);
   assert.equal(habits.sittings.median, 45 * 60);
-});
-
-test('a course line is followed only by a session on that course', () => {
-  assert.equal(followsLine({ kind: 'course-mark', courseId: 'math' }, 'math'), true);
-  assert.equal(followsLine({ kind: 'course-mark', courseId: 'math' }, 'cs'), false);
-  assert.equal(followsLine({ kind: 'untouched-course', courseId: 'econ' }, 'cs'), false);
-  assert.equal(followsLine({ kind: 'course-mark' }, 'math'), false);
-  // Lines about the week or the day are answered by any course.
-  assert.equal(followsLine({ kind: 'week-counts', courseId: null }, 'cs'), true);
-  assert.equal(followsLine({ kind: 'day-threshold', courseId: null }, 'cs'), true);
-  assert.equal(followsLine({ kind: 'week-goal', courseId: 'econ' }, 'econ'), true);
-  assert.equal(followsLine({ kind: 'week-goal', courseId: 'econ' }, 'cs'), false);
 });
 
 test('the usual stop is where nine tenths of the placed focus is done', () => {

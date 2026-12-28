@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import type { TaskKind } from '@/lib/data';
 import { pagesTyped } from '@/lib/pages-typed';
-import { looksLikeReading } from '@/lib/recall';
+import { looksLikeReading } from '@/lib/derive';
 
 const KINDS: { v: TaskKind; l: string }[] = [
   { v: 'task', l: 'Task' },
@@ -74,7 +74,7 @@ export type KindDraft = ReturnType<typeof useKindDraft>;
  * reading, the share of the grade for a task or an exam. The same control in
  * the New task form, the inline adders and the Edit sheet, so the forms
  * cannot drift apart. Knowing a row is a reading is what turns its pages into
- * hours, brings it back in recall, and lets a weight count toward the grade.
+ * hours, and a weight is what counts toward the grade.
  */
 export default function KindFields({
   draft,

@@ -63,15 +63,12 @@ interface Props {
   notice?: React.ReactNode;
   onCancel: () => void;
   /**
-   * `keep` is one thing from the sitting the reader wants to be asked about
-   * later, or an empty string. It becomes a recall item for the course.
    * `practice` is what a practice paper done in the sitting scored, when the
    * reader wrote one down.
    */
   onSave: (
     note: string,
     markTaskDone: boolean,
-    keep: string,
     practice: { score: number; outOf: number } | null,
   ) => void;
 }
@@ -94,7 +91,6 @@ export default function SessionLogModal({
   onSave,
 }: Props) {
   const [note, setNote] = useState('');
-  const [keep, setKeep] = useState('');
   const [scored, setScored] = useState('');
   const [outOf, setOutOf] = useState('');
   // Whether the score line has been left, so its warning waits for the
@@ -109,7 +105,6 @@ export default function SessionLogModal({
   useEffect(() => {
     if (open) {
       setNote('');
-      setKeep('');
       setScored('');
       setOutOf('');
       setScoreLeft(false);
@@ -130,7 +125,7 @@ export default function SessionLogModal({
 
   const [shown, leaving] = useLeaving(open);
   const canSaveNow = open && isLoggableDuration(durationSeconds) && !saving;
-  useEnterKey(canSaveNow, () => onSave(note, markDone, keep, practice));
+  useEnterKey(canSaveNow, () => onSave(note, markDone, practice));
 
   if (!shown || !course) return null;
   const canSave = isLoggableDuration(durationSeconds) && !saving;
@@ -369,7 +364,7 @@ export default function SessionLogModal({
             &rsaquo;
           </span>
           <span className="hand-underline">Add a note</span>
-          {!notesOpen && (note.trim() || keep.trim() || anyIn) && (
+          {!notesOpen && (note.trim() || anyIn) && (
             <span className="text-[12.5px] text-muted">· written</span>
           )}
         </button>
@@ -445,29 +440,9 @@ export default function SessionLogModal({
             })}
           </div>
 
-          {/* One thing from the sitting to be asked about later. The end of a
-              sitting is the one moment the reader knows exactly what was in it,
-              and writing it as something to be asked is itself a small recall.
-              A line to write on, like the break's own question, rather than a
-              second box: most sittings leave it empty and that is fine. */}
-          <div className="mt-4">
-            <label htmlFor="session-log-keep" className="eyebrow m-0 mb-1.5 block">
-              Ask me later
-            </label>
-            <input
-              id="session-log-keep"
-              type="text"
-              value={keep}
-              onChange={(e) => setKeep(e.target.value)}
-              maxLength={300}
-              placeholder="Something you want to remember"
-              className="hand-underline w-full bg-transparent font-serif text-[14px] leading-[1.5] text-ink outline-none placeholder:text-muted"
-            />
-          </div>
-
           {/* A practice paper, marked. The one number in the app that is an
-              outcome rather than time put in, so it is asked for on a line
-              like the one above and never required: most sittings pass it by.
+              outcome rather than time put in, so it is asked for on a line to
+              write on and never required: most sittings pass it by.
               Digits in mono, the words around them in the serif. */}
           <div className="mt-4">
             <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -537,7 +512,7 @@ export default function SessionLogModal({
           <button
             type="button"
             disabled={!canSave}
-            onClick={() => onSave(note, markDone, keep, practice)}
+            onClick={() => onSave(note, markDone, practice)}
             className="flex-1 min-h-[50px] py-3.5 rounded-[10px] bg-primary text-primary-contrast text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-35"
           >
             <HandCheck size={14} color="currentColor" />

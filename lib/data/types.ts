@@ -234,7 +234,7 @@ export interface Task {
    * How a finished task was finished, when anything said. `session` is the
    * log sheet's "Mark the task done", at the end of time spent on it; `skip`
    * is the reader saying it is off the list without being done, so it never
-   * feeds recall, pages, a study day or Finished early. A plain tick says
+   * feeds pages, a study day or Finished early. A plain tick says
    * nothing and leaves this null. Whether a task was actually worked is read
    * off the logged time, not off this: see workedTaskIds in lib/derive.ts.
    */
@@ -318,21 +318,6 @@ export interface RecallRecord {
   createdAt: string;
 }
 
-export type RecallRecordInput = Omit<RecallRecord, 'id' | 'createdAt'>;
-
-/**
- * What a read of the recall table found.
- *
- * `available` is false against a database that has not run the latest
- * supabase/schema.sql, where the table is simply not there. Recall still
- * reads finished readings off the tasks in that case; it just has nowhere to
- * write an answer, and says so when asked to.
- */
-export interface RecallRecords {
-  records: RecallRecord[];
-  available: boolean;
-}
-
 /** Where a note came from: written here, opened from a file, or sent by an assistant. */
 export type NoteSource = 'app' | 'import' | 'mcp';
 
@@ -407,6 +392,8 @@ export interface QuizQuestion {
   explain?: string;
   modelAnswer?: string;
   marks?: number;
+  /** The weak point it tests. A right multiple-choice answer marks that one fixed. */
+  weakPointId?: string;
 }
 
 /** The assistant's mark on one written answer. */

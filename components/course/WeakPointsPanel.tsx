@@ -3,39 +3,35 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Course, WeakPoint } from '@/lib/data';
+import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { useNotice } from '@/components/Notice';
+import { useUndo } from '@/components/Undo';
+import { weakPointsPrompt } from '@/lib/claude-asks';
 import { deleteWeakPointOptimistic, setWeakPointStatusOptimistic, useNotes, useQuizzes, useTasks, useWeakPoints } from '@/lib/data-hooks';
-import { groupBySection, rankWeakPoints } from '@/lib/weak-points';
-
-/** How many weak points show before the rest fold away. */
-const FOLDED = 3;
+import { rankWeakPoints, WORST } from '@/lib/weak-points';
 
 /**
- * What this course keeps going wrong, as the assistant found it marking
- * quizzes: open ones grouped by section, most often missed first, each with
- * the pages to go back to and the quiz it came from. Ticking one fixed moves
- * it to a folded list underneath, where it can be put back. One that should
- * never have been logged can be deleted outright, which takes two taps.
+ * What this course keeps going wrong, as Claude found it marking quizzes: the
+ * worst five, one button that has Claude quiz the student on exactly those,
+ * and the rest behind "Show all". A right answer on that quiz marks its point
+ * fixed; one can also be marked fixed by hand, with an undo, and put back
+ * from the fixed list. One that should never have been logged can be deleted
+ * outright, which takes two taps.
  */
 export default function WeakPointsPanel({ course }: { course: Course }) {
   const { weakPoints, loaded, available } = useWeakPoints();
+  const claude = useClaudeSheet();
   const [showFixed, setShowFixed] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   const mine = useMemo(() => weakPoints.filter((w) => w.courseId === course.id), [weakPoints, course.id]);
-  const open = useMemo(() => groupBySection(mine.filter((w) => w.status === 'open')), [mine]);
+  const open = useMemo(() => rankWeakPoints(mine.filter((w) => w.status === 'open')), [mine]);
   const fixed = useMemo(
-    () => rankWeakPoints(mine.filter((w) => w.status === 'fixed')).sort((a, b) => (b.fixedAt ?? '').localeCompare(a.fixedAt ?? '')),
+    () => mine.filter((w) => w.status === 'fixed').sort((a, b) => (b.fixedAt ?? '').localeCompare(a.fixedAt ?? '')),
     [mine],
   );
-  const openCount = mine.length - fixed.length;
-  // The three worst, until the reader asks for the rest.
-  let room = showAll ? Infinity : FOLDED;
-  const shown = open.flatMap(({ section, items }) => {
-    const taken = items.slice(0, room);
-    room -= taken.length;
-    return taken.length > 0 ? [{ section, items: taken }] : [];
-  });
+  const worst = open.slice(0, WORST);
+  const rest = open.slice(WORST);
 
   // Nothing to show until Claude has recorded something for this course: an
   // empty panel explaining a feature is one more section on a page already
@@ -47,55 +43,70 @@ export default function WeakPointsPanel({ course }: { course: Course }) {
       <div className="flex items-baseline justify-between gap-3 pb-2">
         <p className="eyebrow m-0">
           Weak points
-          {openCount > 0 && <span className="ml-1.5 font-mono tracking-normal text-ink-soft">{openCount}</span>}
+          {open.length > 0 && <span className="ml-1.5 font-mono tracking-normal text-ink-soft">{open.length}</span>}
         </p>
         {fixed.length > 0 && (
           <button
             type="button"
             aria-expanded={showFixed}
             onClick={() => setShowFixed((current) => !current)}
-            className="-my-3 -mr-2.5 h-10 rounded-[10px] px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-bg-tint hover:text-ink"
+            className="-my-3 -mr-2.5 h-11 rounded-[10px] px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-bg-tint hover:text-ink"
           >
             {showFixed ? 'Hide fixed' : 'Show fixed'} {fixed.length}
           </button>
         )}
       </div>
 
-      {(
-        <div className="-mx-4">
-          {shown.map(({ section, items }) => (
-            <div key={section || 'none'}>
-              <p className="eyebrow m-0 px-4 pb-1 pt-3 text-muted">{section ? `§ ${section}` : 'No section'}</p>
-              {items.map((point) => <WeakPointRow key={point.id} point={point} />)}
-            </div>
-          ))}
-          {openCount > FOLDED && (
+      <div className="-mx-4">
+        {worst.map((point) => <WeakPointRow key={point.id} point={point} />)}
+        {open.length === 0 && <p className="m-0 px-4 py-3 text-[13.5px] text-muted">All fixed.</p>}
+
+        {worst.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 pt-3">
             <button
               type="button"
-              aria-expanded={showAll}
-              onClick={() => setShowAll((current) => !current)}
-              className="flex h-11 w-full items-center justify-center border-t border-line-soft text-[12px] text-muted transition-colors hover:text-ink"
+              onClick={() =>
+                claude.ask({
+                  does: 'Claude makes a quiz on these weak points and sends it to Akada. The ones you get right are marked fixed.',
+                  prompt: weakPointsPrompt(course.code, worst),
+                })
+              }
+              className="h-11 rounded-[10px] border border-line-strong px-4 text-[13px] font-medium text-ink transition-colors hover:bg-bg-tint"
             >
-              {showAll ? 'Fewer' : `${openCount - FOLDED} more`}
+              {worst.length === 1 ? 'Quiz me on this' : 'Quiz me on these'}
             </button>
-          )}
-          {openCount === 0 && (
-            <p className="m-0 px-4 py-3 text-[13.5px] text-muted">All fixed.</p>
-          )}
-          {showFixed && (
-            <div className="mt-2">
-              <p className="eyebrow m-0 px-4 pb-1 pt-3 text-muted">Fixed</p>
-              {fixed.map((point) => <WeakPointRow key={point.id} point={point} />)}
-            </div>
-          )}
-        </div>
-      )}
+            {rest.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={showAll}
+                onClick={() => setShowAll((current) => !current)}
+                className="h-11 bg-transparent px-1 text-[13px] text-muted transition-colors hover:text-ink"
+              >
+                {showAll ? 'Show fewer' : `Show all ${open.length}`}
+              </button>
+            )}
+          </div>
+        )}
+
+        {showAll && rest.length > 0 && (
+          <div className="mt-3">
+            {rest.map((point) => <WeakPointRow key={point.id} point={point} />)}
+          </div>
+        )}
+        {showFixed && (
+          <div className="mt-3">
+            <p className="eyebrow m-0 px-4 pb-1 pt-3 text-muted">Fixed</p>
+            {fixed.map((point) => <WeakPointRow key={point.id} point={point} />)}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
 function WeakPointRow({ point }: { point: WeakPoint }) {
   const { notify } = useNotice();
+  const { offer } = useUndo();
   const [busy, setBusy] = useState(false);
   const source = useSource(point);
   const [confirming, setConfirming] = useState(false);
@@ -130,6 +141,12 @@ function WeakPointRow({ point }: { point: WeakPoint }) {
     setBusy(true);
     try {
       await setWeakPointStatusOptimistic(point.id, isFixed ? 'open' : 'fixed');
+      if (!isFixed) {
+        offer({
+          label: `Fixed: ${point.summary}`,
+          restore: () => setWeakPointStatusOptimistic(point.id, 'open'),
+        });
+      }
     } catch (error) {
       console.error('Failed to update the weak point:', error);
       notify(error instanceof Error ? error.message : 'That did not save.');
@@ -138,59 +155,62 @@ function WeakPointRow({ point }: { point: WeakPoint }) {
     }
   }
 
+  const facts = [
+    point.section && <span key="n">{`§\u00a0${point.section}`}</span>,
+    point.pageRef && <span key="p">{point.pageRef}</span>,
+    point.confusion && <span key="c">{point.confusion}</span>,
+    source &&
+      (source.href ? (
+        <Link key="s" href={source.href} className="hand-underline text-ink-soft no-underline">
+          {source.label}
+        </Link>
+      ) : (
+        <span key="s">{source.label}</span>
+      )),
+  ].filter(Boolean);
+
+  // On a phone the two buttons go under the text, where the summary keeps
+  // the width and each is a full 44px to press.
+  const action =
+    'h-9 shrink-0 rounded-[8px] px-2 text-[12.5px] transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 touch:h-11';
   return (
-    <div className={`group flex items-start gap-3 border-t border-line-soft px-4 py-2.5 ${isFixed ? 'opacity-55' : ''}`}>
+    <div className={`group flex flex-wrap items-start gap-x-3 border-t border-line-soft px-4 py-2.5 md:flex-nowrap ${isFixed ? 'opacity-55' : ''}`}>
       <span
         className="tnum w-[30px] shrink-0 pt-[3px] font-mono text-[11.5px] text-ink-soft"
         title={`Missed ${point.timesMissed} ${point.timesMissed === 1 ? 'time' : 'times'}`}
       >
         ×{point.timesMissed}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-serif text-[14px] leading-[1.45] text-ink">
-          {point.summary}
-        </span>
-        {(point.confusion || point.pageRef || source) && (
+      <span className="min-w-0 flex-1 basis-[calc(100%-42px)] md:basis-0">
+        <span className="block break-words font-serif text-[14px] leading-[1.45] text-ink">{point.summary}</span>
+        {facts.length > 0 && (
           <span className="mt-0.5 block text-[12.5px] leading-[1.5] text-muted">
-            {[
-              point.confusion && <span key="c">{point.confusion}</span>,
-              point.pageRef && <span key="p">{point.pageRef}</span>,
-              source &&
-                (source.href ? (
-                  <Link key="s" href={source.href} className="hand-underline text-ink-soft no-underline">
-                    {source.label}
-                  </Link>
-                ) : (
-                  <span key="s">{source.label}</span>
-                )),
-            ]
-              .filter(Boolean)
-              .flatMap((part, i) => (i ? [<span key={`d${i}`}> · </span>, part] : [part]))}
+            {facts.flatMap((part, i) => (i ? [<span key={`d${i}`}> · </span>, part] : [part]))}
           </span>
         )}
       </span>
-      {/* No hover on a phone, so they stay in view there. */}
-      <button
-        type="button"
-        onClick={remove}
-        disabled={busy}
-        title={confirming ? 'Tap again to delete it for good' : 'Delete it, it should not be here'}
-        className={`h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 text-[12px] transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 ${
-          confirming ? 'text-prioritySoft' : 'text-muted md:mouse:opacity-0 md:group-hover:opacity-100'
-        }`}
-      >
-        {confirming ? 'Tap again' : 'Delete'}
-      </button>
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={busy}
-        aria-pressed={isFixed}
-        title={isFixed ? 'Put it back on the list' : 'You get this right now'}
-        className="h-8 shrink-0 rounded-[8px] px-1.5 touch:h-10 text-[12px] text-muted transition-opacity hover:text-ink focus-visible:opacity-100 disabled:opacity-40 md:mouse:opacity-0 md:group-hover:opacity-100"
-      >
-        {isFixed ? 'Reopen' : 'Fixed'}
-      </button>
+      <span className="ml-[34px] flex shrink-0 gap-1 max-md:basis-full md:ml-0">
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={busy}
+          title={isFixed ? 'Put it back on the list' : 'You get this right now'}
+          className={`${action} text-ink-soft md:mouse:opacity-0 md:group-hover:opacity-100`}
+        >
+          {isFixed ? 'Reopen' : 'Fixed'}
+        </button>
+        <button
+          type="button"
+          onClick={remove}
+          disabled={busy}
+          title={confirming ? 'Tap again to delete it for good' : 'Delete it, it should not be here'}
+          className={`${action} ${
+            confirming ? 'text-prioritySoft' : 'text-muted md:mouse:opacity-0 md:group-hover:opacity-100'
+          }`}
+        >
+          {confirming ? 'Tap again' : 'Delete'}
+        </button>
+      </span>
     </div>
   );
 }

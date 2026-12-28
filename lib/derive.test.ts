@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Assessment, Session, Task } from './data';
-import { comingUp, gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
+import { comingUp, finalsToAsk, gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
 import { isoDate } from './utils';
 
 /** A calendar date `n` days from today, the way a due date is written. */
@@ -211,4 +211,19 @@ test('Coming shows the soonest dated work, weight or no weight', () => {
     ]),
     [],
   );
+});
+
+test('the last month asks for a final only where one is really missing', () => {
+  const ids = (tasks: Task[]) => finalsToAsk([{ id: 'course-a' }], tasks, day(0)).map((c) => c.id);
+  assert.deepEqual(ids([task('ps')]), ['course-a']);
+  // A course with nothing in it has its own line.
+  assert.deepEqual(ids([]), []);
+  // Dated, or on the list with no date ("To sort out" names that one), or past.
+  assert.deepEqual(ids([task('f', { title: 'Final', kind: 'exam', dueDate: day(9) })]), []);
+  assert.deepEqual(ids([task('f', { title: 'Final exam', kind: 'exam' })]), []);
+  assert.deepEqual(ids([task('f', { title: 'End of semester paper' })]), []);
+  assert.deepEqual(ids([task('f', { title: 'Finals', completed: true, dueDate: day(-1) })]), []);
+  // An exam still ahead is the final under another name; a midterm gone is not.
+  assert.deepEqual(ids([task('e', { title: 'Exam 3', kind: 'exam', dueDate: day(12) })]), []);
+  assert.deepEqual(ids([task('m', { title: 'Midterm', kind: 'exam', dueDate: day(-30) })]), ['course-a']);
 });

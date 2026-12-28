@@ -1,12 +1,13 @@
+import type { WeakPoint } from '@/lib/data/types';
+
 /**
  * The prompts behind the Claude buttons that did not have one of their own.
  *
  * "Get them in with Claude" on Today, "have Claude write one" on the Study
  * shelf and "quiz me" on the quiz shelf used to send the reader to a docs
  * page and leave the asking to them. Each is now the exact words the shared
- * Claude sheet copies (components/claude/ClaudeSheet.tsx). The recall
- * and note-format prompts keep living where they were (lib/recall/prompt.ts,
- * lib/notes/prompt.ts).
+ * Claude sheet copies (components/claude/ClaudeSheet.tsx). The note-format
+ * prompt lives in lib/notes/prompt.ts.
  */
 
 const OUTLINE_LEAD = 'Put everything from';
@@ -50,5 +51,26 @@ export function quizPrompt(courseCode: string | null): string {
   const where = courseCode ? ` for ${courseCode}` : '';
   return `Quiz me${where} in Akada.
 
-Ask me what it should cover first, or use what is due for recall and my notes in Akada if I say so. Then make ten questions and send them to Akada as a quiz, so I can take it there. Don't show me the answers here.`;
+Ask me what it should cover first, or use my weak points and notes in Akada if I say so. Then make ten questions and send them to Akada as a quiz, so I can take it there. Don't show me the answers here.`;
+}
+
+/**
+ * A quiz on the weak points shown, from "Quiz me on these". It names them the
+ * way the list does, so the student can read what they are sending; Claude
+ * finds each one's id itself. Tying every question to its point is what lets
+ * a right answer mark it fixed (lib/quiz/format.ts, `clearedWeakPoints`).
+ */
+export function weakPointsPrompt(
+  courseCode: string,
+  points: Pick<WeakPoint, 'summary' | 'section' | 'pageRef'>[],
+): string {
+  const lines = points.map((p, i) => {
+    const where = [p.section && `section ${p.section}`, p.pageRef].filter(Boolean).join(', ');
+    return `${i + 1}. ${p.summary}${where ? ` (${where})` : ''}`;
+  });
+  return `Quiz me on my weak points in ${courseCode}, from Akada:
+
+${lines.join('\n')}
+
+Make one or two new multiple-choice questions on each and send them to Akada as a quiz, so I can take it there. Tie every question to the weak point it tests, so the ones I get right are marked fixed. Don't show me the answers here.`;
 }

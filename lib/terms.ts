@@ -138,8 +138,8 @@ export function termRange({ start, end }: Pick<Term, 'start' | 'end'>): string {
  *   end that still has dated work ahead (an exam the calendar put after the
  *   last day), since a printed date does not outrank the reader's own list.
  * - `before`: it has not started. Nothing is owed yet, so goals rest.
- * - `between`: it is over and nothing dated is left in it. Goals, overdue
- *   work and recall rest until the next term starts.
+ * - `between`: it is over and nothing dated is left in it. Goals and
+ *   overdue work rest until the next term starts.
  */
 export type TermStanding = 'on' | 'before' | 'between';
 

@@ -79,21 +79,11 @@ export interface Progression {
   today: string;
 }
 
-export interface ProgressionOptions {
-  /**
-   * What the device has learned about which lines this reader follows.
-   * Client-only, so it is handed in rather than read here; the server reads
-   * nothing of the kind and gets the hand written ranking.
-   */
-  bias?: Partial<Record<MarkKind, number>>;
-}
-
 export function readProgression(
   courses: Course[],
   sessions: Session[],
   tasks: Task[],
   today = isoDate(),
-  options: ProgressionOptions = {},
 ): Progression {
   const ledger = readCredit(courses, sessions, tasks);
   const pages = readPages(courses, ledger, today);
@@ -116,7 +106,6 @@ export function readProgression(
     thisWeek: runs.thisWeek,
     runCurrent: runs.current,
     reach: habits.reach,
-    bias: options.bias ?? {},
   });
 
   return {

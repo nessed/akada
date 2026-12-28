@@ -34,7 +34,6 @@ import {
   type TimerCycle,
 } from './pomodoro';
 import { playSound } from './sounds';
-import { logSessionFollowed } from './progression/log';
 import { idleTripped, quietPoint, type LoggedLength } from './timer-idle';
 import { announceEnded, endedMessage } from './timer-ended';
 import { isoDate } from './utils';
@@ -1406,9 +1405,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     playSound('start');
     breakNoticeRef.current = null;
     if (next.cycle) rearmCycle(next);
-    // A new sitting is what "did the line work?" means. Fails silently and
-    // does nothing at all if no Next Mark was shown recently.
-    void logSessionFollowed(courseId);
     activeRef.current = next;
     setActive(next);
     saveActive(next);

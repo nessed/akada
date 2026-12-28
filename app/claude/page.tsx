@@ -32,7 +32,7 @@ const ASKS = [
     note: 'Attach the outline first. One course at a time works best on a free Claude account.',
   },
   { say: 'What do I have due this week, and what should I start first?' },
-  { say: 'Quiz me on what is due for recall today in Akada.' },
+  { say: 'Quiz me on my weak points in PSY 101, from Akada.' },
   { say: 'I got 17 out of 20 on the second quiz in PSY 101, write it in.' },
   { say: 'What do I need on the final in ECON 100 to get an A-?' },
   { say: 'Make ten questions from my notes on chapter 4 and send them to Akada as a quiz.' },
@@ -164,8 +164,8 @@ export default function ClaudePage() {
       <Section id="without" title="Without Claude">
         <p>
           You can use Akada without a Claude account. Type your deadlines in on{' '}
-          <strong>Tasks</strong>, about a minute each, and Today, the timer, your grades, Recall and
-          Stats all work. Two things do need Claude: quizzes made for you, and the list
+          <strong>Tasks</strong>, about a minute each, and Today, the timer, your grades and Stats
+          all work. Two things do need Claude: quizzes made for you, and the list
           of your weak points.{' '}
           <Link className="hand-underline text-ink" href="/guide">
             The guide

@@ -19,7 +19,6 @@ import { settled } from '@/lib/progression';
 import { useProgression } from '@/lib/progression/use-progression';
 import { useTimerState } from '@/lib/timer-context';
 import { useSittingCourse } from '@/lib/use-sitting-course';
-import { keepLine } from '@/lib/recall/actions';
 import { formatHM, isoDate } from '@/lib/utils';
 import { LONG_SITTING_SECONDS, lengthToLog, type LoggedLength } from '@/lib/timer-idle';
 import { useGoalLine } from '@/lib/use-goal-line';
@@ -186,7 +185,7 @@ export default function PendingSessionLogSheet() {
    * that one as it is, `this` puts the one on this sheet in its place.
    */
   async function handleSave(save: SaveArgs, settle?: { logged: Session; keep: 'logged' | 'this' }) {
-    const [note, markTaskDone, keep, practice] = save;
+    const [note, markTaskDone, practice] = save;
     if (!pendingLog || !chosen) return;
     setSaveError('');
     if (!online) {
@@ -239,17 +238,6 @@ export default function PendingSessionLogSheet() {
           });
         } catch (error) {
           console.error('Failed to complete the task:', error);
-        }
-      }
-      // The line kept for recall, last and on its own, for the same reason:
-      // the sitting is the record, and a kept line that failed to save is
-      // said out loud rather than taking the sitting down with it.
-      if (keep.trim()) {
-        try {
-          await keepLine(pendingLog.courseId, keep, 'note');
-        } catch (error) {
-          console.error('Failed to keep the line:', error);
-          notify(error instanceof Error ? error.message : 'Session saved, but your question for later was not saved.');
         }
       }
       setOpen(false);
@@ -364,7 +352,7 @@ export default function PendingSessionLogSheet() {
   );
 }
 
-/** What the sheet hands over: the note, whether to tick the task, the line to keep, the score. */
+/** What the sheet hands over: the note, whether to tick the task, the score. */
 type SaveArgs = Parameters<React.ComponentProps<typeof SessionLogModal>['onSave']>;
 type PendingLog = NonNullable<ReturnType<typeof useTimerState>['pendingLog']>;
 

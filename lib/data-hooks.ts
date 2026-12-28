@@ -17,9 +17,6 @@
 import useSWR, { mutate } from 'swr';
 import type {
   Course,
-  RecallRecord,
-  RecallRecordInput,
-  RecallRecords,
   Session,
   Semester,
   NewSemesterInput,
@@ -31,6 +28,7 @@ import type {
   Quiz,
   QuizAttempt,
   Quizzes,
+  WeakPoint,
   WeakPoints,
   WeakPointStatus,
   Task,
@@ -39,7 +37,7 @@ import type {
 import { db } from './data';
 import { NOT_SIGNED_IN } from './data/data-provider';
 import { cleanReads } from './notes/reads';
-import { cleanAttempts } from './quiz/format';
+import { clearedWeakPoints, withAttempt } from './quiz/format';
 
 const KEY = {
   onboarding: 'onboarding-complete',
@@ -49,7 +47,6 @@ const KEY = {
   activeSemester: 'active-semester',
   semesters: 'semesters',
   userSettings: 'user-settings',
-  recall: 'recall',
   notes: 'notes',
   quizzes: 'quizzes',
   weakPoints: 'weak-points',
@@ -105,33 +102,6 @@ export function useSemesters() {
     db.getSemesters(),
   );
   return { semesters: data ?? NONE, error, isLoading: data === undefined, revalidate };
-}
-
-/**
- * What has been kept for recall and answered, as stored. The reading of it,
- * with finished readings folded in and a schedule worked out, is useRecall
- * in lib/recall/use-recall.ts; this is only the rows.
- */
-export function useRecallRecords() {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(KEY.recall, () =>
-    db.getRecall(),
-  );
-  return {
-    records: data?.records ?? NONE,
-    /**
-     * Whether the rows have actually been read. Not the same as not loading:
-     * a first read that failed is not loading either, and its empty list is
-     * not "nothing kept". Every row is written whole, so answering against a
-     * list that never arrived would write one answer over a whole history.
-     */
-    loaded: data !== undefined,
-    // Assumed there until a read says otherwise, so the page does not flash
-    // a note about the database while the first read is in flight.
-    available: data?.available ?? true,
-    error,
-    isLoading,
-    revalidate,
-  };
 }
 
 /**
@@ -414,11 +384,9 @@ export async function deleteCourseOptimistic(id: string) {
     write: () => db.deleteCourse(id),
     undo: (list, before) => putBackRow(list, before, id),
   });
-  // Sessions/tasks may reference this course, invalidate them. Its recall
-  // went with it through the cascade.
+  // Sessions/tasks may reference this course, invalidate them.
   mutate(KEY.sessions);
   mutate(KEY.tasks);
-  mutate(KEY.recall);
 }
 
 /* ───────── Task mutations ───────── */
@@ -497,7 +465,7 @@ export async function toggleTaskOptimistic(task: Task) {
 /**
  * Takes a task off the list without it being done: it leaves the list the
  * way a finished one does, and nothing that reads finished work as work
- * (recall, pages, a study day, Finished early) ever counts it.
+ * (pages, a study day, Finished early) ever counts it.
  */
 export async function skipTaskOptimistic(task: Task) {
   return updateTaskOptimistic(task.id, {
@@ -555,153 +523,6 @@ export async function deleteSessionOptimistic(id: string) {
   });
 }
 
-/* ───────── Recall mutations ───────── */
-
-/** The stored list with one thing written into it, by key. */
-function placeRecall(current: RecallRecords | undefined, record: RecallRecord): RecallRecords {
-  const list = current?.records ?? [];
-  const at = list.findIndex((item) => item.key === record.key);
-  const records = at === -1 ? [...list, record] : list.map((item, i) => (i === at ? record : item));
-  return { records, available: current?.available ?? true };
-}
-
-/**
- * Recall writes, one at a time.
- *
- * SWR hands every mutation of a key the list as it was before any of them
- * began, and keeps only the result of the last to start. Two writes in flight
- * at once, letting go of one line on a course page and then another before
- * the first had saved, therefore put the first line back on screen until the
- * next refetch. Queued, each write starts from the list the one before it
- * left. A write is a single small upsert, so the wait is not felt.
- */
-let recallWrites: Promise<unknown> = Promise.resolve();
-/**
- * How long one write may hold the line. A request on a dead connection has no
- * timeout of its own, and every answer after it would otherwise wait behind
- * it for good; past this the next write goes ahead and the slow one still
- * lands, or fails, on its own.
- */
-const RECALL_WRITE_PATIENCE_MS = 10_000;
-function inTurn<T>(write: () => Promise<T>): Promise<T> {
-  const run = recallWrites.then(write, write);
-  recallWrites = Promise.race([
-    run,
-    new Promise((resolve) => setTimeout(resolve, RECALL_WRITE_PATIENCE_MS)),
-  ]).catch(() => undefined);
-  return run;
-}
-
-/**
- * Every recall write leaves a list that has not been read yet unread.
- *
- * An optimistic row written into an empty cache would make the list look
- * loaded with that one row in it, and SWR throws away a first read that was
- * still in flight when a write began, so the one row would stand in for
- * everything stored until the next refetch. A screen reading it then takes
- * every stored answer for missing, and the next answer is written whole over
- * a real history. So with nothing read yet, the write goes straight to the
- * database, the cache is left alone, and the list is read fresh afterwards.
- */
-const readIfUnread = (data: RecallRecords | undefined) => data === undefined;
-
-/**
- * Writes one kept thing whole: a first answer, a later one, a let go, or an
- * answer taken back. The cache is written first so the next card is already
- * there when the tap lands, and a failure puts the old list back and
- * rethrows, which is what lets the deck say the answer did not save.
- */
-export function saveRecallOptimistic(input: RecallRecordInput): Promise<RecallRecord> {
-  return inTurn(async () => {
-    let written: RecallRecord | null = null;
-    await mutate<RecallRecords | undefined>(
-      KEY.recall,
-      async (current) => {
-        const saved = await db.saveRecall(input);
-        written = saved;
-        return current && placeRecall(current, saved);
-      },
-      {
-        optimisticData: (current) => {
-          if (!current) return current;
-          const held = current.records.find((item) => item.key === input.key);
-          return placeRecall(current, {
-            ...input,
-            id: held?.id ?? optimisticId(),
-            createdAt: held?.createdAt ?? nowIso(),
-          });
-        },
-        rollbackOnError: true,
-        populateCache: true,
-        revalidate: readIfUnread,
-      },
-    );
-    if (!written) throw new Error('That did not save.');
-    return written as RecallRecord;
-  });
-}
-
-/**
- * Keeps things without overwriting anything already kept: see
- * DataProvider.keepRecall. On screen, a thing already there keeps its
- * answers and loses only its let go.
- */
-export function keepRecallOptimistic(inputs: RecallRecordInput[]): Promise<RecallRecord[]> {
-  return inTurn(async () => {
-    let written: RecallRecord[] = [];
-    await mutate<RecallRecords | undefined>(
-      KEY.recall,
-      async (current) => {
-        written = await db.keepRecall(inputs);
-        return current && written.reduce(placeRecall, current);
-      },
-      {
-        optimisticData: (current) =>
-          current &&
-          inputs.reduce<RecallRecords>((list, input) => {
-            const held = list.records.find((item) => item.key === input.key);
-            return placeRecall(
-              list,
-              held
-                ? { ...held, letGo: false }
-                : { ...input, letGo: false, id: optimisticId(), createdAt: nowIso() },
-            );
-          }, current),
-        rollbackOnError: true,
-        populateCache: true,
-        revalidate: readIfUnread,
-      },
-    );
-    return written;
-  });
-}
-
-/** Takes a row away entirely. Undo's, for a reading that had never been answered. */
-export function deleteRecallOptimistic(key: string): Promise<void> {
-  return inTurn(async () => {
-    await mutate<RecallRecords | undefined>(
-      KEY.recall,
-      async (current) => {
-        await db.deleteRecall(key);
-        return current && withoutRecall(current, key);
-      },
-      {
-        optimisticData: (current) => current && withoutRecall(current, key),
-        rollbackOnError: true,
-        populateCache: true,
-        revalidate: readIfUnread,
-      },
-    );
-  });
-}
-
-function withoutRecall(current: RecallRecords, key: string): RecallRecords {
-  return {
-    records: current.records.filter((item) => item.key !== key),
-    available: current.available,
-  };
-}
-
 /* ───────── Settings & semester ───────── */
 
 export async function updateUserSettingsOptimistic(patch: Partial<UserSettings>) {
@@ -749,7 +570,6 @@ export async function createSemesterOptimistic(input: NewSemesterInput): Promise
     mutate(KEY.courses, [], { revalidate: false }),
     mutate(KEY.tasks, [], { revalidate: false }),
     mutate(KEY.sessions, [], { revalidate: false }),
-    mutate(KEY.recall, { records: [], available: true }, { revalidate: false }),
   ]);
   return created;
 }
@@ -767,7 +587,6 @@ export async function deleteSemesterOptimistic(id: string) {
     mutate(KEY.courses),
     mutate(KEY.tasks),
     mutate(KEY.sessions),
-    mutate(KEY.recall),
   ]);
 }
 
@@ -790,7 +609,6 @@ export async function resetAllData() {
     mutate(KEY.activeSemester, null, { revalidate: false }),
     mutate(KEY.semesters, [], { revalidate: false }),
     mutate(KEY.userSettings, null, { revalidate: false }),
-    mutate(KEY.recall, { records: [], available: true }, { revalidate: false }),
     mutate(KEY.notes, { notes: [], available: true }, { revalidate: false }),
     mutate(KEY.quizzes, { quizzes: [], available: true }, { revalidate: false }),
     mutate(KEY.weakPoints, { weakPoints: [], available: true }, { revalidate: false }),
@@ -812,7 +630,6 @@ export async function deleteAccountAndData() {
     mutate(KEY.activeSemester, null, { revalidate: false }),
     mutate(KEY.semesters, [], { revalidate: false }),
     mutate(KEY.userSettings, null, { revalidate: false }),
-    mutate(KEY.recall, { records: [], available: true }, { revalidate: false }),
     mutate(KEY.notes, { notes: [], available: true }, { revalidate: false }),
     mutate(KEY.quizzes, { quizzes: [], available: true }, { revalidate: false }),
     mutate(KEY.weakPoints, { weakPoints: [], available: true }, { revalidate: false }),
@@ -877,7 +694,7 @@ export async function deleteNoteOptimistic(id: string) {
 
 /** Files one sitting of a quiz under it, keeping the last QUIZ_ATTEMPTS_MAX. */
 export async function addQuizAttemptOptimistic(quiz: Quiz, attempt: QuizAttempt) {
-  const attempts = cleanAttempts([...quiz.attempts, attempt]);
+  const attempts = withAttempt(quiz.attempts, attempt);
   await changeList<Quizzes, QuizAttempt[]>(KEY.quizzes, {
     now: (current) => ({ ...current, quizzes: patchRow(current.quizzes, quiz.id, { attempts }) }),
     write: () => db.addQuizAttempt(quiz.id, attempt),
@@ -911,6 +728,26 @@ export async function setWeakPointStatusOptimistic(id: string, status: WeakPoint
       weakPoints: unpatchRow(current.weakPoints, before.weakPoints, id, patch),
     }),
   });
+}
+
+/**
+ * Marks fixed the weak points a handed-in quiz got right, and returns them.
+ *
+ * The list is read fresh rather than from the cache, so an id that is not the
+ * student's, belongs to another course, or is already fixed is left alone,
+ * and doing it twice does nothing the second time. Called only once the
+ * attempt itself is saved.
+ */
+export async function fixWeakPointsFromQuiz(quiz: Quiz, attempt: QuizAttempt): Promise<WeakPoint[]> {
+  const ids = clearedWeakPoints(quiz.questions, attempt);
+  if (ids.length === 0) return [];
+  const { weakPoints, available } = await db.getWeakPoints();
+  if (!available) return [];
+  const fixed = weakPoints.filter(
+    (w) => ids.includes(w.id) && w.status === 'open' && (!quiz.courseId || w.courseId === quiz.courseId),
+  );
+  for (const w of fixed) await setWeakPointStatusOptimistic(w.id, 'fixed');
+  return fixed;
 }
 
 /** Takes a weak point off the books entirely, not just off the open list. */

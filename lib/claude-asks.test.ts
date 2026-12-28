@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isOutlinePrompt, notePrompt, outlinePrompt, quizPrompt } from './claude-asks';
+import { isOutlinePrompt, notePrompt, outlinePrompt, quizPrompt, weakPointsPrompt } from './claude-asks';
 
 test('an outline message asks for the deadlines and the grading, in words a student can read', () => {
   for (const codes of [['ECON 100'], ['ECON 100', 'SS 100'], []]) {
@@ -22,4 +22,16 @@ test('it names the course only when there is one to name', () => {
 test('the other messages are not taken for it', () => {
   assert.ok(!isOutlinePrompt(notePrompt('ECON 100')));
   assert.ok(!isOutlinePrompt(quizPrompt(null)));
+});
+
+test('the weak points message names the course and each point, with no ids or tool names', () => {
+  const message = weakPointsPrompt('ECON 100', [
+    { summary: 'Mixes up GDP and GNP', section: '1.3', pageRef: 'p.22' },
+    { summary: 'Drops the minus sign', section: '', pageRef: '' },
+  ]);
+  assert.match(message, /ECON 100/);
+  assert.match(message, /1\. Mixes up GDP and GNP \(section 1\.3, p\.22\)/);
+  assert.match(message, /2\. Drops the minus sign\n/);
+  assert.match(message, /Tie every question to the weak point it tests/);
+  assert.doesNotMatch(message, /_|\bid\b|[0-9a-f]{8}-/);
 });

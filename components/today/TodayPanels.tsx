@@ -19,8 +19,6 @@ import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
 import { useNotes } from '@/lib/data-hooks';
 import { backlogPages, comingUp, readingBacklog, readingRateDetail } from '@/lib/derive';
 import HourStrokes from '@/components/HourStrokes';
-import { RecallStrokes } from '@/components/recall/RecallMarks';
-import { preparesFor, type RecallReading } from '@/lib/recall';
 
 /**
  * The panels Today is made of.
@@ -49,19 +47,11 @@ export function ComingPanel({
   tasks,
   courses,
   sessions,
-  recall = null,
   onOpen,
 }: {
   tasks: Task[];
   courses: Course[];
   sessions: Session[];
-  /**
-   * What the reader is keeping for each course and how much of it came back
-   * clear, drawn under the course's first row. A countdown on its own says
-   * how close an exam is; this says how close the reader is to it, which is
-   * the half of the question the days cannot answer.
-   */
-  recall?: RecallReading | null;
   onOpen?: (task: Task) => void;
 }) {
   const today = isoDate();
@@ -89,23 +79,7 @@ export function ComingPanel({
         )}
       </div>
 
-      {coming.map(({ task, course, days }, index) => {
-        // Once per course, on its nearest row: two midterms in one course
-        // draw on the same material, and saying so twice is saying it twice.
-        // Only under something recall is preparing for (an exam, or a piece
-        // worth a fifth of the course), on the course's nearest such row,
-        // and only once something in the course has actually been asked:
-        // "0 of 1 clear" under a problem set said nothing true.
-        const mine = course ? (recall?.byCourse.get(course.id) ?? null) : null;
-        const standing =
-          course &&
-          mine &&
-          preparesFor(task) &&
-          mine.states.some((state) => state.history.length > 0) &&
-          coming.findIndex((c) => c.course?.id === course.id && preparesFor(c.task)) === index
-            ? mine
-            : null;
-        return (
+      {coming.map(({ task, course, days }) => (
         <button
           key={task.id}
           type="button"
@@ -148,21 +122,9 @@ export function ComingPanel({
               )}
             </span>
             <span className={`mt-1 block truncate text-[14px] text-ink ${task.kind === 'exam' ? 'font-semibold' : ''}`}>{task.title}</span>
-            {standing && course && (
-              <span
-                className="mt-1.5 flex items-center gap-2"
-                title={`${standing.settled + standing.clear} of the ${standing.kept} things kept for ${course.code} came back clear last time, ${standing.settled} of them on several days running`}
-              >
-                <RecallStrokes recall={standing} color={course.color} height={10} />
-                <span className="tnum font-mono text-[10.5px] text-muted">
-                  {standing.settled + standing.clear} of {standing.kept} clear
-                </span>
-              </span>
-            )}
           </span>
         </button>
-        );
-      })}
+      ))}
 
       {pages > 0 && (
         <p

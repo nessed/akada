@@ -49,11 +49,7 @@ export interface MarkCandidate {
   line: string;
   /** Credited seconds still to go. */
   remaining: number;
-  /**
-   * Lower sorts first. See the ranking note below. A whole number from the
-   * hand written table, moved by a fraction of a tier by what this reader
-   * has done with lines of this kind before (`bias`).
-   */
+  /** Lower sorts first. See the ranking note below. */
   tier: number;
   /** Days to the graded work that steered this candidate, if any. */
   deadlineDays: number | null;
@@ -98,12 +94,6 @@ export interface NextMarkInput {
    */
   reach: number;
   /**
-   * Fractions of a tier, by kind, learned from the device's own log of
-   * which lines were followed by a sitting. Negative moves a kind up. Empty
-   * until enough lines have been shown to say anything. See log.ts.
-   */
-  bias: Partial<Record<MarkKind, number>>;
-  /**
    * True when nothing has been logged for several days. Returning after a gap
    * gets the smallest sensible next action rather than the best ranked one,
    * and no line anywhere counts what was lost.
@@ -124,7 +114,6 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
     thisWeek,
     runCurrent,
     reach,
-    bias,
   } = input;
   if (courses.length === 0) return { shown: null, candidates: [], silence: 'no-courses' };
 
@@ -188,7 +177,7 @@ export function readNextMark(input: NextMarkInput): NextMarkReading {
       c.kind === 'day-threshold' ? 4 : c.kind === 'week-counts' ? tierFor(WEEK) : tierFor(c.courseId);
     candidates.push({
       ...c,
-      tier: base + (bias[c.kind] ?? 0),
+      tier: base,
       deadlineDays: c.courseId ? (deadlineByCourse.get(c.courseId) ?? null) : null,
     });
   };

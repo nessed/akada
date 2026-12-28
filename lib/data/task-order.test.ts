@@ -15,21 +15,22 @@ const task = (id: string, patch: Partial<Task> = {}): Task => ({
   ...patch,
 });
 
-test('an unarranged list reads in what matters: high first, then soonest due, undated last', () => {
+test('with no saved order, soonest due first, then the heavier weight, undated last', () => {
   const list = [
-    task('undated'),
-    task('late', { dueDate: '2026-10-20' }),
-    task('high', { priority: 'high', dueDate: '2026-11-01' }),
-    task('soon', { dueDate: '2026-10-01' }),
+    task('undated', { weight: 40 }),
+    task('late', { dueDate: '2026-10-20', priority: 'high' }),
+    task('light', { dueDate: '2026-10-01', weight: 5 }),
+    task('heavy', { dueDate: '2026-10-01', weight: 20, createdAt: '2026-09-02T00:00:00.000Z' }),
+    task('unweighted', { dueDate: '2026-10-01' }),
   ];
-  assert.deepEqual([...list].sort(compareTaskOrder).map((t) => t.id), ['high', 'soon', 'late', 'undated']);
+  assert.deepEqual([...list].sort(compareTaskOrder).map((t) => t.id), ['heavy', 'light', 'unweighted', 'late', 'undated']);
 });
 
 test('placed tasks read in their order, and anything added since lands after them', () => {
   const list = [
-    task('new-high', { priority: 'high', dueDate: '2026-09-30' }),
+    task('new', { dueDate: '2026-09-30' }),
     task('second', { position: 1 }),
     task('first', { position: 0, dueDate: '2026-12-01' }),
   ];
-  assert.deepEqual([...list].sort(compareTaskOrder).map((t) => t.id), ['first', 'second', 'new-high']);
+  assert.deepEqual([...list].sort(compareTaskOrder).map((t) => t.id), ['first', 'second', 'new']);
 });

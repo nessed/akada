@@ -4,7 +4,7 @@
  * The screens stay quiet for someone who knows them, so an explanation is
  * drawn only the first time a reader meets the thing, in place, and goes the
  * moment they have used it. Whoever renders this decides "first time" from
- * the reader's own data (no recall answered yet, no session logged yet)
+ * the reader's own data (no session logged yet, no quiz taken yet)
  * rather than from a dismissed flag, so there is nothing to close and nothing
  * that can come back after it has gone. See "Explained once" in
  * readmedesign.md.

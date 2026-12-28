@@ -7,7 +7,8 @@ import PageShell from '@/components/PageShell';
 import HandNote from '@/components/notebook/HandNote';
 import Icon from '@/components/notes/Icon';
 import QuizText from '@/components/notes/QuizText';
-import { addQuizAttemptOptimistic, useCourses, useNotes, useQuizzes, useTasks } from '@/lib/data-hooks';
+import { useUndo } from '@/components/Undo';
+import { addQuizAttemptOptimistic, fixWeakPointsFromQuiz, setWeakPointStatusOptimistic, useCourses, useNotes, useQuizzes, useTasks } from '@/lib/data-hooks';
 import { LETTERS, bestSitting, isWritten, markQuiz, writtenTally } from '@/lib/quiz/format';
 import { clearQuizDraft, loadQuizDraft, saveQuizDraft } from '@/lib/quiz/draft';
 import { relativeLabel } from '@/lib/notes/store';
@@ -83,6 +84,9 @@ function Sitting({ quiz }: { quiz: Quiz }) {
   const [pending, setPending] = useState<QuizAttempt | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // How many weak points handing this in marked fixed.
+  const [fixedCount, setFixedCount] = useState(0);
+  const { offer } = useUndo();
 
   // The assistant's suggested timer, if it sent one. Running by default; the
   // student can turn it off, on this device, before or during the sitting.
@@ -173,6 +177,20 @@ function Sitting({ quiz }: { quiz: Quiz }) {
     try {
       await addQuizAttemptOptimistic(quiz, attempt);
       clearQuizDraft(quiz.id);
+      // Only once the answers are saved. If this part fails, "Save it" runs
+      // both again: the same attempt is not added twice, and a weak point
+      // already fixed is left as it is.
+      const fixed = await fixWeakPointsFromQuiz(quiz, attempt);
+      setFixedCount((n) => n + fixed.length);
+      if (fixed.length > 0) {
+        offer({
+          label: fixed.length === 1 ? `Fixed: ${fixed[0].summary}` : `${fixed.length} weak points fixed`,
+          restore: async () => {
+            for (const w of fixed) await setWeakPointStatusOptimistic(w.id, 'open');
+            setFixedCount(0);
+          },
+        });
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -194,6 +212,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
     clearQuizDraft(quiz.id);
     setViewing(null);
     setPending(null);
+    setFixedCount(0);
     autoSubmitted.current = false;
     if (hasTimer) {
       setTick(Date.now());
@@ -266,6 +285,7 @@ function Sitting({ quiz }: { quiz: Quiz }) {
                   : tally.pending > 0
                     ? <>{tally.pending} written {tally.pending === 1 ? 'answer' : 'answers'} to mark. Tell Claude “grade my quiz”.</>
                     : <>Saved{course ? <> in {course.code}</> : null}{marked.unclear?.length ? <> · {marked.unclear.length} unclear, not counted</> : null}{best && history.length > 1 ? <> · best <b>{best.score}</b>/{best.total}</> : null}</>}
+              {!saving && !failed && fixedCount > 0 && <> · {fixedCount} weak {fixedCount === 1 ? 'point' : 'points'} fixed</>}
             </p>
           </div>
         </section>

@@ -24,7 +24,7 @@ const CONTENTS = [
   { id: 'tasks', title: 'Tasks' },
   { id: 'timer', title: 'The timer' },
   { id: 'marks', title: 'Your grade' },
-  { id: 'recall', title: 'Recall' },
+  { id: 'weak', title: 'Weak points' },
   { id: 'notes', title: 'Study' },
   { id: 'stats', title: 'Stats and the Record' },
   { id: 'claude', title: 'Let Claude add your deadlines' },
@@ -59,7 +59,7 @@ export default function GuidePage() {
         <p>
           When you start, Akada asks for your courses and your semester. If you are at LUMS,
           search for each course and choose your section. If you are at another university, type
-          each course in. Then do these three things.
+          each course in. Then do these two things.
         </p>
         <ul>
           <li>
@@ -74,10 +74,6 @@ export default function GuidePage() {
             <strong>Start the timer when you study.</strong>{' '}Press <strong>Start</strong>{' '}
             on Today. This is how Akada counts your hours. You can also add time by hand with{' '}
             <strong>Log time</strong>{' '}on a course page.
-          </li>
-          <li>
-            <strong>Answer the Recall questions.</strong>{' '}The day after you finish a
-            reading, Akada asks you about it on Today. It takes a minute or two.
           </li>
         </ul>
       </Section>
@@ -96,8 +92,8 @@ export default function GuidePage() {
         </p>
         <p>
           <strong>Coming</strong>{' '}lists your next exams and marked work. It also shows how many
-          hours of reading you have left. Below that are Recall, anything that is late, and your
-          courses with the hours you have studied this week.
+          hours of reading you have left. Below that are your weak points, anything that is late,
+          and your courses with the hours you have studied this week.
         </p>
       </Section>
 
@@ -113,7 +109,7 @@ export default function GuidePage() {
           </li>
           <li>
             <strong>Exam</strong>{' '}takes a weight, like 30%. Today shows how many days
-            are left, and Recall asks you about that course again before the exam.
+            are left.
           </li>
           <li>Anything else is a <strong>task</strong>, like an assignment or an essay.</li>
         </ul>
@@ -150,17 +146,16 @@ export default function GuidePage() {
         </p>
       </Section>
 
-      <Section id="recall" title="Recall">
-        <p>Recall checks if you still remember what you studied.</p>
+      <Section id="weak" title="Weak points">
         <p>
-          When you finish a reading, Akada asks you about it the next day. Answer from memory,
-          without opening the book. Then press <strong>Got it</strong>, <strong>Roughly</strong>
-          {' '}or <strong>Blank</strong>. After Got it, Akada waits longer before it asks again:
-          1 day, then 3, 7, 16 and 35. After Roughly or Blank, it asks again soon.
+          A weak point is something you keep getting wrong. Claude writes one down when it marks
+          your quiz. The course page shows the five you miss most, and Today shows a few.
         </p>
         <p>
-          You can also add your own question, like a formula you want to remember. Press{' '}
-          <strong>Ask Claude</strong>{' '}on a question and Claude can ask it and check your answer.
+          Press <strong>Quiz me on these</strong>{' '}and send the message to Claude. Claude makes
+          a quiz and sends it to Akada. When you get a question right, its weak point is marked
+          fixed. If you get it wrong, it stays. You can also press <strong>Fixed</strong>{' '}
+          yourself.
         </p>
       </Section>
 

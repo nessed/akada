@@ -72,12 +72,11 @@ const OWNER_KEY = 'akada.owner.v1';
 /**
  * Tie the device's stored state to the account that is signed in.
  *
- * The timer, the pending sitting, the Next Mark ledger and the rest are kept
- * in this browser, not on the account. A proper sign-out wipes them, but a
- * session can also end without one: revoked from another device, expired, or
+ * The timer, the pending sitting and the rest are kept in this browser, not
+ * on the account. A proper sign-out wipes them, but a session can also end without one: revoked from another device, expired, or
  * cleared with the browser's cookies while localStorage stayed. The next
  * person to sign in then inherited a timer pointing at a course that is not
- * theirs, and a ledger seeded from someone else's rows.
+ * theirs.
  *
  * So the account that wrote the state is written next to it. When a
  * different one turns up, the old state is wiped and the page is reloaded,
