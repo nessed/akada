@@ -43,11 +43,6 @@
      would veil the screen in cream. Use the `.scrim` utility below. */
   --scrim: rgba(26, 23, 20, 0.40);
 
-  /* Ink left in the margin by PaperDoodle. Multiplied into a light page so
-     the stroke sinks into the paper instead of sitting on top of it; the
-     night tone screens instead, because there the ink is the light value. */
-  --doodle-blend: multiply;
-
   /* The hand-drawn underline, stroked in the ink of the current paper. The
      colour lives inside a data URI, which a custom property cannot reach
      into, so the whole url is the token. */
@@ -109,23 +104,6 @@
 :root[data-theme='night'],
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --doodle-blend: screen;
-}
-
-/* The doodle layer. Sits over the page but under the bottom nav and the
-   timer dock, so a stroke passes beneath the chrome the way ink passes under
-   a ruler. It never takes a pointer event: PaperDoodle reads gestures from
-   the window instead. */
-.doodle-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  pointer-events: none;
-  mix-blend-mode: var(--doodle-blend, multiply);
-  /* Out of the way until there is ink on it. A full-screen blended layer
-     makes the compositor blend the whole page beneath it on every scroll
-     frame; PaperDoodle shows it only while a stroke is alive. */
-  display: none;
 }
 
 html,

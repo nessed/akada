@@ -11,7 +11,6 @@ import SWRRoot from '@/components/SWRRoot';
 import TimerDocumentTitle from '@/components/TimerDocumentTitle';
 import TimerHotkeys from '@/components/TimerHotkeys';
 import TimerEndedNotice from '@/components/TimerEndedNotice';
-import PaperDoodle from '@/components/notebook/PaperDoodle';
 import TapSounds from '@/components/TapSounds';
 import { SITE_URL } from '@/lib/site-url';
 import './globals.css';
@@ -182,7 +181,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </NoticeProvider>
           </TimerProvider>
         </SWRRoot>
-        <PaperDoodle />
         <TapSounds />
       </body>
     </html>
