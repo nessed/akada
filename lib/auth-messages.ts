@@ -49,6 +49,17 @@ export function friendlyAuthError(
     // enumerate who has an account.
     return 'Check your email to continue setting up your account.';
   }
+  // The project's hourly email allowance, which a minute's wait will not clear.
+  if (message.includes('email rate limit')) {
+    return 'Akada cannot send more email right now. Try again in an hour.';
+  }
+  if (message.includes('only request this after')) {
+    return 'Wait a minute before asking for another email.';
+  }
+  // Supabase's own sender refuses anyone outside the project's team.
+  if (message.includes('email address') && message.includes('not authorized')) {
+    return 'Akada cannot send email to that address yet. The Privacy page says who to write to.';
+  }
   if (message.includes('rate limit') || message.includes('too many requests')) {
     return 'Too many attempts. Please wait a minute and try again.';
   }
