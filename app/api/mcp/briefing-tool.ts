@@ -15,6 +15,7 @@ import {
   sanitizeGrading,
   sanitizeRecallHistory,
 } from '@/lib/planner-safety';
+import { cleanReads } from '@/lib/notes/reads';
 import { cleanAttempts, cleanQuestions, writtenTally } from '@/lib/quiz/format';
 import { readRecall } from '@/lib/recall';
 import { clampSessionSeconds, cleanRecovery, cleanScore, sanitizeSession } from '@/lib/session-safety';
@@ -60,10 +61,10 @@ function queryFailed(step: string, error: QueryFailure, message: string) {
  * else is logged and that part reads as unavailable, because one broken
  * panel is not a reason to refuse the whole briefing.
  */
-function optionalRows(step: string, read: { data: unknown; error: QueryFailure }): Record<string, unknown>[] | null {
+function optionalRows(step: string, read: { data: unknown; error: QueryFailure }, tool = 'get_briefing'): Record<string, unknown>[] | null {
   if (!read.error) return (read.data ?? []) as Record<string, unknown>[];
   if (!isMissingTable(read.error)) {
-    console.error(`[mcp:get_briefing] ${step} failed`, { code: read.error.code, message: read.error.message, hint: read.error.hint });
+    console.error(`[mcp:${tool}] ${step} failed`, { code: read.error.code, message: read.error.message, hint: read.error.hint });
   }
   return null;
 }
@@ -85,7 +86,11 @@ function toCourse(row: Record<string, unknown>): Course {
   };
 }
 
-function toTask(row: Record<string, unknown>): Task {
+/**
+ * A task row as the app reads it. Every tool that measures finished work
+ * reads its rows here: a mapper of its own is how skipped work came to count.
+ */
+export function toTask(row: Record<string, unknown>): Task {
   return {
     id: String(row.id),
     courseId: String(row.course_id ?? ''),
@@ -178,6 +183,20 @@ async function withSegments(supabase: McpSupabaseClient, userId: string, session
     rows.push(...got);
   }
   return attachSegments(sessions, rows.length >= total ? rows : dropCutChain(rows));
+}
+
+/**
+ * The time kept on notes read through under a task, which counts as time on
+ * that task the way a session does. Named columns, because a note's text is
+ * long and nothing here reads it. Optional: without it the sessions still say
+ * what was worked, which is what the app falls back to as well.
+ */
+export async function readNoteTimes(supabase: McpSupabaseClient, userId: string, tool?: string) {
+  const read = await supabase.from('notes').select('task_id, reads').eq('user_id', userId);
+  return (optionalRows('notes read', read, tool) ?? []).map((row) => ({
+    taskId: (row.task_id as string | null) ?? null,
+    reads: cleanReads(row.reads),
+  }));
 }
 
 function toRecord(row: Record<string, unknown>): RecallRecord {
@@ -540,7 +559,7 @@ export async function getBriefingTool(
     const semesterId = settings.semesterId;
     const day = studentDay({ timeZone: settings.timeZone, dayEndingHour: settings.dayEndingHour });
     const live = startRead(readCurrentSession(token, supabase, settings.liveSitting));
-    const [coursesRead, tasksRead, sessionsRead, recallRead, weakRead, quizzesRead, semesterRead] = await Promise.all([
+    const [coursesRead, tasksRead, sessionsRead, recallRead, weakRead, quizzesRead, semesterRead, notes] = await Promise.all([
       supabase.from('courses').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('sessions').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
@@ -550,6 +569,7 @@ export async function getBriefingTool(
       // that can be waiting on a mark.
       supabase.from('quizzes').select('*').eq('user_id', token.userId).order('created_at', { ascending: false }).limit(50),
       supabase.from('semesters').select('label,start_date,end_date').eq('user_id', token.userId).eq('id', semesterId),
+      readNoteTimes(supabase, token.userId),
     ]);
     if (coursesRead.error) return queryFailed('courses read', coursesRead.error, 'Akada could not load courses.');
     if (tasksRead.error) return queryFailed('tasks read', tasksRead.error, 'Akada could not load tasks.');
@@ -580,12 +600,15 @@ export async function getBriefingTool(
       records: (recallRows ?? []).map(toRecord),
       today: day.today,
       dayOf: day.dayOf,
+      sessions,
+      notes,
     });
     const briefing = readBriefing({
       today: day.today,
       courses,
       tasks,
       sessions,
+      notes,
       live: liveRow && inTerm.has(liveRow.courseId) ? liveRow : null,
       recall,
       recallStored: recallRows !== null,

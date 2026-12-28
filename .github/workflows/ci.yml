@@ -61,3 +61,24 @@ jobs:
       - name: Lint
         if: ${{ !cancelled() }}
         run: npm run lint
+
+  # Its own job so it runs beside the other rather than after it: the ocean's
+  # tests take a minute or more on their own. Needs no settings and no
+  # network; anything that did would not belong in this list.
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install from the lockfile
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test

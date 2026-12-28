@@ -8,6 +8,7 @@ import { readUpNext, type UpNextCandidate, type UpNextQuiet } from '@/lib/up-nex
 import { orLine, pickLine, plain, quietCopy, whyOf, type UpNextWhy } from '@/lib/up-next-copy';
 import { sizeSession } from '@/lib/up-next-session';
 import type { TermStanding } from '@/lib/terms';
+import { LONG_SITTING_SECONDS } from '@/lib/timer-idle';
 import { daysBetween } from '@/lib/utils';
 
 /**
@@ -56,6 +57,11 @@ export interface BriefingInput {
    * folds it into the figures that count up but never into the pick.
    */
   live?: Session | null;
+  /**
+   * Time kept on notes read through under a task, which the pace beside the
+   * reading backlog counts on Today (and the length of a session does not).
+   */
+  notes?: { taskId: string | null; reads?: { seconds: number }[] | null }[];
   recall: RecallReading;
   /** False when the project has nowhere to store recall answers yet. */
   recallStored: boolean;
@@ -172,7 +178,7 @@ const COMING_LIMIT = 5;
 
 const hoursOf = (seconds: number) => Math.round((seconds / 3600) * 10) / 10;
 
-export function readBriefing({ today, courses, tasks, sessions, live, recall, recallStored, weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
+export function readBriefing({ today, courses, tasks, sessions, live, notes = [], recall, recallStored, weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
   const between = standing === 'between';
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const open = tasks.filter((t) => !t.completed);
@@ -269,14 +275,18 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
     if (s.date === today) todaySeconds += s.durationSeconds;
   }
   const courseWeeks: CourseWeek[] = courses.map((course) => {
-    const hours = hoursOf(weekSeconds.get(course.id) ?? 0);
+    const seconds = weekSeconds.get(course.id) ?? 0;
     const goalHours = standing === 'on' ? Number(course.weeklyGoalHours) || 0 : 0;
+    // Off the seconds, not the rounded hours: 9h 57m of 10 is not a week
+    // done, and neither figure may round it into one.
+    const short = goalHours * 3600 - seconds;
+    const hours = short > 0 && hoursOf(seconds) >= goalHours ? Math.floor(seconds / 360) / 10 : hoursOf(seconds);
     const last = lastStudied.get(course.id) ?? null;
     return {
       course,
       hours,
       goalHours,
-      shortBy: Math.max(0, Math.round((goalHours - hours) * 10) / 10),
+      shortBy: short > 0 ? Math.max(0.1, hoursOf(short)) : 0,
       lastStudied: last,
       daysSinceStudied: last ? daysBetween(last, today) : null,
       openTasks: open.filter((t) => t.courseId === course.id).length,
@@ -284,13 +294,20 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
   });
 
   const backlog = readingBacklog(tasks);
+  const readingPace = readingRateDetail(tasks, logged, notes);
   const pages = backlog.reduce((acc, t) => acc + (t.pages || 0), 0);
 
   // The last four weeks and the last 28 days, which is what "how does this
   // student actually work" rests on.
   const since28 = shiftDate(today, -27);
   const recent = logged.filter((s) => s.date >= since28 && s.date <= today);
-  const lengths = recent.map((s) => s.durationSeconds).sort((a, b) => a - b);
+  // Their hours count; their length does not. A timer closed for the reader,
+  // or left on past four hours, is not how long they sit (readHabits leaves
+  // out the same ones).
+  const lengths = recent
+    .filter((s) => !s.recovery && s.durationSeconds <= LONG_SITTING_SECONDS)
+    .map((s) => s.durationSeconds)
+    .sort((a, b) => a - b);
   const mid = Math.floor(lengths.length / 2);
   const median = lengths.length === 0 ? null : lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
   const weeklyHours = [-4, -3, -2, -1].map((offset) => {
@@ -343,9 +360,9 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
       readings: backlog.length,
       pages,
       withoutPages: backlog.filter((t) => !t.pages).length,
-      hours: Math.round((pages / pace.pagesPerHour) * 10) / 10,
-      pagesPerHour: pace.pagesPerHour,
-      measured: pace.measured,
+      hours: Math.round((pages / readingPace.pagesPerHour) * 10) / 10,
+      pagesPerHour: readingPace.pagesPerHour,
+      measured: readingPace.measured,
     },
     weakPoints: {
       available: weakPoints !== null,

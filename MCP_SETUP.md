@@ -289,7 +289,7 @@ to the other tools.
 
 ### 2. `create_tasks`
 - **Title**: Add study tasks to Akada
-- **Description**: Add extracted readings, assignments, or preparation tasks to exactly one active-semester Akada course. Existing unfinished tasks with matching title and due date are automatically deduplicated.
+- **Description**: Add extracted readings, assignments, or preparation tasks to exactly one active-semester Akada course. A task with the same title and due date as one already on the course, finished or not, is skipped. The same title on another date is a new task.
 - **Annotations**: `destructiveHint: false`, `idempotentHint: true`
 - **Parameters**:
   - `course_id` (`string`, UUID): Target course ID in the active semester.
@@ -302,7 +302,7 @@ to the other tools.
     - `kind` (`"task" | "reading" | "exam"`, default: `"task"`): What the task is. An exam is what the Coming panel counts down to and what recall paces itself against; a reading feeds the reading backlog and, once finished, recall.
     - `weight` (`number`, optional, 0-100): What the piece is worth as a percentage of the course, only when the source states it.
     - `pages` (`integer`, optional, 1-10000): How long a reading runs, only when the source gives it.
-- **Output**: Structured list of created tasks (`id`, `title`, `due_date`, `priority`, `description`, `subtasks`, `kind`, `weight`, `pages`) and count of skipped duplicates.
+- **Output**: Structured list of created tasks (`id`, `title`, `due_date`, `priority`, `description`, `subtasks`, `kind`, `weight`, `pages`) and count of skipped duplicates. `already_done` names the skipped ones that are finished, and `message` says how to have one again.
 
 `description`, `subtasks`, `kind`, `weight` and `pages` are columns added by a
 later `supabase/schema.sql`, so they are only named in the insert when a
@@ -343,7 +343,11 @@ which leaves the original sitting there as overdue.
 - **Parameters**:
   - `task_ids` (`array` of 1-20 UUIDs): Tasks to change, as returned by `get_tasks`.
   - `completed` (`boolean`, default: `true`): `false` reopens them.
-- **Output**: `completed`, plus each task's `id`, `title`, `due_date`, `completed`, `completed_at`, and `course`.
+- **Output**: `completed`, plus each task's `id`, `title`, `due_date`, `completed`, `completed_at`, and `course`. A `message` says how many were already that way.
+
+A task already in the state asked for is left alone, by both tools, so ticking
+last week's reading again does not move it into this week. Ticking a task the
+student had skipped takes the skip off, and its pages count from then on.
 
 Both tools refuse the whole request unless every id names a task the signed-in
 student owns in their active semester, checked through the owning course rather
@@ -353,8 +357,10 @@ than the denormalized `tasks.semester_id`.
 
 What the student is keeping to be asked about from memory. The reading is
 `lib/recall`, the same code Today runs, so a quiz in a chat and a card in the
-app cannot disagree about what is due. Finished readings come in on their own
-and have no row until first answered; everything else is a row in
+app cannot disagree about what is due. Readings finished with time logged on them
+(a session, or a timed read of a note under the task) come in on their own;
+one only ticked waits until it is kept, and a skipped one is never asked about.
+They have no row until first answered; everything else is a row in
 `recall_items`, keyed `task:<id>`, `step:<taskId>:<subtaskId>`, or `own:` /
 `note:` plus a random tail.
 
@@ -457,7 +463,14 @@ The student sees them on the course page, grouped by section with a fixed toggle
   - `note` (`string`, optional, up to 800 chars): `SESSION_NOTE_MAX` in `lib/planner-safety.ts`.
   - `break_minutes` (`integer`, optional): Rest taken during the sitting. Reported separately and never added into `duration_minutes`, because the weekly goal and the run both read that column and would inflate together. Omitted from the insert when it is zero, so the write still runs against a project that has not re-run `supabase/schema.sql`.
   - `score` and `score_out_of` (`number`, or a numeric string like `"1,350"`, optional, both or neither): What a practice paper done in the sitting scored, e.g. `4.5` and `8`. `score_out_of` is above 0 and at most 10000 (`MAX_SCORE_OUT_OF` in `lib/session-safety.ts`), and the score is never more than it was out of, which the `sessions_score_range` constraint also enforces. Half a score, or one that does not add up, is never guessed at and never costs the sitting: the hours are logged without it and `message` says why. Only named in the insert when given, so a sitting without one still writes on a project that has not re-run `supabase/schema.sql`, and one with a score there is written again without it.
+  - `second_session` (`boolean`, optional): `true` only when the student did two sessions alike in every detail.
 - **Output**: The session's `id`, `date`, `duration_minutes`, `duration_seconds`, `break_minutes`, `note`, `task_id`, and `course`, plus `score` and `score_out_of` when it had one. `get_overview`'s `recent_sessions` carry the same two fields where a sitting has them.
+
+The same course, day, minutes, task, note, break and score sent again within
+ten minutes of being logged is read as the same call sent twice: nothing is
+written, and the reply is the session already there with `already_logged: true`
+and a `message` that says to send it again with `second_session: true` if there
+really were two.
 
 `semester_id` is filled by the `sessions_set_semester_id` trigger in
 `supabase/schema.sql`, exactly as the app's own `addSession` relies on.
@@ -647,7 +660,9 @@ many matched before it.
 A label is matched exactly first, then by containment ("final" finds "Final
 exam"), and one that matches more than one component is refused rather than
 guessed. Every mark is checked through `cleanScore` before anything is written,
-so one bad mark writes none. A course with only a pending proposal is refused
+so one bad mark writes none. All of a course's marks are one column, so they are
+written only if they are still the ones that were read, and read again if not:
+several calls at once each keep their mark. A course with only a pending proposal is refused
 until the student accepts it.
 
 ### 12. `get_grade_projection`

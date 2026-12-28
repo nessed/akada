@@ -38,17 +38,18 @@ test('anything that is not a score out of something is no score at all', () => {
 });
 
 test('an unanswered log of under a minute is let go, and a longer one never is', () => {
-  const now = Date.parse('2026-12-21T12:00:00Z');
+  // Local times throughout: a log's date is the reader's own day.
+  const now = Date.parse('2026-12-21T12:00:00');
   const log = (seconds: number, startedAt: string) => ({
     durationSeconds: seconds,
     date: startedAt.slice(0, 10),
     segments: [{ kind: 'focus' as const, ordinal: 1, startedAt, seconds, targetSeconds: null }],
   });
-  assert.equal(isForgottenLog(log(14, '2026-11-11T10:00:00Z'), now), true);
-  assert.equal(isForgottenLog(log(60, '2026-11-11T10:00:00Z'), now), false);
-  assert.equal(isForgottenLog(log(5400, '2026-11-11T10:00:00Z'), now), false);
+  assert.equal(isForgottenLog(log(14, '2026-11-11T10:00:00'), now), true);
+  assert.equal(isForgottenLog(log(60, '2026-11-11T10:00:00'), now), false);
+  assert.equal(isForgottenLog(log(5400, '2026-11-11T10:00:00'), now), false);
   // Just finished, and the page reloaded with the sheet still up.
-  assert.equal(isForgottenLog(log(14, '2026-12-21T11:58:00Z'), now), false);
+  assert.equal(isForgottenLog(log(14, '2026-12-21T11:58:00'), now), false);
   // From before sittings kept their stretches: the date is all there is.
   assert.equal(isForgottenLog({ durationSeconds: 14, date: '2026-11-11', segments: [] }, now), true);
   assert.equal(isForgottenLog({ durationSeconds: 14, date: '2026-12-21', segments: [] }, now), false);
