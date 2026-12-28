@@ -21,7 +21,7 @@ How things fit together:
 - Time studied away from the timer: log_study_session. The timer logs its own.
 - "Test me": in chat, start from get_weak_points or their notes, one question at a time. A quiz to sit in the app: send_quiz, later get_quiz and grade_quiz. Either way, keep what they mixed up with record_weak_points, and resolve_weak_point when they get it right.
 - Marks come back: record_grade. "What do I need on the final": get_grades.
-- Done in the app, not here: removing a course with hours in it (Settings, Courses), starting the next semester while this one has courses (Settings, Semester), the timer, the order of lists.
+- Done in the app, not here: removing a course with hours in it (Settings, Courses), starting the next semester while this one has courses (Settings, Semester), the timer.
 
 Dates: leave date out to mean the student's today. If get_briefing says day_known_from is utc, pass their own date.
 

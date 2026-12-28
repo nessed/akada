@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { InMemoryTransport } from '@modelcontextprotocol/server';
+import { createMcpHandler, InMemoryTransport, PROTOCOL_VERSION_META_KEY } from '@modelcontextprotocol/server';
 import { RETIRED_TOOLS } from './retired-tools';
 import { createServer } from './route';
 import { READ_SCOPE, WRITE_SCOPE } from './scopes';
 
 type Reply = { id?: number; result?: Record<string, any>; error?: { message: string } };
 
+const token = (scope: string) => ({ v: 1 as const, kind: 'access' as const, iat: 0, exp: 0, clientId: 'test', scope, userId: 'user-1', supabaseAccessToken: 'unused' });
+
 async function connect(scope: string) {
-  const server = createServer({ v: 1, kind: 'access', iat: 0, exp: 0, clientId: 'test', scope, userId: 'user-1', supabaseAccessToken: 'unused' });
+  const server = createServer(token(scope));
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const pending = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
@@ -54,5 +56,27 @@ test('every tool a retired one points to exists', async () => {
     const named = (now.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []).filter((word) => !['current_session', 'study_session', 'weak_point', 'target_percent'].includes(word));
     assert.ok(named.length > 0, name);
     for (const word of named) assert.ok(listed.has(word), `${name} points to ${word}`);
+  }
+});
+
+test('the same answer comes back over HTTP, from the handler the route serves, on both protocol revisions', async () => {
+  const handler = createMcpHandler(() => createServer(token(`${READ_SCOPE} ${WRITE_SCOPE}`)), { responseMode: 'json' });
+  for (const revision of ['2025-06-18', '2026-07-28']) {
+    const meta = {
+      [PROTOCOL_VERSION_META_KEY]: revision,
+      'io.modelcontextprotocol/clientCapabilities': {},
+      'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
+    };
+    const response = await handler.fetch(new Request('https://akada.test/api/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': revision,
+        ...(revision > '2026' ? { 'mcp-method': 'tools/call', 'mcp-name': 'delete_note' } : {}),
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'delete_note', arguments: { note_id: 'x' }, ...(revision > '2026' ? { _meta: meta } : {}) } }),
+    }));
+    assert.match(await response.text(), /delete_note is no longer an Akada tool.*delete_items with kind/, revision);
   }
 });

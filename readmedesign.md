@@ -3181,7 +3181,7 @@ scoped to a semester; a note linked to a course takes the course's colour for
 its stripe and its code in the standfirst, and one sent by an assistant over
 the connector says "From your assistant" there instead of "Edited". The self-check
 results are stored on the note, so the strokes follow the student between
-devices and fill in when Claude quizzes them through `record_note_checks`.
+devices.
 Only the reading position, the draft in progress, the `Aa` choices, the pen and
 the highlighter's marks stay in the browser. Notes written before this, when they lived in localStorage, are
 carried up into the account the first time the shelf loads. Everything the

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isoDate, startOfWeek } from '@/lib/utils';
 import { shiftDate, weekOf } from '@/lib/student-day';
 import {
   completeTasks,

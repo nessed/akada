@@ -85,7 +85,7 @@ Then tell me in a few lines what went in, and anything the outline was vague or 
 
 /**
  * How a question asked in a chat is run and judged. Nothing is shown before
- * the attempt, since an answer in view turns recall into reading; everything
+ * the attempt, since an answer in view turns remembering into reading; everything
  * is shown after it, since a student marking themselves against nothing calls
  * half right answers right.
  */

@@ -104,8 +104,8 @@ function accessSummary(params: AuthorizationParams) {
   const name = htmlEscape(params.clientName);
   const canWrite = params.scope.split(/\s+/).includes(WRITE_SCOPE);
   return canWrite
-    ? `Read, add, change and permanently delete your courses, tasks, study sessions, notes, quizzes, recall and grades. In ${name}’s connector settings you can make it ask you first.`
-    : 'Read your courses, tasks, study sessions, notes, quizzes, recall and grades. It cannot change or delete anything.';
+    ? `Read, add, change and delete your courses, tasks, study sessions, notes, quizzes, weak points and grades. In ${name}’s connector settings you can make it ask you first.`
+    : 'Read your courses, tasks, study sessions, notes, quizzes, weak points and grades. It cannot change or delete anything.';
 }
 
 // How to end it, in the assistant's own words. Only Claude's are known.
