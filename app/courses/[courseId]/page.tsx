@@ -15,7 +15,7 @@ import ConfirmSheet from '@/components/ConfirmSheet';
 import FirstNote from '@/components/FirstNote';
 import DatePicker from '@/components/DatePicker';
 import DueDateBadge from '@/components/DueDateBadge';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
 import ReorderList from '@/components/ReorderList';
 import HourStrokes from '@/components/HourStrokes';
@@ -44,6 +44,7 @@ import {
   totalSeconds,
 } from '@/lib/utils';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
@@ -98,7 +99,7 @@ export default function CoursePage() {
   const [loggingTime, setLoggingTime] = useState(false);
 
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -300,13 +301,14 @@ export default function CoursePage() {
   if (loading || (!course && searching)) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Opening the course" className="mb-6" />
-        <div className="opacity-30" aria-hidden>
-          <div className="mb-3 h-2 w-16 rounded-full bg-line" />
-          <div className="mb-8 h-7 w-[58%] rounded-full bg-line" />
-          <div className="deckle mb-[var(--density-gap)] h-[210px] border border-line bg-paper" />
-          <div className="deckle h-[140px] border border-line bg-paper" />
-        </div>
+        <PageLoading compact label="Opening the course" className="mb-6">
+          <div className="opacity-30" aria-hidden>
+            <div className="mb-3 h-2 w-16 rounded-full bg-line" />
+            <div className="mb-8 h-7 w-[58%] rounded-full bg-line" />
+            <div className="deckle mb-[var(--density-gap)] h-[210px] border border-line bg-paper" />
+            <div className="deckle h-[140px] border border-line bg-paper" />
+          </div>
+        </PageLoading>
       </PageShell>
     );
   }

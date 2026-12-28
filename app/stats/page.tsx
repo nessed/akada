@@ -8,7 +8,7 @@ import Link from 'next/link';
 import PageShell from '@/components/PageShell';
 import { useNotice } from '@/components/Notice';
 import SwipeRow from '@/components/SwipeRow';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import SavePicture from '@/components/SavePicture';
 import Heatmap from '@/components/Heatmap';
 import GradeWeighting from '@/components/term/GradeWeighting';
@@ -60,6 +60,7 @@ import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import Stamp from '@/components/notebook/Stamp';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
@@ -114,7 +115,7 @@ export default function StatsPage() {
   const undoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -356,17 +357,18 @@ export default function StatsPage() {
   if (loading) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Compiling your semester" className="mb-6" />
-        {/* The shape of the page being set, not a grid of grey boxes. */}
-        <div className="opacity-30" aria-hidden>
-          <div className="mb-3 h-2 w-24 rounded-full bg-line" />
-          <div className="mb-2 h-7 w-[62%] rounded-full bg-line" />
-          <div className="mb-8 h-7 w-[40%] rounded-full bg-line" />
-          <div
-            className="deckle mb-[var(--density-gap)] h-[188px] border border-line bg-paper"
-          />
-          <div className="deckle h-[148px] border border-line bg-paper" />
-        </div>
+        <PageLoading compact label="Loading your stats" className="mb-6">
+          {/* The shape of the page being set, not a grid of grey boxes. */}
+          <div className="opacity-30" aria-hidden>
+            <div className="mb-3 h-2 w-24 rounded-full bg-line" />
+            <div className="mb-2 h-7 w-[62%] rounded-full bg-line" />
+            <div className="mb-8 h-7 w-[40%] rounded-full bg-line" />
+            <div
+              className="deckle mb-[var(--density-gap)] h-[188px] border border-line bg-paper"
+            />
+            <div className="deckle h-[148px] border border-line bg-paper" />
+          </div>
+        </PageLoading>
       </PageShell>
     );
   }

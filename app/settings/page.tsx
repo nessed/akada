@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import AppearanceEditor from '@/components/settings/AppearanceEditor';
@@ -175,7 +175,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <PageShell wide>
-        <LoadingIndicator label="Opening settings" />
+        <PageLoading label="Opening settings" />
       </PageShell>
     );
   }

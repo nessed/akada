@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase';
-import type { DataProvider } from './data-provider';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { NOT_SIGNED_IN, type DataProvider } from './data-provider';
 import { sortCourses } from './course-order';
 import { claimDeviceStorage } from '@/lib/session-cleanup';
 import type {
@@ -530,11 +531,14 @@ export class SupabaseAdapter implements DataProvider {
   }
 
   private async readUserId(): Promise<string> {
-    const { data: { session } } = await this.supabase.auth.getSession();
+    const { data: { session }, error } = await this.supabase.auth.getSession();
     if (session?.user) return session.user.id;
+    // An expired token that could not be renewed offline leaves no session
+    // either, and that is a connection problem, not a sign-out.
+    if (isAuthRetryableFetchError(error)) throw error;
 
     const { data: { user } } = await this.supabase.auth.getUser();
-    if (!user) throw new Error('Not authenticated');
+    if (!user) throw new Error(NOT_SIGNED_IN);
     return user.id;
   }
 

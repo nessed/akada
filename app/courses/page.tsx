@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import HourStrokes from '@/components/HourStrokes';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import { useCourses, useSessions, useTasks } from '@/lib/data-hooks';
@@ -65,7 +65,7 @@ export default function CoursesPage() {
   if (coursesLoading || sessionsLoading || tasksLoading) {
     return (
       <PageShell wide>
-        <LoadingIndicator label="Reading your courses" />
+        <PageLoading label="Reading your courses" />
       </PageShell>
     );
   }

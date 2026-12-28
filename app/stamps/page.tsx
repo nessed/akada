@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTerm } from '@/lib/use-term';
 import Link from 'next/link';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import HandNote from '@/components/notebook/HandNote';
 import Stamp from '@/components/notebook/Stamp';
 import CoursePageRow from '@/components/progression/CoursePage';
@@ -80,17 +80,18 @@ export default function RecordPage() {
   if (isLoading || !progression) {
     return (
       <PageShell wide>
-        <LoadingIndicator compact label="Reading your term" className="mb-6" />
-        {/* The shape of the page being set, not a grid of grey boxes. */}
-        <div className="opacity-30" aria-hidden>
-          <div className="mb-3 h-2 w-24 rounded-full bg-line" />
-          <div className="mb-8 h-8 w-[38%] rounded-full bg-line" />
-          <div className="mb-[var(--density-gap)] h-10 border-y border-line" />
-          <div className="grid gap-[var(--density-gap)] lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="deckle h-[260px] border border-line bg-paper" />
-            <div className="deckle h-[260px] border border-line bg-paper" />
+        <PageLoading compact label="Loading your record" className="mb-6">
+          {/* The shape of the page being set, not a grid of grey boxes. */}
+          <div className="opacity-30" aria-hidden>
+            <div className="mb-3 h-2 w-24 rounded-full bg-line" />
+            <div className="mb-8 h-8 w-[38%] rounded-full bg-line" />
+            <div className="mb-[var(--density-gap)] h-10 border-y border-line" />
+            <div className="grid gap-[var(--density-gap)] lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="deckle h-[260px] border border-line bg-paper" />
+              <div className="deckle h-[260px] border border-line bg-paper" />
+            </div>
           </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }

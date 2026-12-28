@@ -22,6 +22,9 @@ import type {
 } from './types';
 import type { LiveSittingSnapshot } from '../live-sitting';
 
+/** The message on the error every read gives when nobody is signed in. */
+export const NOT_SIGNED_IN = 'Not authenticated';
+
 export interface DataProvider {
   // Courses, always scoped to the active semester. Use getCoursesForSemester
   // to read a past (non-active) semester's courses for the read-only archive

@@ -3622,6 +3622,11 @@ met, and never again:
   logged. Better still is a thing that needs no note at all: the recall card
   explains itself by asking its question in full, so it has none. Nothing to close, nothing to reset, and a returning reader who has
   already done the thing never sees it.
+- **An empty screen is only drawn once the empty answer has arrived.** A read
+  that has not come back, or has failed, is never shown as "nothing here"
+  (`isLoading` in `lib/data-hooks.ts`). While it loads the screen has its one
+  serif loading line; when it fails it says "Your planner did not load." and
+  why, with **Try again** (`components/PageLoading.tsx`).
 - **`FirstNote`** (`components/FirstNote.tsx`) is how it is set: the serif in
   italic, 13.5px, `ink-soft`, a 2px `line-strong` rule down its left edge.
   It is the one place the app writes a paragraph on a working screen, so it

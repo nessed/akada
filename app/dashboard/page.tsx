@@ -25,6 +25,7 @@ import { UpNext, UpNextQuiet } from '@/components/today/UpNext';
 import DatePicker from '@/components/DatePicker';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import HandCheck from '@/components/notebook/HandCheck';
 import { useNotice } from '@/components/Notice';
@@ -62,6 +63,7 @@ import {
 import { useTimerState } from '@/lib/timer-context';
 import WeeklyGoalSlider from '@/components/WeeklyGoalSlider';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
@@ -148,7 +150,7 @@ function DashboardPageContent() {
 
   // Onboarding gate / auth redirect, fires once SWR has resolved the flag.
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -566,23 +568,24 @@ function DashboardPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Loading your planner" className="mb-6" />
-        <div className="animate-pulse opacity-40" aria-hidden>
-          <div className="flex items-start justify-between mb-8">
-            <div>
-              <div className="h-3 w-16 bg-line rounded mb-2.5" />
-              <div className="h-8 w-32 bg-line rounded mb-3" />
-              <div className="h-4 w-48 bg-line rounded" />
+        <PageLoading compact label="Loading your planner" className="mb-6">
+          <div className="animate-pulse opacity-40" aria-hidden>
+            <div className="flex items-start justify-between mb-8">
+              <div>
+                <div className="h-3 w-16 bg-line rounded mb-2.5" />
+                <div className="h-8 w-32 bg-line rounded mb-3" />
+                <div className="h-4 w-48 bg-line rounded" />
+              </div>
+              <div className="h-10 w-10 bg-line rounded-full" />
             </div>
-            <div className="h-10 w-10 bg-line rounded-full" />
+            <div className="h-24 bg-paper border border-line rounded-[14px] mb-8" />
+            <div className="flex flex-col gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="h-32 bg-paper border border-line rounded-[14px]" />
+              ))}
+            </div>
           </div>
-          <div className="h-24 bg-paper border border-line rounded-[14px] mb-8" />
-          <div className="flex flex-col gap-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="h-32 bg-paper border border-line rounded-[14px]" />
-            ))}
-          </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }
