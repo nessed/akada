@@ -20,12 +20,8 @@ export type HeadingFont = 'cormorant' | 'fraunces' | 'lora' | 'merriweather';
 export type Density = 'cozy' | 'comfy' | 'compact';
 export type PrimaryAccent = 'classic' | 'green';
 /**
- * What the timer draws as a sitting goes on: the fan (lib/fan.ts), the
- * jellyfish (lib/jelly.ts), the deep (lib/ocean), where the jellyfish
- * sinks through a generated ocean that fills with animals as the reader
- * sits, or the wood (lib/wood), where the fan stands in a land that ages
- * from meadow to old growth as the reader sits. All of them grow on the
- * same progress, answer the same hand and close the same way on a pause.
+ * The drawings StudyFan can make. The timer only uses 'ocean', the deep
+ * (lib/ocean); the others are for the landing page and the retired wood.
  */
 export type TimerDrawing = 'tree' | 'jelly' | 'ocean' | 'wood';
 
@@ -64,8 +60,6 @@ export interface Preferences {
   longBreakMinutes: number;
   /** With rounds on, whether the next block runs on its own once a break is up. */
   autoStartBlocks: boolean;
-  /** The fan, the jellyfish, the deep or the wood. See `TimerDrawing`. */
-  timerDrawing: TimerDrawing;
   hideWeekends: boolean;
   /**
    * Whether a goal met or a milestone crossed is marked with a stamp, paper
@@ -107,7 +101,6 @@ const DEFAULTS: Preferences = {
   roundsPerSet: 4,
   longBreakMinutes: 15,
   autoStartBlocks: false,
-  timerDrawing: 'tree',
   hideWeekends: false,
   celebrations: true,
   darkMode: true,
@@ -125,7 +118,6 @@ const PRIMARY_ACCENT_VALUES: PrimaryAccent[] = ['classic', 'green'];
 const BREAK_MINUTE_VALUES = [0, 5, 10, 15];
 const ROUND_COUNT_VALUES: readonly number[] = ROUND_COUNTS;
 const LONG_BREAK_VALUES: readonly number[] = LONG_BREAK_LENGTHS;
-const TIMER_DRAWING_VALUES: TimerDrawing[] = ['tree', 'jelly', 'ocean', 'wood'];
 
 function sanitizePreferences(value: unknown): Preferences {
   const parsed = value && typeof value === 'object' ? (value as Partial<Preferences>) : {};
@@ -167,9 +159,6 @@ function sanitizePreferences(value: unknown): Preferences {
       : DEFAULTS.longBreakMinutes,
     autoStartBlocks:
       typeof parsed.autoStartBlocks === 'boolean' ? parsed.autoStartBlocks : DEFAULTS.autoStartBlocks,
-    timerDrawing: TIMER_DRAWING_VALUES.includes(parsed.timerDrawing as TimerDrawing)
-      ? (parsed.timerDrawing as TimerDrawing)
-      : DEFAULTS.timerDrawing,
     darkMode: paperTone === 'night',
     dayEndingHour:
       typeof parsed.dayEndingHour === 'number' && parsed.dayEndingHour >= 0 && parsed.dayEndingHour <= DAY_ENDING_HOUR_MAX

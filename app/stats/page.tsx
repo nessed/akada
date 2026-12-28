@@ -106,10 +106,9 @@ export default function StatsPage() {
   const [prefs] = usePreferences();
   const [deletedSession, setDeletedSession] = useState<Session | null>(null);
   /* A past sitting's picture, painted again from its record. Only for a
-     reader whose timer draws the deep, and only for a sitting that kept its
-     stretches and was ended by the reader: the same rule as the recap. */
+     sitting that kept its stretches and was ended by the reader: the same
+     rule as the recap. */
   const [pictureOf, setPictureOf] = useState<{ session: Session; color: string } | null>(null);
-  const pictures = prefs.timerDrawing === 'ocean';
   const undoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -650,7 +649,7 @@ export default function StatsPage() {
                       course={entry.course}
                       onDelete={deleteSession}
                       onPicture={
-                        pictures && entry.session.segments?.length && !entry.session.recovery
+                        entry.session.segments?.length && !entry.session.recovery
                           ? () =>
                               setPictureOf({
                                 session: entry.session,
