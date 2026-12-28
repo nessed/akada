@@ -9,6 +9,7 @@ import { deletedUndo, finishedUndo, skippedUndo, useUndo } from '@/components/Un
 import SelectField from '@/components/SelectField';
 import HandCheck from '@/components/notebook/HandCheck';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
+import { clearTaskDraft, loadTaskDraft, saveTaskDraft } from '@/lib/task-draft';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
 import Stamp from '@/components/notebook/Stamp';
@@ -125,6 +126,25 @@ function TasksPageContent() {
   const editKind = useKindDraft();
   const draftKind = useKindDraft();
   const resetDraftKind = draftKind.reset;
+
+  /** The new task form as it opens: what was last typed and never added, or blank. */
+  const fillDraft = useCallback((due: string) => {
+    const kept = loadTaskDraft();
+    setDraftTitle(kept?.title ?? '');
+    setDraftDue(due || kept?.due || '');
+    resetDraftKind(kept ? { kind: kept.kind ?? undefined, pagesTyped: kept.pages, weightTyped: kept.weight } : undefined);
+  }, [resetDraftKind]);
+
+  useEffect(() => {
+    if (!addingFor) return;
+    saveTaskDraft({
+      title: draftTitle,
+      due: draftDue,
+      kind: draftKind.chosen,
+      pages: draftKind.pages,
+      weight: draftKind.weight,
+    });
+  }, [addingFor, draftTitle, draftDue, draftKind.chosen, draftKind.pages, draftKind.weight]);
   const handledTaskIntent = useRef(false);
 
   /* The keydown listener is bound once, so it reads what it needs through
@@ -149,8 +169,7 @@ function TasksPageContent() {
         event.preventDefault();
         setAddingAt(null);
         setAddingFor(courses[0].id);
-        setDraftTitle('');
-        resetDraftKind();
+        fillDraft('');
       }
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -189,7 +208,7 @@ function TasksPageContent() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [courses, resetDraftKind, sortModes]);
+  }, [courses, fillDraft, sortModes]);
 
   useEffect(() => {
     if (isSignedOut(onboardingError)) {
@@ -219,17 +238,13 @@ function TasksPageContent() {
       setCourseFilter(courseId);
       if (searchParams.get('newTask') === '1') {
         setAddingFor(courseId);
-        setDraftTitle('');
-        resetDraftKind();
-        setDraftDue('');
+        fillDraft('');
       }
     } else if (searchParams.get('newTask') === '1') {
       // No course named, as from setup's "add them yourself": the form opens
       // on the first course and the list stays unfiltered.
       setAddingFor(courses[0].id);
-      setDraftTitle('');
-      resetDraftKind();
-      setDraftDue('');
+      fillDraft('');
     }
 
     const wanted = searchParams.get('filter');
@@ -240,7 +255,7 @@ function TasksPageContent() {
       const task = tasks.find((t) => t.id === taskId);
       if (task) setViewingTask(task);
     }
-  }, [courses, coursesLoading, resetDraftKind, searchParams, tasks, tasksLoading]);
+  }, [courses, coursesLoading, fillDraft, searchParams, tasks, tasksLoading]);
 
   const loading =
     onboardingLoading || onboarded === false || coursesLoading || tasksLoading;
@@ -687,7 +702,9 @@ function TasksPageContent() {
   async function commitDraft(courseId: string) {
     const title = cleanTaskTitle(draftTitle);
     if (!title) {
-      setAddingFor(null);
+      // Enter on an untouched form puts it away. One with a date or a share
+      // of the grade on it stays, waiting for its title.
+      if (!draftDue && !draftKind.weight && !draftKind.pages) setAddingFor(null);
       return;
     }
     if (savingTask) return;
@@ -700,6 +717,7 @@ function TasksPageContent() {
         priority: 'normal',
         ...draftKind.fields(title),
       });
+      clearTaskDraft();
       draftKind.reset();
       setDraftTitle('');
       setDraftDue('');
@@ -715,9 +733,7 @@ function TasksPageContent() {
   function openDraft(courseId: string, due = '', at: string | null = null) {
     setAddingAt(at);
     setAddingFor(courseId);
-    setDraftTitle('');
-    setDraftDue(due);
-    draftKind.reset();
+    fillDraft(due);
   }
 
   /** A form that opens past the foot of a small screen comes up to be seen. */
@@ -773,14 +789,17 @@ function TasksPageContent() {
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setAddingFor(null)}
+              onClick={() => {
+                clearTaskDraft();
+                setAddingFor(null);
+              }}
               className="h-9 rounded-[10px] bg-transparent px-3 text-[13px] text-muted hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="button"
-              disabled={savingTask}
+              disabled={!draftTitle.trim() || savingTask}
               onClick={() => commitDraft(courseId)}
               className="h-9 rounded-[10px] bg-primary px-4 text-[13px] font-medium text-primary-contrast disabled:opacity-40"
             >

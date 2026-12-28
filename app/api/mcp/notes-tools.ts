@@ -17,7 +17,7 @@ import {
 
 /**
  * The notes tools. An assistant with the connector writes a study note
- * straight onto the student's Notes shelf in Markd's format, and reads one
+ * straight onto the student's Study tab in Markd's format, and reads one
  * back to quiz them on it. Kept out of route.ts, which only registers them.
  */
 
@@ -105,7 +105,7 @@ async function loadNote(tool: string, token: AuthenticatedToken, supabase: McpSu
     .eq('user_id', token.userId)
     .maybeSingle();
   if (error) return { ok: false as const, error: queryFailed(tool, 'note read', error, 'Akada could not read that note.') };
-  if (!data) return { ok: false as const, error: toolError('That note is not on the student’s Notes shelf. Find it again with list_notes and use the id it returns.') };
+  if (!data) return { ok: false as const, error: toolError('That note is not on the student’s Study tab. Find it again with list_notes and use the id it returns.') };
   return { ok: true as const, row: data as NoteRow };
 }
 
@@ -177,7 +177,7 @@ export async function saveNoteTool(
     const note = summary(data as NoteRow, course);
     return result({
       note,
-      message: `Saved “${note.title}” to the student’s Notes${course ? ` under ${course.code}` : ''}.${note.url ? ` Open it at ${note.url}` : ''}`,
+      message: `Saved “${note.title}” to the student’s Study tab${course ? ` under ${course.code}` : ''}.${note.url ? ` Open it at ${note.url}` : ''}`,
     });
   } catch (cause) {
     return toolCrashed('save_note', cause);
@@ -286,7 +286,7 @@ export async function updateNoteTool(
       .select('*')
       .maybeSingle();
     if (error) return queryFailed('update_note', 'note update', error, 'Akada could not change that note.');
-    if (!data) return toolError('That note is not on the student’s Notes shelf.');
+    if (!data) return toolError('That note is not on the student’s Study tab.');
     const saved = data as NoteRow;
     if (!course && saved.course_id) course = (await loadCourses(supabase, token.userId, [saved.course_id])).get(saved.course_id);
     return result({ note: summary(saved, course), message: `Updated “${saved.title}”.` });
@@ -297,7 +297,7 @@ export async function updateNoteTool(
 
 /* ── Registration ───────────────────────────────────────────────────── */
 
-const SAVE_NOTE_DESCRIPTION = `Save a new study note to the student’s Notes in Akada and return its link. For notes, summaries, study guides and cheat sheets the student wants kept. Markdown, laid out like this:
+const SAVE_NOTE_DESCRIPTION = `Save a new study note to the student’s Study tab in Akada and return its link. For notes, summaries, study guides and cheat sheets the student wants kept. Markdown, laid out like this:
 - "# Title", then one line of context (course, chapter, source).
 - Numbered sections: "## 1. Name". Short paragraphs, **bold** for a key term the first time, ==highlight== for the one line that matters most in a section.
 - LaTeX for math: $inline$, $$display$$.

@@ -185,6 +185,8 @@ export interface UpNextQuiet {
   nextDue: string | null;
   /** Open exams, and whether one falls before `nextDue`: never offered as work, always said. */
   exams: number;
+  /** The one open exam and its course, when there is exactly one: the heading names it. */
+  onlyExam: { task: Task; course: Course } | null;
   examFirst: boolean;
   setAside: number;
 }
@@ -850,6 +852,7 @@ function readQuiet(a: {
     }
   }
 
+  const examCourse = exams.length === 1 ? sorted.find((c) => c.id === exams[0].courseId) : undefined;
   return {
     course,
     why,
@@ -859,6 +862,7 @@ function readQuiet(a: {
     next,
     nextDue,
     exams: exams.length,
+    onlyExam: examCourse ? { task: exams[0], course: examCourse } : null,
     examFirst: nextDue !== null && exams.some((t) => t.dueDate && t.dueDate < nextDue),
     setAside: a.setAside,
   };

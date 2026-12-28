@@ -286,9 +286,13 @@ Things a phone reader meets that a desktop one does not:
 - **New task names its course.** The sheet on Today opens on the first course
   and, with more than one, shows the term's courses as a row of chips to move
   it, the same chips as the Tasks filter.
+- **New task keeps what was typed.** Back, a refresh or a tap on the scrim
+  leaves the words in this tab (`lib/task-draft.ts`), and the next New task
+  opens with them. Adding it or Cancel is what clears them. Enter on a form
+  with a date or a share but no title leaves it open.
 - **New task says what it is.** Every way to write a task down (the sheet on
   Today, New task on Tasks, the "add for Friday" lines in its bands, and the
-  Edit sheet) carries the same **Task / Reading / Exam** control
+  Edit sheet) carries the same **Task / Reading / Exam or quiz** control
   (`components/tasks/KindFields.tsx`), so the forms cannot drift. Reading
   brings up a pages field (`pp`), Task or Exam a weight (`%` of the grade,
   optional). The kind follows the title until it is picked by hand: a title
@@ -396,7 +400,7 @@ The page is separated by its own ruling instead, the way a ruled pad is:
     when it is due, joined by a middle dot, either half left out when it has
     nothing to say. "for Midterm I · due Thursday", "you were on this
     yesterday · 2 days overdue" with the overdue half in `warn`, "next on the
-    POL list", "no date". A task marked high says nothing here: when every task
+    POL 330 list", "no date". A task marked high says nothing here: when every task
     was high the tag was on every line and told no one anything. It sits under
     the title and never over it, so it is a standfirst and
     not a kicker, and it is the one place the date is said: there is no Due
@@ -652,7 +656,7 @@ them in different orders), and a saved order always holds within its course.
   things, and then in the student's order. Work that already outranks the
   lift (due tomorrow, say) stays where it is, since it is already the
   course's session tonight. With nothing on the list that leads up to it,
-  the course itself is up: **Before Midterm I**, "nothing on the MATH list
+  the course itself is up: **Before Midterm I**, "nothing on the MATH 101 list
   leads up to it", and **Add a task for it**. Only while that is true: work
   that leads up to it and was set aside today still does, so the course is
   not offered in its place.
@@ -724,9 +728,9 @@ makes it that course:
 
 | When | Heading | Buttons |
 |---|---|---|
-| Everything up for today is set aside | "You set everything aside for today." with "It comes back tomorrow." | **Start MATH 45 min**, **Bring it back** |
-| All the open work, exams aside, is dated past three weeks | "No work is due before 29 Oct.", or "Apart from exams, no work is due before 29 Oct." when one falls first | **Start MATH 45 min**, **Add a task** |
-| No work is open | "No work is open on the list.", or "Only an exam is open on the list." when one is | **Start MATH 45 min**, **Add a task** |
+| Everything up for today is set aside | "You set everything aside for today." with "It comes back tomorrow." | **Start MATH 101, 45 min**, **Bring it back** |
+| All the open work, exams aside, is dated past three weeks | "No work is due before 29 Oct.", or "Apart from exams, no work is due before 29 Oct." when one falls first | **Start MATH 101, 45 min**, **Add a task** |
+| No work is open | "No work is open on the list.", or "Only ECON 100 Midterm is open on the list." when one exam is, named with its course because the course offered is often another | **Start MATH 101, 45 min**, **Add a task** |
 
 An exam row is never the thing to do, but it is on the list, and its course
 says "1 open" under the fold. So a heading that leaves exams out says so. Set aside is what was up today and not everything
@@ -2721,7 +2725,7 @@ same list as the notes, dated by its last sitting or marking (or its arrival),
 and until it is taken it stands over the notes (see The shelf). The line over the title counts them and says how many are to take or not marked yet. Each is a shelf row
 like a note's: the course stripe, the title, a sans sub-line opening with
 "quiz" (then course, task, question count, when), the last sitting's strokes in sage and peach, and the
-last mark in mono where a note has its minutes, or *not taken*, or *to mark* while written answers wait. Before any quiz arrives, **Quizzes** under the list stands with one line, "No quizzes yet. Ask Claude to make one.", since nothing in the
+last mark in mono where a note has its minutes, or *take it*, or *to mark* while written answers wait. Before any quiz arrives, **Quizzes** under the list stands with one line, "No quizzes yet. Ask Claude to make one.", since nothing in the
 app makes one (on an empty shelf it sits under the ways to start a note).
 
 Taken (`/notes/quiz?q=…`), a quiz is a paper at a 720px measure: numbered
@@ -2790,6 +2794,10 @@ by itself, and the result says "1 weak point fixed" with an undo
 (`clearedWeakPoints` in `lib/quiz/format.ts`). A wrong or blank answer leaves
 it open, a question flagged unclear says nothing, and a written answer waits
 for Claude.
+
+A marked quiz with something wrong on it offers **Go over what I missed**, which
+opens the Claude sheet with that message (`missedPrompt`), and a link to the
+course's open weak points when it has any.
 
 Today carries **Weak points** too, with no exam date needed: two courses, one
 with an exam inside a week first and named with its days, then the course with
@@ -2947,8 +2955,9 @@ stored. Nothing on it counts up, grows or pulses.
   is marked, the next weighted piece, and what is still to come, one band a
   course. A grade really is a percentage, so this is the one place a band is
   drawn.
-- **Sessions**, one dated list, newest first, each under the day it was
-  studied: the course's spine and name, the note, a practice paper's score, the length, the
+- **Sessions**, one dated list, newest first, each named by the task it was
+  spent on (or by the course when it was on none), under the day it was
+  studied: the course's spine and code, the note, a practice paper's score, the length, the
   picture and delete (with Undo). Twelve or so, whole days only, then **Show
   earlier sessions**. Tasks added and finished are on Tasks, not here.
 
@@ -3088,7 +3097,10 @@ private, how to undo it) are folded under those; the permission page says them a
 **Open Claude** and lands on Claude's own form with Akada filled in. What to do
 when it goes wrong, with the name and address as `CopyField`s, is `ConnectHelp`,
 closed until asked for. Only button names that can be supported are written:
-they are `CONNECT_PRESSES` in `lib/claude-page.ts`. When Akada is listed in
+they are `CONNECT_PRESSES` in `lib/claude-page.ts`, one to a line, and the first
+two carry what the page around the button says ("Add custom connector",
+"Unverified"), because that is where a student alone stopped. One line in Roman
+Urdu over the warning says it is normal. When Akada is listed in
 Claude's directory, `DIRECTORY_SLUG` there is the one thing to set: the button
 goes to the listing, the warning goes, and the presses change.
 
@@ -3105,7 +3117,7 @@ faces and shows one at a time, each with one filled button:
 
 - **Step 1 of 2, only once** ("Let Claude into your Akada"): the brief above,
   with **Open Claude** pinned under it. There is no message and nothing to copy
-  here. At 390x844 the whole brief fits above the button; on a smaller phone it
+  here. On a phone the brief
   scrolls and the button stays. Under the button, "It didn't work" opens the
   help and "I've already done this" goes on. Once Claude has been opened the
   filled button is **I allowed it, go to step 2**, because two students came
@@ -3115,7 +3127,8 @@ faces and shows one at a time, each with one filled button:
   the way back to step 1. An outline adds where to check the dates and accept
   the grading. The status line says copied, never sent. When the tasks arrive
   while the reader is away, the sheet says so instead ("15 things added to
-  ECON 100") with **See them**, which goes to the course.
+  ECON 100") with **See them**, which goes to the course. A quiz message does
+  the same: "Your quiz is here", its title, and **Take it**.
 
 An account that has let Claude in opens on step 2. One that does it while the
 sheet is open is moved there when the reader comes back. Which it is comes off

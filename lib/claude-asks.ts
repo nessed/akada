@@ -11,6 +11,7 @@ import type { WeakPoint } from '@/lib/data/types';
  */
 
 const OUTLINE_LEAD = 'Put everything from';
+const QUIZ_LEAD = 'Quiz me';
 
 /**
  * One course outline, into Akada: the deadlines and the grading together.
@@ -36,6 +37,16 @@ export function isOutlinePrompt(prompt: string): boolean {
   return prompt.startsWith(OUTLINE_LEAD);
 }
 
+/** Whether a message asks for a quiz, so the sheet can watch for it to land. */
+export function isQuizPrompt(prompt: string): boolean {
+  return prompt.startsWith(QUIZ_LEAD);
+}
+
+/** After a quiz with wrong answers: go over them, and keep them as weak points. */
+export function missedPrompt(quizTitle: string): string {
+  return `Look at my last try at the quiz "${quizTitle}" in Akada. Go over the ones I got wrong with me, one at a time, and save what I mixed up as weak points in Akada.`;
+}
+
 /** A study note on something, written onto the Study shelf. */
 export function notePrompt(courseCode: string | null): string {
   const where = courseCode ? ` under ${courseCode}` : '';
@@ -49,7 +60,7 @@ Keep every number, name and page reference. Put a few "check yourself" questions
 /** A quiz on something, sent to the quiz shelf. */
 export function quizPrompt(courseCode: string | null): string {
   const where = courseCode ? ` for ${courseCode}` : '';
-  return `Quiz me${where} in Akada.
+  return `${QUIZ_LEAD}${where} in Akada.
 
 Ask me what it should cover first, or use my weak points and notes in Akada if I say so. Then make ten questions and send them to Akada as a quiz, so I can take it there. Don't show me the answers here.`;
 }
@@ -68,7 +79,7 @@ export function weakPointsPrompt(
     const where = [p.section && `section ${p.section}`, p.pageRef].filter(Boolean).join(', ');
     return `${i + 1}. ${p.summary}${where ? ` (${where})` : ''}`;
   });
-  return `Quiz me on my weak points in ${courseCode}, from Akada:
+  return `${QUIZ_LEAD} on my weak points in ${courseCode}, from Akada:
 
 ${lines.join('\n')}
 

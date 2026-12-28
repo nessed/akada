@@ -157,7 +157,7 @@ export default function Editor({ draft, onChange, isNew, title, onSave, onCancel
             value={draft}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={'# Your note title\n\nPaste your study notes here.\n\n> [!DEF] **Term:** what it means.'}
+            placeholder={'# Your note title\n\nWrite or paste your notes here.'}
             spellCheck
             aria-label="Markdown"
           />

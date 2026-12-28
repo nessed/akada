@@ -20,7 +20,7 @@ import {
 /**
  * The quiz tools. An assistant that has the student's book or notes in front
  * of it writes a multiple-choice quiz in the text format QUIZ_FORMAT_RULES
- * sets, sends it here, and it lands on the Notes screen filed under the
+ * sets, sends it here, and it lands on the Study screen filed under the
  * course, and the task or note it tests. The student takes it in Akada; the
  * marks come back through get_quiz. Kept out of route.ts, which only
  * registers them.
@@ -178,7 +178,7 @@ export async function sendQuizTool(
     if (note_id) {
       const { data, error } = await supabase.from('notes').select('id, course_id').eq('id', note_id).eq('user_id', token.userId).maybeSingle();
       if (error) return queryFailed('send_quiz', 'note lookup', error, 'Akada could not look up that note.');
-      if (!data) return toolError('That note is not on the student’s Notes shelf. Find it with list_notes and use the id it returns.');
+      if (!data) return toolError('That note is not on the student’s Study tab. Find it with list_notes and use the id it returns.');
       courseId = courseId ?? data.course_id ?? null;
     }
     if (courseId) {
@@ -219,7 +219,7 @@ export async function sendQuizTool(
     const out = summary(row, await refsFor(supabase, token.userId, [row]));
     return result({
       quiz: out,
-      message: `Sent “${out.title}”, ${out.questions} questions, to the student’s Notes${out.course?.code ? ` under ${out.course.code}` : ''}${out.timer_minutes ? `, timed at ${out.timer_minutes} min` : ''}. They take it in Akada${out.url ? ` at ${out.url}` : ''}; call get_quiz afterwards to see how they did.`,
+      message: `Sent “${out.title}”, ${out.questions} questions, to the student’s Study tab${out.course?.code ? ` under ${out.course.code}` : ''}${out.timer_minutes ? `, timed at ${out.timer_minutes} min` : ''}. They take it in Akada${out.url ? ` at ${out.url}` : ''}; call get_quiz afterwards to see how they did.`,
     });
   } catch (cause) {
     return toolCrashed('send_quiz', cause);

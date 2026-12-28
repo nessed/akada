@@ -43,9 +43,8 @@ function daysAhead(iso: string, today: string): number {
 
 /**
  * The first word of a course code, the way a student says it out loud:
- * "MATH 101" is MATH. Used inside a clause, where the full code reads like a
- * form field ("nothing on the MATH 101 list"). The full code stays on the
- * course line and in the quiet copy, where it names the course on its own.
+ * "MATH 101" is MATH. For telling a title that opens with its course, never
+ * for naming one on screen: a student with ECON 100 and ECON 230 has two ECONs.
  */
 export function shortCode(code: string): string {
   return code.trim().split(/\s+/)[0] ?? '';
@@ -112,12 +111,12 @@ export function dayWord(iso: string, today: string): string {
  * - Then the top of a list with no dates on it.
  */
 function whyClause(c: UpNextCandidate): string | null {
-  if (!c.task) return `nothing on the ${shortCode(c.course.code)} list leads up to it`;
+  if (!c.task) return `nothing on the ${c.course.code} list leads up to it`;
   if (c.lifted && c.piece) return `for ${examName(c.piece, c.course)}`;
   if (c.carry === 'today') return 'you were on this earlier today';
   if (c.carry === 'yesterday') return 'you were on this yesterday';
   if (c.piece) return `for ${examName(c.piece, c.course)}`;
-  if (c.tier === 'list') return `next on the ${shortCode(c.course.code)} list`;
+  if (c.tier === 'list') return `next on the ${c.course.code} list`;
   return null;
 }
 
@@ -212,6 +211,10 @@ function quietHeading(q: UpNextQuiet, today: string): string {
     return q.examFirst ? `Apart from exams, no work is due before ${day}.` : `No work is due before ${day}.`;
   }
   if (q.exams === 0) return 'No work is open on the list.';
+  // Named with its course: the course under this heading is often another one.
+  if (q.onlyExam) {
+    return `Only ${q.onlyExam.course.code} ${examName(q.onlyExam.task, q.onlyExam.course)} is open on the list.`;
+  }
   return q.exams === 1 ? 'Only an exam is open on the list.' : 'Only exams are open on the list.';
 }
 

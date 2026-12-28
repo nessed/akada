@@ -670,9 +670,11 @@ export default function GradeStanding({
         );
       })}
 
-      {standing.unmarked > 0 && (
+      {(standing.unmarked > 0 || standing.total < 99.5) && (
         <p className="m-0 mt-3 text-[13px] leading-[1.5] text-muted">
-          {round(standing.unmarked)}% of the grade is still to come.
+          {standing.total < 99.5
+            ? `This adds up to ${round(standing.total)}% of the grade. Press Edit to add the other ${round(100 - standing.total)}%.`
+            : `${round(standing.unmarked)}% of the grade is still to come.`}
         </p>
       )}
 

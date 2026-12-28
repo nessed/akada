@@ -33,6 +33,9 @@ export function ConnectBrief() {
 
       {!DIRECTORY_SLUG && (
         <div className="my-3.5 border-l-2 border-line-strong pl-3.5">
+          <p lang="ur-Latn" className="!mb-1 !mt-0 font-serif text-[16px] italic leading-[1.4] text-ink">
+            Claude warning dikhayega. Ghabrao nahi, yeh normal hai.
+          </p>
           <p className="!m-0 font-serif text-[15px] leading-[1.45] text-ink">
             <strong className="font-semibold">Claude will show a warning, maybe two. That is expected.</strong>
           </p>
@@ -51,14 +54,19 @@ export function ConnectBrief() {
       <p className="eyebrow !mb-1.5 !mt-3.5 !font-sans !text-[12px] !leading-[1.5] !text-ink-soft">
         Then press these, in order
       </p>
-      <ol className="!m-0 flex list-none flex-wrap gap-x-4 gap-y-1 !p-0">
-        {CONNECT_PRESSES.map((press, i) => (
+      <ol className="!m-0 flex list-none flex-col gap-y-1.5 !p-0">
+        {CONNECT_PRESSES.map(({ press, seen }, i) => (
           <li
             key={press}
             className="!m-0 flex items-baseline gap-1.5 !font-sans !text-[14px] font-medium !leading-[1.5] !text-ink"
           >
             <span aria-hidden className="font-mono text-[12px] font-normal text-muted">{i + 1}</span>
-            {press}
+            <span>
+              {press}
+              {seen && (
+                <span className="block font-serif text-[14px] font-normal leading-[1.45] text-ink-soft">{seen}</span>
+              )}
+            </span>
           </li>
         ))}
       </ol>

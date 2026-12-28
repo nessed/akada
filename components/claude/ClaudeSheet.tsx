@@ -5,9 +5,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { ConnectBrief, ConnectHelp, OpenClaudeLink } from '@/components/claude/ConnectSteps';
 import { useLeaving } from '@/components/Leaving';
 import LoadingIndicator from '@/components/LoadingIndicator';
-import { isOutlinePrompt } from '@/lib/claude-asks';
+import { isOutlinePrompt, isQuizPrompt } from '@/lib/claude-asks';
 import { ADD_TO_CLAUDE_URL, CLAUDE_NEW_CHAT } from '@/lib/claude-page';
-import { useCourses, useTasks } from '@/lib/data-hooks';
+import { useCourses, useQuizzes, useTasks } from '@/lib/data-hooks';
 import { useClaudeConnected } from '@/lib/use-claude-connected';
 
 /**
@@ -151,6 +151,7 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
   if (!view) return null;
 
   const outline = isOutlinePrompt(view.prompt);
+  const quiz = isQuizPrompt(view.prompt);
 
   /* The clipboard write has to start in the click's own task or Safari treats
      it as untrusted, so nothing is awaited before it. Claude is opened after
@@ -181,7 +182,9 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
   const title =
     step !== 'send'
       ? 'Let Claude into your Akada'
-      : landed
+      : landed && 'quizId' in landed
+        ? 'Your quiz is here'
+        : landed
         ? `${landed.count} ${landed.count === 1 ? 'thing' : 'things'} added${landed.code ? ` to ${landed.code}` : ''}`
         : !outline
           ? view.does
@@ -277,8 +280,22 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
         )}
 
         {step === 'send' && outline && copied && <WatchOutline onArrive={setArrived} />}
+        {step === 'send' && quiz && copied && <WatchQuiz onArrive={setArrived} />}
 
-        {landed && (
+        {landed && 'quizId' in landed && (
+          <>
+            <p className="m-0 font-serif text-[15px] leading-[1.5] text-ink-soft">{landed.title}</p>
+            <Link
+              href={`/notes/quiz?q=${encodeURIComponent(landed.quizId)}`}
+              onClick={onClose}
+              className="mt-5 flex min-h-[48px] items-center justify-center rounded-[10px] bg-primary px-6 text-[15px] font-medium text-primary-contrast"
+            >
+              Take it
+            </Link>
+          </>
+        )}
+
+        {landed && !('quizId' in landed) && (
           <>
             <p className="m-0 font-serif text-[15px] leading-[1.5] text-ink-soft">
               Check the dates against your outline. If the course page shows how the course is graded,
@@ -397,7 +414,14 @@ function ClaudeSheet({ request, onClose }: { request: ClaudeAsk | null; onClose:
   );
 }
 
-interface Arrival {
+type Arrival = OutlineArrival | QuizArrival;
+
+interface QuizArrival {
+  quizId: string;
+  title: string;
+}
+
+interface OutlineArrival {
   count: number;
   /** The course, when everything went into one. */
   courseId: string | null;
@@ -426,6 +450,31 @@ function WatchOutline({ onArrive }: { onArrive: (arrival: Arrival) => void }) {
     const only = ids.size === 1 ? courses.find((course) => ids.has(course.id)) : undefined;
     onArrive({ count: fresh.length, courseId: only?.id ?? null, code: only?.code ?? null });
   }, [courses, isLoading, onArrive, tasks]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void revalidate();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [revalidate]);
+
+  return null;
+}
+
+/** The same for a quiz: up until the one Claude was asked for is on the shelf. */
+function WatchQuiz({ onArrive }: { onArrive: (arrival: Arrival) => void }) {
+  const { quizzes, loaded, revalidate } = useQuizzes();
+  const before = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (!before.current) {
+      before.current = new Set(quizzes.map((q) => q.id));
+      return;
+    }
+    const fresh = quizzes.find((q) => !before.current?.has(q.id));
+    if (fresh) onArrive({ quizId: fresh.id, title: fresh.title });
+  }, [loaded, onArrive, quizzes]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {

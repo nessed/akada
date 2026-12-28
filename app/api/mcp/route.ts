@@ -514,7 +514,7 @@ const CreateTasksInput = z.object({
   })).min(1).max(MAX_TASKS_PER_CREATE),
 });
 
-const CREATE_TASKS_DESCRIPTION = 'Add tasks, readings and exams to one course. Dates, weights and page counts are the ones the student or their outline states; anything not stated is left out, not estimated. `kind` matters: Akada counts down to exams and times readings by `pages`. `subtasks` are the steps of one piece of work. A task with the same title and date as one already there is skipped, finished or not, and `already_done` lists the finished ones; the same title on another date is a new task. Finished work that is already on the list is ticked with complete_tasks instead.';
+const CREATE_TASKS_DESCRIPTION = 'Add tasks, readings and exams to one course. Dates, weights and page counts are the ones the student or their outline states; anything not stated is left out, not estimated. `kind` matters: Akada counts down to exams and times readings by `pages`. `subtasks` are the steps of one piece of work. A task with the same title and date as one already there is skipped, finished or not, and `already_done` lists the finished ones; the same title on another date is a new task. `same_day_exams` lists exams just added on a day this course already had one: ask the student if they are the same, and delete the extra. Finished work that is already on the list is ticked with complete_tasks instead.';
 
 // Split out of `create_tasks`'s registration for the same reason
 // getWeeklyStats is: so a test can drive it against an in-memory double of
@@ -542,7 +542,8 @@ export async function createTasks(
 
     const { data: existing, error: existingError } = await supabase
       .from('tasks')
-      .select('title, due_date, completed')
+      // `*` so that `kind` cannot fail the read on a schema without it.
+      .select('*')
       .eq('course_id', course.id)
       .eq('user_id', token.userId);
     if (existingError) return queryFailed('create_tasks', 'duplicate check', existingError, 'Akada could not check your existing tasks.');
@@ -554,6 +555,13 @@ export async function createTasks(
     for (const task of existing ?? []) {
       const key = `${normalize(task.title)}|${task.due_date ?? ''}`;
       existingKeys.set(key, Boolean(task.completed) && existingKeys.get(key) !== false);
+    }
+    // "econ midterm" typed by hand and "Midterm" off the outline are one exam
+    // under two names. Whether they are is the student's to say, so it is
+    // added and pointed out, never dropped.
+    const examOn = new Map<string, string>();
+    for (const task of existing ?? []) {
+      if (task.kind === 'exam' && task.due_date && !task.completed) examOn.set(String(task.due_date), String(task.title));
     }
     const alreadyDone: { title: string; due_date: string | null }[] = [];
     const seen = new Set<string>();
@@ -580,6 +588,13 @@ export async function createTasks(
         pages: task.pages ?? null,
       }];
     });
+    const sameDay = toInsert.flatMap((row) => {
+      const already = row.kind === 'exam' && row.due_date ? examOn.get(row.due_date) : undefined;
+      return already ? [{ title: row.title, already_on_list: already, due_date: row.due_date }] : [];
+    });
+    const sameDayNote = sameDay.length === 0
+      ? null
+      : 'This course already had an exam on the same day (see same_day_exams). Ask the student if it is the same exam, and if so delete one with delete_items.';
     const doneNote = alreadyDone.length === 0
       ? null
       : `${alreadyDone.length === 1 ? 'One is' : `${alreadyDone.length} are`} already finished or skipped in Akada (see already_done), so ${alreadyDone.length === 1 ? 'it was' : 'they were'} not added again. If the student has it to do again, add it with its new date, or put the finished one back with complete_tasks and completed: false.`;
@@ -640,7 +655,9 @@ export async function createTasks(
         ...readTaskMeasure(task),
       })),
       skipped: tasks.length - toInsert.length,
-      ...(doneNote ? { already_done: alreadyDone, message: doneNote } : {}),
+      ...(doneNote ? { already_done: alreadyDone } : {}),
+      ...(sameDayNote ? { same_day_exams: sameDay } : {}),
+      ...(doneNote || sameDayNote ? { message: [doneNote, sameDayNote].filter(Boolean).join(' ') } : {}),
     });
   } catch (cause) {
     return toolCrashed('create_tasks', cause);

@@ -7,8 +7,10 @@ import PageShell from '@/components/PageShell';
 import HandNote from '@/components/notebook/HandNote';
 import Icon from '@/components/notes/Icon';
 import QuizText from '@/components/notes/QuizText';
+import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { useUndo } from '@/components/Undo';
-import { addQuizAttemptOptimistic, fixWeakPointsFromQuiz, setWeakPointStatusOptimistic, useCourses, useNotes, useQuizzes, useTasks } from '@/lib/data-hooks';
+import { missedPrompt } from '@/lib/claude-asks';
+import { addQuizAttemptOptimistic, fixWeakPointsFromQuiz, setWeakPointStatusOptimistic, useCourses, useNotes, useQuizzes, useTasks, useWeakPoints } from '@/lib/data-hooks';
 import { LETTERS, bestSitting, isWritten, markQuiz, writtenTally } from '@/lib/quiz/format';
 import { clearQuizDraft, loadQuizDraft, saveQuizDraft } from '@/lib/quiz/draft';
 import { relativeLabel } from '@/lib/notes/store';
@@ -79,6 +81,8 @@ function Sitting({ quiz }: { quiz: Quiz }) {
   // How many weak points handing this in marked fixed.
   const [fixedCount, setFixedCount] = useState(0);
   const { offer } = useUndo();
+  const claude = useClaudeSheet();
+  const { weakPoints } = useWeakPoints();
 
   // The stored copy, so marks the assistant writes show up here when they land.
   const marked = viewing ? quiz.attempts.find((a) => a.at === viewing) ?? (pending?.at === viewing ? pending : null) : null;
@@ -149,18 +153,23 @@ function Sitting({ quiz }: { quiz: Quiz }) {
   const history = quiz.attempts;
   const best = useMemo(() => bestSitting(marked ? [...history, marked] : history), [history, marked]);
   const tally = marked ? writtenTally(quiz.questions, marked) : null;
-  const standfirst = [
-    course?.code,
-    task?.title,
-    `${total} ${total === 1 ? 'question' : 'questions'}${hasWritten && mcqCount ? `, ${total - mcqCount} written` : ''}`,
-  ].filter(Boolean).join(' · ');
-
   const strokeFor = (attempt: QuizAttempt, q: QuizQuestion, i: number) => {
     if (!isWritten(q)) return attempt.unclear?.includes(i) ? 'unclear' : attempt.picks[i] === q.answer ? 'got' : 'miss';
     const mark = attempt.marks?.[String(i)];
     if (!mark) return 'wait';
     return mark.score >= mark.outOf ? 'got' : mark.score > 0 ? 'part' : 'miss';
   };
+
+  // Marked, with something wrong on it: what to do about that comes next.
+  const missed = marked && tally && tally.pending === 0
+    ? quiz.questions.some((q, i) => ['miss', 'part'].includes(strokeFor(marked, q, i)))
+    : false;
+  const openPoints = course ? weakPoints.filter((w) => w.courseId === course.id && w.status === 'open').length : 0;
+  const standfirst = [
+    course?.code,
+    task?.title,
+    `${total} ${total === 1 ? 'question' : 'questions'}${hasWritten && mcqCount ? `, ${total - mcqCount} written` : ''}`,
+  ].filter(Boolean).join(' · ');
 
   return (
     <article style={{ ['--c' as string]: course?.color ?? 'var(--line-strong)' }}>
@@ -324,6 +333,20 @@ function Sitting({ quiz }: { quiz: Quiz }) {
         {marked ? (
           <>
             <button type="button" className="btn btn-primary" onClick={again}><Icon name="read" size={16} />Take it again</button>
+            {missed && !failed && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => claude.ask({ does: 'Claude goes over what you got wrong and keeps it as weak points.', prompt: missedPrompt(quiz.title) })}
+              >
+                Go over what I missed
+              </button>
+            )}
+            {course && openPoints > 0 && (
+              <Link href={`/courses/${encodeURIComponent(course.id)}#weak`} className="btn btn-ghost">
+                {openPoints} weak {openPoints === 1 ? 'point' : 'points'} in {course.code}
+              </Link>
+            )}
             {failed && pending && <button type="button" className="btn" onClick={() => void file(pending)}>Save it</button>}
             <Link href="/notes" className="btn btn-ghost">Back to Study</Link>
           </>

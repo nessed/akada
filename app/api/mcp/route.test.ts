@@ -338,6 +338,25 @@ test('create_tasks does not bring back finished work when an outline is sent aga
   assert.equal(weekly.already_done, undefined);
 });
 
+test('create_tasks points out an exam already on that day under another name', async () => {
+  const tables = fixtures();
+  tables.tasks[0] = { ...tables.tasks[0], title: 'econ midterm', kind: 'exam', due_date: '2026-10-10', completed: false };
+  const send = async (title: string, kind: 'exam' | 'task') =>
+    ((await createTasks(
+      TOKEN,
+      { course_id: 'course-1', tasks: [{ title, due_date: '2026-10-10', priority: 'normal', kind }] },
+      fakeSupabase(tables, MIGRATED),
+    )) as Reply).structuredContent as { created: Row[]; same_day_exams?: Row[]; message?: string };
+
+  const exam = await send('Midterm', 'exam');
+  assert.equal(exam.created.length, 1, 'added all the same: only the student knows');
+  assert.deepEqual(exam.same_day_exams, [
+    { title: 'Midterm', already_on_list: 'econ midterm', due_date: '2026-10-10' },
+  ]);
+  assert.match(exam.message!, /same exam/);
+  assert.equal((await send('Essay', 'task')).same_day_exams, undefined);
+});
+
 test('create_tasks says why an exam could not be saved on a project without the column', async () => {
   const output = (await createTasks(
     TOKEN,

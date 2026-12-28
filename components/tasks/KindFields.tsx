@@ -8,7 +8,7 @@ import { looksLikeReading } from '@/lib/derive';
 const KINDS: { v: TaskKind; l: string }[] = [
   { v: 'task', l: 'Task' },
   { v: 'reading', l: 'Reading' },
-  { v: 'exam', l: 'Exam' },
+  { v: 'exam', l: 'Exam or quiz' },
 ];
 
 /** A typed number, or null for blank. */
@@ -34,10 +34,17 @@ export function useKindDraft(initial?: { kind?: TaskKind; pages?: number | null;
 
   // Stable, so a screen can reset the form from inside its own effects.
   const reset = useCallback(
-    (next?: { kind?: TaskKind; pages?: number | null; weight?: number | null }) => {
+    (next?: {
+      kind?: TaskKind;
+      pages?: number | null;
+      weight?: number | null;
+      /** The boxes exactly as typed, for a draft being put back (lib/task-draft.ts). */
+      pagesTyped?: string;
+      weightTyped?: string;
+    }) => {
       setChosen(next?.kind ?? null);
-      setPages(next?.pages ? String(next.pages) : '');
-      setWeight(next?.weight != null ? String(next.weight) : '');
+      setPages(next?.pagesTyped ?? (next?.pages ? String(next.pages) : ''));
+      setWeight(next?.weightTyped ?? (next?.weight != null ? String(next.weight) : ''));
     },
     [],
   );

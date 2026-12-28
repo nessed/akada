@@ -360,6 +360,7 @@ export default function StatsPage() {
                         key={session.id}
                         session={session}
                         course={course}
+                        task={session.taskId ? tasks.find((t) => t.id === session.taskId)?.title : undefined}
                         onDelete={deleteSession}
                       />
                     );
@@ -470,10 +471,13 @@ function Choice({
 function SessionEntry({
   session,
   course,
+  task,
   onDelete,
 }: {
   session: Session;
   course?: Course;
+  /** What it was spent on, which tells two sessions on one course apart. */
+  task?: string;
   onDelete: (id: string) => void;
 }) {
   return (
@@ -513,7 +517,7 @@ function SessionEntry({
           </div>
           <div className="min-w-0 md:col-start-1">
             <p className="mt-0.5 mb-0 font-serif text-[15px] font-medium text-ink">
-              {course?.name || 'Study session'}
+              {task || course?.name || 'Study session'}
             </p>
             {session.note && (
               <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-ink-soft">

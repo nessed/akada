@@ -108,7 +108,7 @@ export default function GuidePage() {
             you have left.
           </li>
           <li>
-            <strong>Exam</strong>{' '}takes a weight, like 30%. Today shows how many days
+            <strong>Exam or quiz</strong>{' '}takes a weight, like 30%. Today shows how many days
             are left.
           </li>
           <li>Anything else is a <strong>task</strong>, like an assignment or an essay.</li>

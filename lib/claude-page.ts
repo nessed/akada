@@ -48,6 +48,18 @@ export const ADD_TO_CLAUDE_URL = DIRECTORY_SLUG
  * What to press once Claude is open, in order, in the words on the buttons.
  * The last two are on Akada's own page (app/api/mcp/authorize).
  */
-export const CONNECT_PRESSES: string[] = DIRECTORY_SLUG
-  ? ['Connect to Claude', 'Your Akada password', 'Allow connection']
-  : ['Continue', 'Add', 'Connect', 'Your Akada password', 'Allow connection'];
+export interface ConnectPress {
+  press: string;
+  /** What is on the page around the button, when it looks like it is not for a student. */
+  seen?: string;
+}
+
+export const CONNECT_PRESSES: ConnectPress[] = DIRECTORY_SLUG
+  ? [{ press: 'Connect to Claude' }, { press: 'Your Akada password' }, { press: 'Allow connection' }]
+  : [
+      { press: 'Continue', seen: 'The page says Add custom connector and Server URL. The boxes are already filled in. Leave them.' },
+      { press: 'Add', seen: 'It says Unverified. That is the warning.' },
+      { press: 'Connect' },
+      { press: 'Your Akada password' },
+      { press: 'Allow connection' },
+    ];

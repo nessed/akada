@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Assessment, Session, Task } from './data';
-import { comingUp, finalsToAsk, gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
+import { comingUp, finalsToAsk, gradeProjection, gradeStanding, isSkipped, looksLikeReading, medianPace, preparesFor, readingPairs, readingRateDetail, workedTaskIds } from './derive';
 import { isoDate } from './utils';
 
 /** A calendar date `n` days from today, the way a due date is written. */
@@ -226,4 +226,53 @@ test('the last month asks for a final only where one is really missing', () => {
   // An exam still ahead is the final under another name; a midterm gone is not.
   assert.deepEqual(ids([task('e', { title: 'Exam 3', kind: 'exam', dueDate: day(12) })]), []);
   assert.deepEqual(ids([task('m', { title: 'Midterm', kind: 'exam', dueDate: day(-30) })]), ['course-a']);
+});
+
+test('the ways a reading announces itself on a real list are recognised', () => {
+  for (const title of [
+    'Read Machiavelli, The Prince, Ch 15 and 18 — Session 7',
+    'Read: de Carvalho, Leira, Hobson (2011) - The Myths That Your Teachers Still Tell You about 1648 and 1919',
+    'Mearsheimer (2011), Imperial by Design — done with Claude',
+    'Todaro & Smith Ch. 1 — Introducing Economic Development',
+    'read the textbook ch 1',
+  ]) {
+    assert.ok(looksLikeReading({ title, kind: 'task' }), title);
+  }
+  for (const title of [
+    'Problem Set 2',
+    'Get notes from classmate for both missed classes',
+    'Watch Strategic Communication Part 1 lecture + make notes, bring to class',
+    'HBS 1.4 Functional Models — do all example questions',
+  ]) {
+    assert.ok(!looksLikeReading({ title, kind: 'task' }), title);
+  }
+  assert.ok(looksLikeReading({ title: 'Anything at all', kind: 'reading' }));
+  assert.ok(!looksLikeReading({ title: 'Midterm (2026)', kind: 'exam' }));
+});
+
+test('work that names a chapter is not the reading of it, unless someone says so', () => {
+  assert.ok(!looksLikeReading({ title: 'Practice response paper: Thucydides (Mytilene + Melos) + Machiavelli Ch 15 & 18', kind: 'task' }));
+  assert.ok(!looksLikeReading({ title: 'Watch the Ch 3 lecture', kind: 'task' }));
+  assert.ok(looksLikeReading({ title: 'Practice reading: Ch 3', kind: 'reading' }));
+});
+
+test('work named as work is not a reading, whatever chapter it cites', () => {
+  for (const title of [
+    'Ch 3 problem set', 'Chapter 4 pset', 'PS 2: Ch 5', 'Homework on Ch 6', 'HW3 (2024)',
+    'Assignment 1, chapter 2', 'Quiz on Ch 7', 'Lab 4: Ch 3 lists', 'Tutorial 2 ch 1', 'Exercises Ch 9',
+  ]) {
+    assert.equal(looksLikeReading({ kind: 'task', title }), false, title);
+  }
+  assert.equal(looksLikeReading({ kind: 'reading', title: 'Lab manual Ch 1' }), true);
+  assert.equal(looksLikeReading({ kind: 'task', title: 'Read Mankiw Ch 4' }), true);
+});
+
+test('what is prepared for: a fifth of the course, or an unweighted midterm; not a quiz', () => {
+  const piece = (patch: Partial<Task>) => preparesFor(task('Response paper', patch));
+  assert.equal(piece({ weight: 10 }), false);
+  assert.equal(piece({ weight: 20 }), true);
+  assert.equal(piece({ kind: 'exam', title: 'Midterm I' }), true, 'an exam nobody weighted');
+  assert.equal(piece({ kind: 'exam', title: 'Final Exam', weight: 40 }), true);
+  assert.equal(piece({ kind: 'exam', title: 'Quiz 3', weight: 2 }), false, 'a weighted quiz');
+  assert.equal(piece({ kind: 'exam', title: 'Quiz 3' }), false, 'an unweighted quiz');
 });

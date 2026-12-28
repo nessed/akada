@@ -217,7 +217,7 @@ test('get_briefing turns a near exam into its run-up, never the exam itself', as
   assert.equal(out.up_next.task, null);
   assert.equal(out.up_next.title, 'Before Midterm I');
   assert.equal(out.up_next.course.id, MATH);
-  assert.equal(out.up_next.reason, 'nothing on the MATH list leads up to it');
+  assert.equal(out.up_next.reason, 'nothing on the MATH 101 list leads up to it');
   assert.equal(out.up_next.prepares_for.id, 'task-midterm');
   assert.equal(out.up_next.prepares_for.title, 'Midterm I');
   assert.equal(out.up_next.prepares_for.days, 4);
@@ -308,7 +308,7 @@ test('get_briefing keeps the order the student dragged the list into', async () 
   const out = read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
 
   assert.equal(out.up_next.task.id, 'hume');
-  assert.equal(out.up_next.reason, 'next on the POL list');
+  assert.equal(out.up_next.reason, 'next on the POL 100 list');
   assert.deepEqual(briefingReads(out), await todayReads(tables, today));
 });
 

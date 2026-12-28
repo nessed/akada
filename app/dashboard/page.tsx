@@ -24,6 +24,7 @@ import ConfirmSheet from '@/components/ConfirmSheet';
 import { useNotice } from '@/components/Notice';
 import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
+import { clearTaskDraft, loadTaskDraft, saveTaskDraft } from '@/lib/task-draft';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
 import BetweenTerms from '@/components/today/BetweenTerms';
@@ -169,6 +170,18 @@ function DashboardPageContent() {
   const [newTaskDue, setNewTaskDue] = useState('');
   const newTaskKind = useKindDraft();
 
+  useEffect(() => {
+    // The final Akada offers is its own words, not something typed and lost.
+    if (!addingTaskFor || newTaskTitle === FINAL_TITLE) return;
+    saveTaskDraft({
+      title: newTaskTitle,
+      due: newTaskDue,
+      kind: newTaskKind.chosen,
+      pages: newTaskKind.pages,
+      weight: newTaskKind.weight,
+    });
+  }, [addingTaskFor, newTaskTitle, newTaskDue, newTaskKind.chosen, newTaskKind.pages, newTaskKind.weight]);
+
   /** The play mark that opened the start popover, and what it points at. */
   const [startTarget, setStartTarget] = useState<StartTarget | null>(null);
 
@@ -302,9 +315,11 @@ function DashboardPageContent() {
   }
 
   function openAddTaskFor(courseId: string) {
-    newTaskKind.reset();
-    // A final that was offered and not added does not wait in the next form.
-    setNewTaskTitle((title) => (title === FINAL_TITLE ? '' : title));
+    // What was typed and never added is still here, Back or not.
+    const kept = loadTaskDraft();
+    setNewTaskTitle(kept?.title ?? '');
+    setNewTaskDue(kept?.due ?? '');
+    newTaskKind.reset(kept ? { kind: kept.kind ?? undefined, pagesTyped: kept.pages, weightTyped: kept.weight } : undefined);
     setAddingTaskFor(courseId);
   }
 
@@ -312,6 +327,7 @@ function DashboardPageContent() {
   function openAddFinalFor(courseId: string) {
     newTaskKind.reset({ kind: 'exam' });
     setNewTaskTitle(FINAL_TITLE);
+    setNewTaskDue('');
     setAddingTaskFor(courseId);
   }
 
@@ -424,6 +440,7 @@ function DashboardPageContent() {
         priority: 'normal',
         ...newTaskKind.fields(title),
       });
+      if (newTaskTitle !== FINAL_TITLE) clearTaskDraft();
       setAddingTaskFor(null);
       setNewTaskTitle('');
       setNewTaskDue('');
@@ -977,7 +994,10 @@ function DashboardPageContent() {
             <div className="mt-4 flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setAddingTaskFor(null)}
+                onClick={() => {
+                  if (newTaskTitle !== FINAL_TITLE) clearTaskDraft();
+                  setAddingTaskFor(null);
+                }}
                 className="flex-1 py-3.5 rounded-[10px] bg-transparent border border-line-strong text-ink-soft text-sm font-medium"
               >
                 Cancel

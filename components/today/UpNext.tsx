@@ -9,7 +9,7 @@ import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
 import { useTimerState } from '@/lib/timer-context';
 import { useMinuteClock, type UpNextView } from '@/lib/use-up-next';
 import type { UpNextCandidate } from '@/lib/up-next';
-import { dayWord, orLine, pickLine, quietCopy, shortCode, type LinePart } from '@/lib/up-next-copy';
+import { dayWord, orLine, pickLine, quietCopy, type LinePart } from '@/lib/up-next-copy';
 import { bringBackAll } from '@/lib/up-next-day';
 import { planFor, type PlanMove, type UpNextSession } from '@/lib/up-next-session';
 import { shiftDate } from '@/lib/student-day';
@@ -595,7 +595,7 @@ export function UpNextQuiet({ view, onStart, onAddTask }: UpNextQuietProps) {
         ) : (
           <button type="button" onClick={() => onStart(candidate, minutes)} className={PRIMARY}>
             {PLAY}
-            Start {shortCode(course.code)} {minutes} min
+            Start {course.code}, {minutes} min
           </button>
         )}
         {quiet.why === 'set-aside' ? (

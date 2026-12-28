@@ -237,7 +237,7 @@ test('with nothing on the list leading up to it, the course itself is the candid
   assert.equal(r.pick?.task, null);
   assert.equal(r.pick?.title, 'Before Midterm I');
   assert.equal(r.pick?.tier, 'run-up');
-  assert.equal(plain(pickLine(r.pick as UpNextCandidate, TODAY)), 'nothing on the MATH list leads up to it');
+  assert.equal(plain(pickLine(r.pick as UpNextCandidate, TODAY)), 'nothing on the MATH 101 list leads up to it');
   assert.equal(examName(midterm, math), 'Midterm I');
   assert.equal(examName({ title: 'CS 101 Final' }), 'Final');
   assert.equal(examName({ title: 'Mathematics essay' }, course('m2', 'MATH')), 'Mathematics essay');
@@ -553,7 +553,7 @@ test('with nothing dated, the top of each list comes up, least-served course fir
   });
   assert.equal(r.pick?.key, 'locke');
   assert.equal(r.pick?.tier, 'list');
-  assert.equal(plain(pickLine(r.pick as UpNextCandidate, today)), 'next on the POL list');
+  assert.equal(plain(pickLine(r.pick as UpNextCandidate, today)), 'next on the POL 100 list');
   assert.deepEqual(keys(r.ranked), ['locke', 'continuity']);
 });
 
@@ -666,7 +666,7 @@ test('the quiet headings stay true beside exam rows and work dated past three we
     sessions: [],
   });
   assert.equal(exam.quiet?.why, 'nothing-open');
-  assert.equal(quietCopy(exam.quiet!, TODAY).heading, 'Only an exam is open on the list.');
+  assert.equal(quietCopy(exam.quiet!, TODAY).heading, 'Only MATH 101 Midterm I is open on the list.');
 
   // The one thing up set aside, with a paper due in a month still open: that
   // paper was never up, so it is not what was set aside.
@@ -741,7 +741,7 @@ test('the reason line, word for word', () => {
   assert.deepEqual(reasonParts(at(d(-3)), TODAY).when, { warn: '3 days overdue' });
   assert.deepEqual(reasonParts(at(d(-18), { tier: 'later' }), TODAY).when, { text: 'open since 11 Sep' });
 
-  assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).why, 'next on the MATH list');
+  assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).why, 'next on the MATH 101 list');
   assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).when, null);
   assert.equal(when(at(null, { tier: 'list', piece: midterm, pieceDays: 4 })), 'for Midterm I');
   assert.equal(when(at(d(1), { tier: 'due-now', carry: 'today' })), 'you were on this earlier today · due tomorrow');

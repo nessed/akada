@@ -8,7 +8,7 @@ import { db } from '@/lib/data';
 import { MIN_PASSWORD_LENGTH, friendlyAuthError } from '@/lib/auth-messages';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
 
-type Stage = 'checking' | 'ready' | 'no-session' | 'saving';
+type Stage = 'checking' | 'ready' | 'no-session' | 'saving' | 'saved';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -57,6 +57,12 @@ export default function ResetPasswordPage() {
         setStage('ready');
         return;
       }
+      // Opened from the page that lets Claude in, which is still waiting in
+      // the other tab. Going on to Today from here left people starting over.
+      if (new URLSearchParams(window.location.search).get('from') === 'claude') {
+        setStage('saved');
+        return;
+      }
       // updateUser leaves the recovery session signed in, so send them
       // straight on rather than asking them to log in again.
       let onboarded = false;
@@ -101,6 +107,28 @@ export default function ResetPasswordPage() {
             className="tap mt-8 inline-block text-[13px] text-muted underline underline-offset-4 decoration-line-strong"
           >
             Back to sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (stage === 'saved') {
+    return (
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center px-8 animate-fade-in">
+        <div role="status" className="w-full max-w-[340px] text-center">
+          <h1 className="font-serif font-medium text-[28px] tracking-[-0.02em] mb-3">
+            Password saved
+          </h1>
+          <p className="m-0 text-[15px] text-ink-soft leading-[1.6]">
+            Go back to the tab that says &ldquo;Connect Claude to Akada?&rdquo;. Type the new
+            password there and press Allow connection.
+          </p>
+          <Link
+            href="/dashboard"
+            className="tap mt-8 inline-block text-[13px] text-muted underline underline-offset-4 decoration-line-strong"
+          >
+            Open Akada instead
           </Link>
         </div>
       </div>

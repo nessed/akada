@@ -77,7 +77,9 @@ export default function LooseEnds({
               {moreUndated > 0 && ` and ${moreUndated} more`}
             </span>
             .{' '}
-            <Link href="/tasks" className="hand-underline px-0.5 text-ink no-underline touch:py-2">
+            <Link
+              href={undated.length === 1 ? `/tasks?task=${encodeURIComponent(undated[0].id)}` : '/tasks'}
+              className="hand-underline px-0.5 text-ink no-underline touch:py-2">
               Add {undated.length === 1 ? 'it' : 'them'} when you know
             </Link>
           </li>
