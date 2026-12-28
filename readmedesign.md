@@ -2620,9 +2620,11 @@ and "6.5/8" in mono.
 sits in quiet mono before the hours, since the hours are what those lists are.
 
 ### The reader's day, not the calendar's
-Settings lets a day end as late as 9am. `isoDate()` with no argument is that
+Settings lets a day end as late as 11am. `isoDate()` with no argument is that
 day, and anything that means "today" reads it; `new Date()` is only the wall
-clock. Arithmetic from today goes through `logicalToday()` and `addDays()` in
+clock. The hour belongs to the account (`lib/day-end.ts`): a pick in Settings
+goes up to it and out to every other device on its next look, and a browser
+where nothing was picked takes the account's and never writes over it. Arithmetic from today goes through `logicalToday()` and `addDays()` in
 `lib/utils.ts`: "tomorrow" worked out from the wall clock at 3am, for a day
 that ends at 8, was the day after tomorrow, so Snooze skipped a day, the date
 picker's Tomorrow was wrong, Today's date line said Monday over Sunday's

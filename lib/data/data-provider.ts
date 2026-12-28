@@ -148,12 +148,14 @@ export interface DataProvider {
   getUserSettings(): Promise<UserSettings | null>;
   updateUserSettings(settings: Partial<UserSettings>): Promise<void>;
   /**
-   * Tell the server what day it is for this student: the device's time zone
-   * and the late night cutoff. Only the connector reads it back (see
-   * lib/student-day.ts). Quietly does nothing when nobody is signed in or the
-   * project has not added the columns yet; it is never worth an error.
+   * Tell the server what day it is for this student: the device's time zone,
+   * and the late night cutoff when there is a pick to send. Quietly does
+   * nothing when nobody is signed in or the project has not added the columns
+   * yet; it is never worth an error. See lib/day-end.ts and lib/student-day.ts.
    */
-  recordClock(clock: { timeZone: string; dayEndingHour: number }): Promise<void>;
+  recordClock(clock: { timeZone: string; dayEndingHour?: number }): Promise<void>;
+  /** The cutoff on the account, or null when there is none to read. */
+  readDayEnd(): Promise<number | null>;
   /**
    * Put the sitting on the clock where the connector can read it, or null
    * once it is logged or thrown away (see lib/live-sitting.ts). Quiet the way

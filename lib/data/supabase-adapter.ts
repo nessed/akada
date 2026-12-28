@@ -385,7 +385,7 @@ function courseWriteError(error: { code?: string }, code: string): Error {
  * chains are left off, and those sittings read as the stretches they were
  * before continuous mode.
  */
-// Where recordClock remembers the clock it last wrote, so it writes once per
+// Where recordClock remembers the zone it last wrote, so it writes once per
 // change rather than once per load.
 const CLOCK_KEY = 'akada.clock.v1';
 
@@ -1358,26 +1358,43 @@ export class SupabaseAdapter implements DataProvider {
     if (error) throw error;
   }
 
-  async recordClock(clock: { timeZone: string; dayEndingHour: number }): Promise<void> {
+  async readDayEnd(): Promise<number | null> {
+    const { data: { session } } = await this.supabase.auth.getSession();
+    const uid = session?.user?.id;
+    if (!uid) return null;
+    const { data, error } = await this.supabase
+      .from('user_settings')
+      .select('day_ending_hour')
+      .eq('user_id', uid)
+      .maybeSingle();
+    // No column yet, on a project that has not re-run schema.sql.
+    if (error && ['PGRST204', '42703'].includes(error.code ?? '')) return null;
+    if (error) throw error;
+    return cleanDayEndingHour((data as { day_ending_hour?: unknown } | null)?.day_ending_hour ?? 0);
+  }
+
+  async recordClock(clock: { timeZone: string; dayEndingHour?: number }): Promise<void> {
     // The session only, never getUser: this runs on every signed-in load and
     // a signed-out visitor should cost nothing at all.
     const { data: { session } } = await this.supabase.auth.getSession();
     const uid = session?.user?.id;
     if (!uid) return;
     const timeZone = cleanTimeZone(clock.timeZone);
-    if (!timeZone) return;
-    const dayEndingHour = cleanDayEndingHour(clock.dayEndingHour);
     // Written when it changes, not on every load. Keyed by account too, so a
     // second account signing in on the same device still gets its own row.
-    const key = `${uid}|${timeZone}|${dayEndingHour}`;
+    const key = `${uid}|${timeZone}`;
+    let zoneKnown = !timeZone;
     try {
-      if (window.localStorage.getItem(CLOCK_KEY) === key) return;
+      zoneKnown ||= window.localStorage.getItem(CLOCK_KEY) === key;
     } catch { /* private mode: write it, it is one small row */ }
+    if (zoneKnown && clock.dayEndingHour === undefined) return;
     const { error } = await this.supabase.from('user_settings').upsert(
       {
         user_id: uid,
-        time_zone: timeZone,
-        day_ending_hour: dayEndingHour,
+        ...(timeZone ? { time_zone: timeZone } : {}),
+        ...(clock.dayEndingHour === undefined
+          ? {}
+          : { day_ending_hour: cleanDayEndingHour(clock.dayEndingHour) }),
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id' },
@@ -1385,7 +1402,7 @@ export class SupabaseAdapter implements DataProvider {
     // A project that has not re-run schema.sql has no columns for it. The
     // connector falls back to UTC there, exactly as before, so say nothing.
     if (error && !['PGRST204', '42703'].includes(error.code ?? '')) throw error;
-    if (error) return;
+    if (error || !timeZone) return;
     try {
       window.localStorage.setItem(CLOCK_KEY, key);
     } catch { /* nothing to remember it in; the next load writes it again */ }

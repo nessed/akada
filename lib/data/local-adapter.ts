@@ -713,6 +713,10 @@ export class LocalAdapter implements DataProvider {
   // No server to tell: the device already knows its own day.
   async recordClock(): Promise<void> {}
 
+  async readDayEnd(): Promise<null> {
+    return null;
+  }
+
   // Nothing off the device reads it here.
   async recordLiveSitting(): Promise<void> {}
 

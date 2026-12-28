@@ -1,26 +1,45 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { db } from '@/lib/data';
+import { dayEndUnsent, syncDayEnd } from '@/lib/day-end';
 import { usePreferences } from '@/lib/preferences';
-import { deviceClock } from '@/lib/student-day';
+
+/** How long an open page goes before coming back to it asks the account again. */
+const RECHECK_MS = 5 * 60_000;
 
 /**
- * Tells the server what day it is for this student, so the Claude connector
- * dates a sitting, a week or a recall answer the way this screen would.
+ * Keeps this browser and the account agreed on what day it is: the time zone
+ * goes up from the device, and the hour the day ends at comes down from the
+ * account unless it was picked here (lib/day-end.ts). The Claude connector
+ * dates everything by the same two.
  *
- * The time zone comes off the device and the cutoff off Settings, and both
- * are written only when they change (the adapter remembers the last one).
- * Renders nothing and never complains: a failed write leaves the connector on
- * UTC, which is where it was before any of this.
+ * Renders nothing and never complains: signed out it does nothing at all, and
+ * a failed read or write is tried again on the next look.
  */
 export default function ClockSync() {
   const [prefs] = usePreferences();
-  const cutoff = prefs.dayEndingHour;
+  // Signing in is a route change and not a load, so leaving these pages is
+  // when there is first an account to ask.
+  const signingIn = (usePathname() ?? '').startsWith('/auth');
 
   useEffect(() => {
-    db.recordClock(deviceClock(cutoff)).catch(() => {});
-  }, [cutoff]);
+    if (signingIn) return;
+    let last = Date.now();
+    void syncDayEnd(db);
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < RECHECK_MS) return;
+      last = Date.now();
+      void syncDayEnd(db);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [signingIn]);
+
+  useEffect(() => {
+    if (dayEndUnsent()) void syncDayEnd(db);
+  }, [prefs.dayEndingHour]);
 
   return null;
 }

@@ -74,7 +74,10 @@ export interface Preferences {
    * still round-trips through the stored JSON older builds wrote.
    */
   darkMode: boolean;
-  /** Hour (0-9) at which "today" rolls over into tomorrow. */
+  /**
+   * Hour (0-11) at which "today" rolls over into tomorrow. A copy of the
+   * account's: set it through chooseDayEnd in lib/day-end.ts.
+   */
   dayEndingHour: number;
   /**
    * Whether the log sheet opens with "Add a note" folded open. A layout

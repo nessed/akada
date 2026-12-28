@@ -14,6 +14,7 @@ import RoundsPicker from '@/components/settings/RoundsPicker';
 import DayEndPicker from '@/components/settings/DayEndPicker';
 import SoundSampler from '@/components/settings/SoundSampler';
 import SemesterManager from '@/components/SemesterManager';
+import { chooseDayEnd } from '@/lib/day-end';
 import {
   Chevron,
   PANEL_RADIUS,
@@ -349,7 +350,7 @@ export default function SettingsPage() {
                   </div>
                   <DayEndPicker
                     value={prefs.dayEndingHour}
-                    onChange={(v) => setPrefs({ dayEndingHour: v })}
+                    onChange={chooseDayEnd}
                   />
                 </SettingGroup>
 

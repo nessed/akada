@@ -159,8 +159,10 @@ disagree.
 
 The server runs in UTC, and the student does not. The app writes two columns
 onto `user_settings` from the student's own device, `time_zone` (the IANA
-zone the browser reports) and `day_ending_hour` (Settings, "when your day
-ends"), whenever either changes (`components/ClockSync.tsx`). The connector
+zone the browser reports), whenever it changes, and `day_ending_hour`
+(Settings, "My day ends at"), when the student picks one
+(`components/ClockSync.tsx`, `lib/day-end.ts`). A browser where no hour has
+been picked takes the account's and never writes its own. The connector
 turns them back into a date with `lib/student-day.ts`, so a sitting logged at
 1am, "this week" on a Monday morning, a recall answer and the briefing all
 land on the day the app would put them on.
