@@ -244,11 +244,11 @@ simply has no clock and keeps dating in UTC, as it always did.
 
 ### 1. `find_course`
 - **Title**: Find an Akada course
-- **Description**: Search for courses in the student’s active semester by code or name before performing operations.
+- **Description**: List the courses in the student’s active semester, or search them by code or name.
 - **Annotations**: `readOnlyHint: true`
 - **Parameters**:
-  - `query` (`string`, 1-120 chars): Search query (e.g. `"CS 101"`, `"Intro"`).
-- **Output**: Returns up to 8 matching courses with `id`, `code`, `name`, `credits`, and `weekly_study_goal_hours`.
+  - `query` (`string`, optional, up to 120 chars): Search query (e.g. `"CS 101"`, `"Intro"`). Left out, every course is listed. A code matches however it is spaced, so `"CS2001"` finds CS 2001, and a code typed in full returns that course alone.
+- **Output**: The matching courses in dashboard order, each with `id`, `code`, `name`, `credits` (null when nobody gave them), and `weekly_study_goal_hours`. With no match, a `message` naming the courses there are.
 
 ### 1a. `add_courses`
 - **Title**: Add courses to Akada

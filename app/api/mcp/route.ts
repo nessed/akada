@@ -54,7 +54,7 @@ import {
   type QueryFailure,
 } from './_tool-kit';
 import { completeAnnotations, limitToGrantedScopes, WRITE_SCOPE } from './scopes';
-import { registerCourseTools } from './course-tools';
+import { courseOrderKey, registerCourseTools } from './course-tools';
 import { registerNoteTools } from './notes-tools';
 import { registerQuizTools } from './quiz-tools';
 import { registerWeakPointTools } from './weak-point-tools';
@@ -1765,15 +1765,6 @@ export async function deleteStudySession(
 
 // ---- Course order ----
 
-// What compareCourseOrder reads off a course, taken from a raw row. A project
-// without sort_order reads every course as unplaced, oldest first.
-function courseOrderKey(row: Record<string, unknown>) {
-  return {
-    position: typeof row.sort_order === 'number' ? row.sort_order : undefined,
-    createdAt: String(row.created_at ?? ''),
-  } as Course;
-}
-
 const MAX_COURSES_PER_REORDER = 40;
 
 const ReorderCoursesInput = z.object({
@@ -2201,44 +2192,6 @@ export function createServer(token: AuthenticatedToken) {
   registerBriefingTool(server, token);
   registerLiveTool(server, token);
   registerCourseTools(server, token);
-
-  server.registerTool(
-    'find_course',
-    {
-      title: 'Find an Akada course',
-      description: 'Find one of the signed-in student’s courses in the active semester before creating tasks. Search by code or course name. If more than one course matches, ask the student which one they mean.',
-      inputSchema: z.object({ query: z.string().trim().min(1).max(120) }),
-      annotations: { readOnlyHint: true },
-    },
-    async ({ query }) => {
-      try {
-        const semesterId = await activeSemesterId(token);
-        if (!semesterId) return result({ courses: [], message: NO_TERM });
-        const { data, error } = await mcpSupabase(token.supabaseAccessToken)
-          .from('courses')
-          .select('id, code, name, credits, weekly_goal_hours')
-          .eq('user_id', token.userId)
-          .eq('semester_id', semesterId)
-          .order('code');
-        if (error) return queryFailed('find_course', 'courses read', error, 'Akada could not load courses.');
-        if ((data ?? []).length === 0) return result({ courses: [], message: NO_COURSES });
-        const needle = normalize(query);
-        const courses = (data ?? [])
-          .filter((course) => normalize(`${course.code} ${course.name}`).includes(needle))
-          .slice(0, 8)
-          .map((course) => ({
-            id: course.id,
-            code: course.code,
-            name: course.name,
-            credits: course.credits ?? 4,
-            weekly_study_goal_hours: Number(course.weekly_goal_hours),
-          }));
-        return result({ courses });
-      } catch (cause) {
-        return toolCrashed('find_course', cause);
-      }
-    },
-  );
 
   server.registerTool(
     'get_tasks',

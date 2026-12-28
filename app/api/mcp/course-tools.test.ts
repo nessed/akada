@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shiftDate } from '@/lib/student-day';
 import { nextTerm, upcomingTerms } from '@/lib/terms';
-import { AddCoursesInput, UpdateCourseInput, addCoursesTool, deleteCourseTool, updateCourseTool } from './course-tools';
+import { AddCoursesInput, UpdateCourseInput, addCoursesTool, deleteCourseTool, findCourseTool, updateCourseTool } from './course-tools';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -373,4 +373,41 @@ test('delete_course that fails, or cannot check, leaves everything there', async
   tables.courses[0].user_id = 'user-2';
   assert.equal((await drop(fakeDb(tables), id(0))).isError, true);
   assert.equal(tables.courses.length, 1);
+});
+
+/* find_course */
+
+const find = async (db: unknown, query?: string) => (await findCourseTool(token, { query }, db as never)) as Reply;
+const codes = (reply: Reply) => reply.structuredContent?.courses.map((c: Row) => c.code);
+
+test('find_course finds a code however it is spaced', async () => {
+  const db = fakeDb(onTerm(current.label, current, ['CS 2001', 'CS 200', 'SS 1012', 'EE-310']));
+  assert.deepEqual(codes(await find(db, 'CS2001')), ['CS 2001']);
+  assert.deepEqual(codes(await find(db, 'ss1012')), ['SS 1012']);
+  assert.deepEqual(codes(await find(db, 'SS-1012')), ['SS 1012']);
+  assert.deepEqual(codes(await find(db, 'ee 310')), ['EE-310']);
+  // In full, a code is that course and not the longer one it starts.
+  assert.deepEqual(codes(await find(db, 'cs200')), ['CS 200']);
+  // In part, it is every course it could be.
+  assert.deepEqual(codes(await find(db, 'cs20')), ['CS 2001', 'CS 200']);
+});
+
+test('find_course searches names, lists all without a query, and says what there is on a miss', async () => {
+  const tables = onTerm(current.label, current, ['CS 200', 'ECON 100']);
+  tables.courses[0] = { ...tables.courses[0], name: 'Introduction to Programming', sort_order: 5, credits: null };
+  const db = fakeDb(tables);
+  const named = await find(db, 'intro');
+  assert.deepEqual(codes(named), ['CS 200']);
+  // Credits nobody gave are not passed off as four.
+  assert.equal(named.structuredContent?.courses[0].credits, null);
+  assert.deepEqual(codes(await find(db)), ['ECON 100', 'CS 200']);
+  const miss = await find(db, 'BIO 101');
+  assert.equal(miss.structuredContent?.message, 'Nothing matches "BIO 101". The student has: ECON 100 ECON 100; CS 200 Introduction to Programming. add_courses adds a new one.');
+  // Punctuation alone is not a match for everything.
+  assert.deepEqual(codes(await find(db, '-')), []);
+});
+
+test('find_course says when there is no term, or nothing in it', async () => {
+  assert.match((await find(fakeDb({}))).structuredContent?.message, /no term in Akada yet/);
+  assert.match((await find(fakeDb(onTerm(current.label, current, [])))).structuredContent?.message, /No courses in Akada yet\. Add them with add_courses/);
 });

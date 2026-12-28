@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { courseFromCatalog, weeklyGoalForCredits } from '@/lib/catalog';
 import { findByCode, normalizeCode } from '@/lib/catalog/search';
-import { nextCoursePosition } from '@/lib/data/course-order';
+import { compareCourseOrder, nextCoursePosition } from '@/lib/data/course-order';
 import type { Course } from '@/lib/data/types';
 import {
   COURSE_CODE_MAX,
@@ -25,6 +25,7 @@ import { PASTEL_PALETTE, seasonLabel } from '@/lib/utils';
 import { mcpSupabase, readStudentSettings } from './_shared';
 import {
   COURSE_NOT_IN_TERM,
+  NO_COURSES,
   NO_TERM,
   queryFailed,
   result,
@@ -36,7 +37,7 @@ import {
 } from './_tool-kit';
 
 /**
- * The course tools: putting courses into a term, which is the first thing a
+ * The course tools: finding a course, and putting courses into a term, which is the first thing a
  * student with an empty Akada needs and what every other tool hangs off.
  * Kept out of route.ts, which only registers them. Which term courses go into
  * is lib/term-plan.ts; names, credits, goals and colours are the rules
@@ -68,6 +69,17 @@ function courseOut(row: CourseRow) {
 const keyOf = (row: CourseRow) => normalizeCode(String(row.code ?? ''));
 const listCodes = (codes: string[]) => codes.join(', ');
 
+/**
+ * What compareCourseOrder reads off a course, taken from a raw row. A project
+ * without sort_order reads every course as unplaced, oldest first.
+ */
+export function courseOrderKey(row: CourseRow) {
+  return {
+    position: typeof row.sort_order === 'number' ? row.sort_order : undefined,
+    createdAt: String(row.created_at ?? ''),
+  } as Course;
+}
+
 const CourseCode = z
   .string()
   .trim()
@@ -79,6 +91,64 @@ const CourseCode = z
 const CourseName = z.string().trim().min(1).max(COURSE_NAME_MAX);
 const Credits = z.number().min(0).max(CREDITS_MAX);
 const WeeklyGoal = z.number().min(WEEKLY_GOAL_MIN).max(WEEKLY_GOAL_MAX);
+
+/* ── Finding a course ─────────────────────────────────────────────────── */
+
+/** Every course in the term Akada is on, or why there are none to read. */
+async function termCourses(tool: string, token: AuthenticatedToken, supabase: McpSupabaseClient) {
+  const settings = await readStudentSettings(token, supabase);
+  if (!settings.semesterId) return { ok: false, error: toolError(NO_TERM), noTerm: true } as const;
+  const { data, error } = await supabase
+    .from('courses')
+    .select('*')
+    .eq('user_id', token.userId)
+    .eq('semester_id', settings.semesterId);
+  if (error) return { ok: false, error: queryFailed(tool, 'courses read', error, 'Akada could not load courses.'), noTerm: false } as const;
+  return { ok: true, settings, courses: (data ?? []) as CourseRow[] } as const;
+}
+
+export const FindCourseInput = z.object({ query: z.string().trim().max(120).optional() });
+
+const FIND_COURSE_DESCRIPTION =
+  'List the student’s courses this term with their ids and weekly hour goals, in the order Akada shows them. `query` narrows by code or name. If more than one course matches, ask the student which one they mean. If the course is not in Akada yet, add_courses adds it.';
+
+/**
+ * Codes are matched without their spaces or dashes as well as by the plain
+ * text: students type "CS2001" for a course filed as "CS 2001". A code typed
+ * in full is that course alone, so "CS 200" is not also "CS 2001".
+ */
+function matchCourses(courses: CourseRow[], query: string) {
+  const text = (value: string) => value.toLowerCase().replace(/\s+/g, ' ').trim();
+  const key = normalizeCode(query);
+  const exact = courses.filter((row) => key && keyOf(row) === key);
+  if (exact.length > 0) return exact;
+  return courses.filter((row) => {
+    const label = `${row.code} ${row.name}`;
+    return text(label).includes(text(query)) || (key !== '' && normalizeCode(label).includes(key));
+  });
+}
+
+export async function findCourseTool(
+  token: AuthenticatedToken,
+  { query }: z.infer<typeof FindCourseInput>,
+  supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  try {
+    const term = await termCourses('find_course', token, supabase);
+    // Nothing to find is an answer here, not a failure.
+    if (!term.ok) return term.noTerm ? result({ courses: [], message: NO_TERM }) : term.error;
+    if (term.courses.length === 0) return result({ courses: [], message: NO_COURSES });
+    const ordered = [...term.courses].sort((a, b) => compareCourseOrder(courseOrderKey(a), courseOrderKey(b)));
+    const found = query ? matchCourses(ordered, query) : ordered;
+    if (found.length === 0) {
+      const has = ordered.map((row) => `${row.code} ${row.name}`).join('; ');
+      return result({ courses: [], message: `Nothing matches "${query}". The student has: ${has}. add_courses adds a new one.` });
+    }
+    return result({ courses: found.map(courseOut) });
+  } catch (cause) {
+    return toolCrashed('find_course', cause);
+  }
+}
 
 /* ── Adding courses ───────────────────────────────────────────────────── */
 
@@ -259,7 +329,7 @@ export async function addCoursesTool(
       if (fresh.length > 0) {
         const colors = pickColors(existing, fresh.length);
         const position = nextCoursePosition(
-          existing.map((row) => ({ position: typeof row.sort_order === 'number' ? row.sort_order : undefined }) as Course),
+          existing.map(courseOrderKey),
         );
         const rows = fresh.map((course, index) => ({
           user_id: token.userId,
@@ -339,19 +409,6 @@ export const UpdateCourseInput = z.object({
 
 const UPDATE_COURSE_DESCRIPTION =
   'Change a course’s code, name, credits or weekly hour goal. Only the fields given change.';
-
-/** Every course in the term Akada is on, or why there are none to read. */
-async function termCourses(tool: string, token: AuthenticatedToken, supabase: McpSupabaseClient) {
-  const settings = await readStudentSettings(token, supabase);
-  if (!settings.semesterId) return { ok: false, error: toolError(NO_TERM) } as const;
-  const { data, error } = await supabase
-    .from('courses')
-    .select('*')
-    .eq('user_id', token.userId)
-    .eq('semester_id', settings.semesterId);
-  if (error) return { ok: false, error: queryFailed(tool, 'courses read', error, 'Akada could not load courses.') } as const;
-  return { ok: true, settings, courses: (data ?? []) as CourseRow[] } as const;
-}
 
 export async function updateCourseTool(
   token: AuthenticatedToken,
@@ -477,6 +534,16 @@ export async function deleteCourseTool(
 /* ── Registration ─────────────────────────────────────────────────────── */
 
 export function registerCourseTools(server: McpServer, token: AuthenticatedToken) {
+  server.registerTool(
+    'find_course',
+    {
+      title: 'Find an Akada course',
+      description: FIND_COURSE_DESCRIPTION,
+      inputSchema: FindCourseInput,
+      annotations: { readOnlyHint: true },
+    },
+    async (input) => findCourseTool(token, input),
+  );
   server.registerTool(
     'add_courses',
     {
