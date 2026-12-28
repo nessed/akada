@@ -14,8 +14,7 @@ import type { CatalogCourse } from './types';
  * planner entry carries `cadence` instead - how often it meets and for how
  * long, which is all the memo says about when those ones run.
  *
- * Pointing the app at a different term is a one-line change in
- * `lib/catalog/index.ts` - see ACTIVE_CATALOG there.
+ * Which term gets which catalog is `CATALOGS` in `lib/catalog/search.ts`.
  */
 export const FALL_2026: CatalogCourse[] = [
   // Accounting

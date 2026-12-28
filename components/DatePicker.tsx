@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDismiss } from '@/lib/use-dismiss';
 import { addDays, isoDate } from '@/lib/utils';
 
@@ -32,6 +32,17 @@ function addMonths(date: Date, months: number): Date {
   return new Date(date.getFullYear(), date.getMonth() + months, 1);
 }
 
+/**
+ * The month last picked from, for this visit. An outline typed in by hand is
+ * a run of dates in the same few months, and opening every new one on today
+ * meant paging forward again for each.
+ */
+let lastMonth: Date | null = null;
+
+function rememberMonth(date: Date) {
+  lastMonth = monthStart(date);
+}
+
 function formatDisplay(value: string): string {
   const date = parseIso(value);
   if (!date) return '';
@@ -57,8 +68,34 @@ export default function DatePicker({
   const [viewMonth, setViewMonth] = useState(() => monthStart(selectedDate || new Date()));
 
   useEffect(() => {
-    if (open) setViewMonth(monthStart(parseIso(value) || new Date()));
+    if (open) setViewMonth(monthStart(parseIso(value) || lastMonth || new Date()));
   }, [open, value]);
+
+  // Up when there is no room below. Near the foot of a sheet the calendar ran
+  // off the screen with one week showing.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [upward, setUpward] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const field = rootRef.current?.getBoundingClientRect();
+    const height = panelRef.current?.offsetHeight ?? 0;
+    if (!field) return;
+    const below = window.innerHeight - field.bottom - 8;
+    setUpward(below < height && field.top - 8 > below);
+  }, [open]);
+
+  // Escape closes the calendar and stops there. It used to reach the page as
+  // well, which closed the form under it and lost what had been typed.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setOpen(false);
+    }
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open]);
 
   useDismiss(rootRef, open, setOpen);
 
@@ -80,6 +117,8 @@ export default function DatePicker({
   const tomorrowIso = addDays(todayIso, 1);
 
   function selectDate(next: string) {
+    const picked = parseIso(next);
+    if (picked) rememberMonth(picked);
     onChange(next);
     setOpen(false);
   }
@@ -117,7 +156,10 @@ export default function DatePicker({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-[100] w-[min(20rem,calc(100vw-2*var(--density-gutter)))] overflow-hidden rounded-[14px] border border-line bg-paper shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-slide-up">
+        <div
+          ref={panelRef}
+          className={`absolute left-0 ${upward ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]'} z-[100] w-[min(20rem,calc(100vw-2*var(--density-gutter)))] overflow-hidden rounded-[14px] border border-line bg-paper shadow-[0_18px_48px_rgba(26,25,21,0.16)] animate-slide-up`}
+        >
           <div className="flex items-center justify-between border-b border-line bg-bg px-3.5 py-3">
             <button
               type="button"
@@ -186,6 +228,7 @@ export default function DatePicker({
                     key={dayIso}
                     type="button"
                     onClick={() => selectDate(dayIso)}
+                    aria-label={date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
                     className={`flex aspect-square items-center justify-center rounded-[9px] text-[12px] font-medium transition-colors ${
                       isSelected
                         ? 'bg-bg-tint text-ink ring-1 ring-line-strong'
@@ -193,7 +236,7 @@ export default function DatePicker({
                           ? 'bg-bg-tint text-ink'
                           : inMonth
                             ? 'text-ink-soft hover:bg-bg-tint'
-                            : 'text-muted-soft/60 hover:bg-bg-tint'
+                            : 'text-muted-soft opacity-50 hover:bg-bg-tint'
                     }`}
                   >
                     {date.getDate()}

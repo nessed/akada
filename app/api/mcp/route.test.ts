@@ -297,6 +297,9 @@ test('create_tasks says what a task is when asked to, uniformly across the batch
   assert.deepEqual(written.map((row) => row.kind), ['exam', 'reading', 'task']);
   assert.deepEqual(written.map((row) => row.weight), [25, null, null]);
   assert.deepEqual(written.map((row) => row.pages), [null, 38, null]);
+  // One instant for the whole batch would leave undated work in no order.
+  const filed = written.map((row) => String(row.created_at));
+  assert.deepEqual(filed, [...new Set(filed)].sort());
   assert.deepEqual(
     output.structuredContent!.created.map((task) => [task.kind, task.weight, task.pages]),
     [['exam', 25, null], ['reading', null, 38], ['task', null, null]],

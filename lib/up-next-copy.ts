@@ -191,8 +191,8 @@ export function plain(parts: LinePart[]): string {
  * wrong on exactly the day it matters.
  *
  * Each heading claims only what Up next could have offered, which is work:
- * an exam row is never the thing to do, so an unticked one can sit in Overdue
- * right below, or a midterm in Coming, and "nothing open" or "nothing due"
+ * an exam row is never the thing to do, so an unticked one can sit in Loose
+ * ends below, or a midterm in Coming, and "nothing open" or "nothing due"
  * would be false beside it. Set aside is what was up today, not everything
  * open, since work dated past three weeks was never up to set aside.
  */

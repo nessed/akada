@@ -94,6 +94,13 @@ the tokens there, not in `globals.css`.
 
 Saves searching. If one of these moves, fix the line here in the same commit.
 
+- **Terms** (their dates, which are still ahead, whether the active one is on,
+  not begun or over, and `CATALOG_TERM`, the term the landing page names) are
+  `lib/terms.ts`, read in components through `useTerm` (`lib/use-term.ts`).
+  Each term's course list is `lib/catalog/<term>.ts`, wired up in
+  `lib/catalog/search.ts`, built by `scripts/build-catalog.py`.
+- **Overdue** is `isOverdue` in `lib/derive.ts`, never an inline date
+  comparison: a past exam is `isPastExam`, and is not overdue.
 - **Timer keys** (`P`, `B`, `K`, `R`, from any screen) are in
   `components/TimerHotkeys.tsx`, mounted in the root layout. The timer
   screen's own keys (Space, F, Esc) are in `app/timer/page.tsx`.
@@ -131,6 +138,10 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   trench's own sightings are `lib/ocean/sightings-hadal.ts`, and the first
   hours' (dolphins, a manta, a whale shark, a sperm whale, a vampire squid)
   `lib/ocean/sightings-early.ts`.
+- **Connecting to Claude** (the button, the steps, and the switch for when
+  Akada is in Claude's directory) is `lib/claude-page.ts` and
+  `components/claude/ConnectSteps.tsx`; the listing's text is
+  `docs/claude-directory.md`.
 - **Audio hooks** are `lib/use-*.ts` (`use-aquarium-sound`). Sounds are synthesised in Web Audio, not shipped as
   files, so they work on iOS and offline.
 - **Celebrations** (the card when a goal is met or a milestone crossed) are

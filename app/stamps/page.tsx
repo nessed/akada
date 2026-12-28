@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTerm } from '@/lib/use-term';
 import Link from 'next/link';
 import PageShell from '@/components/PageShell';
 import LoadingIndicator from '@/components/LoadingIndicator';
@@ -74,14 +75,7 @@ export default function RecordPage() {
     writeSnapshot(snapshotOf(logged));
   }, [logged]);
 
-  const semesterWeek = useMemo(() => {
-    if (!semester?.startDate || !semester?.endDate) return null;
-    const start = new Date(semester.startDate + 'T00:00:00').getTime();
-    const end = new Date(semester.endDate + 'T00:00:00').getTime();
-    const total = Math.max(1, Math.ceil((end - start) / 86400000 / 7));
-    const elapsed = Math.max(0, (Date.now() - start) / 86400000);
-    return { current: Math.min(total, Math.max(1, Math.ceil(elapsed / 7))), total };
-  }, [semester]);
+  const { progress } = useTerm();
 
   if (isLoading || !progression) {
     return (
@@ -128,9 +122,9 @@ export default function RecordPage() {
                 : `${bound} ${bound === 1 ? 'page' : 'pages'} bound`}
               {` · ${struck} ${struck === 1 ? 'impression' : 'impressions'} struck`}
             </p>
-            {semesterWeek && (
+            {progress && (
               <Stamp>
-                Wk {semesterWeek.current} / {semesterWeek.total}
+                Wk {progress.week} / {progress.weeks}
               </Stamp>
             )}
           </div>

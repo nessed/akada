@@ -407,3 +407,30 @@ test('get_briefing offers the course Today offers when nothing is up', async () 
   const busy = read(await getBriefingTool(token, {}, fakeSupabase(term(today)) as never));
   assert.equal(busy.up_next_quiet, null);
 });
+
+test('get_briefing asks nothing of a term that is over', async () => {
+  const today = utcToday();
+  const tables = term(today);
+  tables.semesters = [{ id: TERM, user_id: 'user-1', label: 'Fall 2026', start_date: shiftDate(today, -110), end_date: shiftDate(today, -10) }];
+
+  // The midterm is still four days off, so the reader's own list outranks
+  // the printed last day and the term is still on.
+  let out = read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
+  assert.equal(out.term.standing, 'on');
+  assert.equal(out.up_next.task.id, 'task-set');
+  assert.ok(out.week.goal_hours > 0);
+
+  // With nothing dated ahead it is over: no work offered, no goal held up.
+  tables.tasks = tables.tasks.map((t) => (t.completed ? t : { ...t, due_date: shiftDate(today, -20) }));
+  out = read(await getBriefingTool(token, {}, fakeSupabase(tables) as never));
+  assert.equal(out.term.standing, 'between');
+  assert.equal(out.up_next, null);
+  assert.equal(out.up_next_quiet, null);
+  assert.equal(out.week.goal_hours, 0);
+  assert.equal(out.week.daily_goal_hours, null);
+  assert.ok(out.suggestions.some((s: string) => s.includes('nothing in it is owed')));
+  assert.ok(!out.suggestions.some((s: string) => /overdue\. Before|short of its|due for recall|no sitting/.test(s)));
+  // Marks still land after a term ends, so the past exam is still raised.
+  assert.equal(out.past_exams.count, 1);
+  assert.equal(out.overdue.tasks.some((t: { kind: string }) => t.kind === 'exam'), false);
+});

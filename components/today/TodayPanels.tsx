@@ -87,7 +87,7 @@ export function ComingPanel({
         <p className="eyebrow m-0 text-ink-soft">Coming</p>
         {coming.length > 0 && (
           <span className="font-serif text-[12.5px] italic text-muted">
-            next {coming.length === 1 ? 'one' : coming.length}
+            next {coming.length === 1 ? 'one' : coming.length} that count{coming.length === 1 ? 's' : ''}
           </span>
         )}
       </div>
@@ -126,6 +126,9 @@ export function ComingPanel({
             >
               {task.dueDate ? Number(task.dueDate.slice(8, 10)) : '—'}
             </span>
+            {/* Past a week out a weekday and a number is three possible
+                months, so the month is said. */}
+            {days > 7 && <span className="eyebrow text-muted">{month(task.dueDate)}</span>}
           </span>
           <span className="min-w-0 flex-1">
             {/* Course, what it is and what it is worth all ride the eyebrow,
@@ -186,6 +189,11 @@ function weekday(date: string | null): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
 }
 
+function month(date: string | null): string {
+  if (!date) return '';
+  return new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' });
+}
+
 /* ── Today's hours ─────────────────────────────────────────────────────── */
 
 export function TodayHours({
@@ -195,6 +203,7 @@ export function TodayHours({
 }: {
   sessions: Session[];
   courses: Course[];
+  /** Nought between terms, when the day is shown and nothing is asked of it. */
   goalHours: number;
 }) {
   const today = isoDate();
@@ -223,9 +232,11 @@ export function TodayHours({
     <section>
       <div className="flex items-baseline justify-between">
         <p className="eyebrow m-0 text-ink-soft">Today</p>
-        <span className="font-serif text-[12.5px] italic text-muted">
-          of <span className="font-mono text-[11px] not-italic tabular-nums">{goalHours}h</span>
-        </span>
+        {goalHours > 0 && (
+          <span className="font-serif text-[12.5px] italic text-muted">
+            of <span className="font-mono text-[11px] not-italic tabular-nums">{goalHours}h</span>
+          </span>
+        )}
       </div>
 
       <p className="m-0 mt-3 font-mono text-[34px] font-medium leading-none tracking-[-0.03em] tabular-nums xl:text-[40px]">
@@ -435,7 +446,16 @@ const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
  * replaced a row of one stroke per goal hour, twenty-odd thin marks that read
  * as a barcode: a week is read by its days.
  */
-export function WeekHours({ courses, sessions }: { courses: Course[]; sessions: Session[] }) {
+export function WeekHours({
+  courses,
+  sessions,
+  resting = false,
+}: {
+  courses: Course[];
+  sessions: Session[];
+  /** Between terms: no goal is drawn, and none is asked for. */
+  resting?: boolean;
+}) {
   const today = isoDate();
   const monday = isoDate(startOfWeek());
   const { days, total } = useMemo(() => {
@@ -555,7 +575,7 @@ export function WeekHours({ courses, sessions }: { courses: Course[]; sessions: 
             'Goal met for the week.'
           )}
         </p>
-      ) : (
+      ) : resting ? null : (
         <Link
           href="/settings#courses"
           className="mt-3 inline-block font-serif text-[12.5px] italic text-muted no-underline transition-colors hover:text-ink"

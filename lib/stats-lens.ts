@@ -1,5 +1,6 @@
 import type { Course, Session, Task } from './data';
 import { clampSessionSeconds, isLoggableDuration } from './session-safety';
+import { isOverdue } from './derive';
 import { isoDate, startOfWeek } from './utils';
 import { DAY_ENDING_HOUR_MAX } from './student-day';
 
@@ -518,7 +519,7 @@ export interface TaskFlowWeek {
 
 export interface TaskFlow {
   weeks: TaskFlowWeek[];
-  /** Open tasks past their date today. */
+  /** Open tasks past their date today, exams already sat aside. */
   overdue: number;
   /** Open tasks with a date in the next seven days. */
   dueSoon: number;
@@ -561,8 +562,8 @@ export function readTaskFlow(tasks: Task[], sessions: Session[], today: string):
       const spent = timeOn.get(t.id) ?? 0;
       if (spent > 0) perTask.push(spent);
     } else if (t.dueDate) {
-      if (t.dueDate < today) overdue += 1;
-      else if (t.dueDate <= soon) dueSoon += 1;
+      if (isOverdue(t, today)) overdue += 1;
+      else if (t.dueDate >= today && t.dueDate <= soon) dueSoon += 1;
     }
   }
   return { weeks, overdue, dueSoon, medianPerTask: median(perTask), timedDone: perTask.length };

@@ -1,3 +1,4 @@
+import { CATALOG_TERM } from '@/lib/terms';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import ChatSketch from '@/components/claude/ChatSketch';
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   // relying on the layout's '%s - Akada' template.
   title: 'Akada: every deadline this term, on one page',
   description:
-    'A study planner for LUMS. Pick your courses from the Fall 2026 list, hand Claude your '
+    `A study planner for LUMS. Pick your courses from the ${CATALOG_TERM} list, hand Claude your `
     + 'course outlines and every deadline goes in, then Akada tells you what to do next.',
   alternates: { canonical: '/' },
   openGraph: {
@@ -29,7 +30,7 @@ const [SAGE, ROSE] = PASTEL_PALETTE;
 const steps = [
   {
     title: 'Pick your courses',
-    text: 'Search the LUMS Fall 2026 list and choose your section. Instructor and class times come with it.',
+    text: `Search the LUMS ${CATALOG_TERM} list and choose your section. Instructor and class times come with it.`,
   },
   {
     title: 'Get your deadlines in',
@@ -176,7 +177,7 @@ export default function LandingPage() {
             </em>
           </h1>
           <p className="mt-6 mb-0 max-w-[540px] font-serif text-[18px] leading-[1.6] text-ink-soft sm:text-[20px]">
-            Pick your courses off the Fall 2026 list, hand Claude your outlines, and every
+            Pick your courses off the {CATALOG_TERM} list, hand Claude your outlines, and every
             quiz, reading and midterm goes in with its date and weight. Then Akada tells
             you what to do next, and times you while you do it.
           </p>
@@ -221,7 +222,7 @@ export default function LandingPage() {
       <section className={`${WRAP} pt-20 sm:pt-28`}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-strong pb-3">
           <p className="eyebrow m-0">How it goes</p>
-          <p className="m-0 font-hand text-[20px] text-muted">about two minutes, then the term runs itself</p>
+          <p className="m-0 font-hand text-[20px] text-muted">about ten minutes, then the term runs itself</p>
         </div>
         <ol className="m-0 grid list-none p-0 md:grid-cols-3">
           {steps.map((step, i) => (
@@ -253,7 +254,7 @@ export default function LandingPage() {
             Hand it your outline. <em className="font-light">Never type a deadline.</em>
           </h2>
           <p className="mt-5 mb-0 font-serif text-[17px] leading-[1.65] text-ink-soft sm:text-[18.5px]">
-            Switch Akada on in Claude once. Then attach an outline and say &ldquo;put
+            Claude is a free AI app, like ChatGPT. Connect Akada to it once. Then attach an outline and say &ldquo;put
             everything into Akada&rdquo;, or ask what to start first, what you need on the
             final, or to be quizzed on last week&apos;s readings. It reads your planner and
             writes into it for you.

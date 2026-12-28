@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/lib/site-url';
 import type { readAccessToken } from '@/lib/mcp-auth';
 import { siteUrl, type mcpSupabase } from './_shared';
 
@@ -7,6 +8,14 @@ import { siteUrl, type mcpSupabase } from './_shared';
  * three of quizUrl); the wording of every reply is part of the connector's
  * contract, so it lives here once.
  */
+
+/**
+ * What a tool says when the student connected Claude before setting Akada
+ * up. "No active semester is set" sent them nowhere: Claude cannot make a
+ * term or a course, so it has to say where that is done, and with what.
+ */
+export const NO_TERM =
+  `This student has not set up a term in Akada yet, so there are no courses to read or write. That is done in the app, not here: ask them to open ${SITE_URL}, pick their courses and check the term dates (about two minutes), then say when it is done and try again.`;
 
 export type AuthenticatedToken = ReturnType<typeof readAccessToken>;
 export type McpSupabaseClient = ReturnType<typeof mcpSupabase>;

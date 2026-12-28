@@ -14,7 +14,7 @@ export function outlinePrompt(courseCodes: string[]): string {
   const courses = courseCodes.length ? courseCodes.join(', ') : 'my courses';
   return `I'm going to attach my course outlines for ${courses}. Wait until I have actually attached them before you do anything.
 
-Then read each one and put every assignment, reading, quiz and exam into Akada under its course, with the due date and what it is worth as a percentage of the course where the outline says. Mark readings as readings with their page count when the outline gives one, and exams as exams.
+Then read each one and put every assignment, reading, quiz and exam into Akada under its course, with the due date and what it is worth as a percentage of the course where the outline says. Mark readings as readings with their page count when the outline gives one, and exams as exams. Put how each course is graded into its grading scheme too, for me to accept in Akada.
 
 Don't guess a date or a weight the outline doesn't give. Tell me what was missing or unclear instead, and list what you added when you're done.`;
 }

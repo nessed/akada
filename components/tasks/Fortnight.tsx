@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import type { Course, Task } from '@/lib/data';
+import { isOverdue } from '@/lib/derive';
 import { isoDate } from '@/lib/utils';
 
 /**
@@ -12,7 +13,7 @@ import { isoDate } from '@/lib/utils';
  * and the week after is empty, which is the one thing a reader planning an
  * evening needs to see. So the strip draws the load rather than the items:
  * one short bar per task in its course colour, an exam as a hollow ring on
- * top of its day, and whatever slipped past its date piled up in a column of
+ * top of its day, and whatever work slipped past its date piled up in a column of
  * its own at the left. Pressing a day narrows the list under it to that day,
  * and pressing it again lets go.
  */
@@ -53,7 +54,7 @@ export default function Fortnight({ tasks, courses, picked, onPick }: Props) {
       };
     });
     const late = open
-      .filter((t) => (t.dueDate as string) < today)
+      .filter((t) => isOverdue(t, today))
       .map((t) => ({ id: t.id, color: colour(t), exam: t.kind === 'exam', title: t.title }));
     return { days, late };
   }, [courses, tasks, today]);

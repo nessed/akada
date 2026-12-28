@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import type { TaskKind } from '@/lib/data';
+import { pagesTyped } from '@/lib/pages-typed';
 import { looksLikeReading } from '@/lib/recall';
 
 const KINDS: { v: TaskKind; l: string }[] = [
@@ -59,7 +60,7 @@ export function useKindDraft(initial?: { kind?: TaskKind; pages?: number | null;
       const kind = kindFor(title);
       return {
         kind,
-        pages: kind === 'reading' ? numberOrNull(pages) : null,
+        pages: kind === 'reading' ? pagesTyped(pages) : null,
         weight: numberOrNull(weight),
       };
     },
@@ -115,13 +116,17 @@ export default function KindFields({
       </div>
 
       {kind === 'reading' ? (
-        <label className={`${field} w-[92px]`}>
+        <label className={`${field} w-[104px]`} title="How many pages, or the range: 3-46. Optional.">
           <input
             value={draft.pages}
-            onChange={(e) => draft.setPages(e.target.value.replace(/[^\d]/g, ''))}
-            inputMode="numeric"
+            onChange={(e) => draft.setPages(e.target.value.replace(/[–—]/g, '-').replace(/[^\d-]/g, ''))}
+            onBlur={() => {
+              const count = pagesTyped(draft.pages);
+              if (count !== null) draft.setPages(String(count));
+            }}
+            inputMode="text"
             placeholder="—"
-            aria-label="Pages"
+            aria-label="How many pages, or a range"
             className="w-full min-w-0 border-0 bg-transparent p-0 text-right font-mono text-[14px] text-ink outline-none placeholder:text-muted-soft"
           />
           <span aria-hidden className="font-mono text-[11px] text-muted">pp</span>

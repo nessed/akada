@@ -32,6 +32,11 @@ import { finishedUndo, skippedUndo, useUndo } from '@/components/Undo';
 import KindFields, { useKindDraft } from '@/components/tasks/KindFields';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
+import BetweenTerms from '@/components/today/BetweenTerms';
+import LooseEnds from '@/components/today/LooseEnds';
+import { atRest } from '@/lib/terms';
+import { awaitsDate, isOverdue, isPastExam } from '@/lib/derive';
+import { useTerm } from '@/lib/use-term';
 import CourseSearchInput from '@/components/CourseSearchInput';
 import type { Course, Task } from '@/lib/data';
 import { useUpNext } from '@/lib/use-up-next';
@@ -45,6 +50,7 @@ import {
   logicalToday,
   PASTEL_PALETTE,
   resolveTint,
+  sessionsThisWeek,
 } from '@/lib/utils';
 import { isLoggableDuration } from '@/lib/session-safety';
 import {
@@ -60,7 +66,6 @@ import {
   useCourses,
   useSessions,
   useTasks,
-  useActiveSemester,
   useUserSettings,
   useWeakPoints,
   addCourseOptimistic,
@@ -123,13 +128,13 @@ function DashboardPageContent() {
   const { courses: rawCourses, isLoading: coursesLoading } = useCourses();
   const { sessions: rawSessions, isLoading: sessionsLoading } = useSessions();
   const { tasks, isLoading: tasksLoading } = useTasks();
-  const { semester } = useActiveSemester();
   const { settings } = useUserSettings();
   // Up next, and what its plan draws on. Called up here with every other
   // hook, above the loading return, so the order of hooks never changes
   // between the render that is loading and the one that is not.
   const up = useUpNext();
   const today = up.today;
+  const { semester, phase, standing, progress } = useTerm(today);
   const { weakPoints, loaded: weakLoaded, available: weakAvailable } = useWeakPoints();
 
   const courses = rawCourses;
@@ -355,7 +360,7 @@ function DashboardPageContent() {
    * the rows that did land stay landed.
    */
   async function handleRescheduleOverdue() {
-    const stale = tasks.filter((t) => !t.completed && t.dueDate && t.dueDate < today);
+    const stale = tasks.filter((t) => isOverdue(t, today));
     if (stale.length === 0) return;
     // Each row's own date, so the undo puts every one back where it was
     // rather than on one date for all of them.
@@ -372,6 +377,30 @@ function DashboardPageContent() {
     } catch (error) {
       console.error('Failed to reschedule overdue tasks:', error);
       notify('Some of those did not move.');
+    }
+  }
+
+  /** Loose ends' "Tick them off": every exam whose day has gone, and back. */
+  async function handleTickExams() {
+    const sat = tasks.filter((t) => isPastExam(t, today));
+    if (sat.length === 0) return;
+    try {
+      await Promise.all(sat.map((t) => toggleTaskOptimistic(t)));
+      offer(
+        sat.length === 1
+          ? finishedUndo(sat[0])
+          : {
+              label: `Ticked off ${sat.length} exams`,
+              restore: async () => {
+                await Promise.all(
+                  sat.map((t) => updateTaskOptimistic(t.id, { completed: false, completedAt: null })),
+                );
+              },
+            },
+      );
+    } catch (error) {
+      console.error('Failed to tick off past exams:', error);
+      notify('Some of those did not update.');
     }
   }
 
@@ -559,9 +588,12 @@ function DashboardPageContent() {
   }
 
   const todayTasks = tasks.filter((t) => !t.completed && t.dueDate === today);
-  const overdueTasks = tasks.filter(
-    (t) => !t.completed && t.dueDate && t.dueDate < today,
-  );
+  const overdueTasks = tasks.filter((t) => isOverdue(t, today));
+  // A term that is over, or not begun, is owed nothing: the hours are shown
+  // and no goal is held up against them (see lib/terms.ts).
+  const between = standing === 'between';
+  const restingCourses = atRest(courses, standing);
+  const dailyGoal = standing === 'on' ? (settings?.dailyGoalHours ?? 4) : 0;
   // The reader's day, not the wall clock's: at 3am with a day that ends at
   // 8, the page's hours are still yesterday's and so is its date.
   const now = logicalToday();
@@ -585,13 +617,6 @@ function DashboardPageContent() {
   const overdueRest = overdueTasks
     .filter((t) => !onUpNext.has(t.id))
     .sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string));
-  // Dates are optional on a semester now (Settings → Semester lets you start
-  // one with just a label). No dates just means no progress ribbon to show.
-  const semesterInfo =
-    semester?.startDate && semester?.endDate
-      ? getSemesterInfo(semester.startDate, semester.endDate, today)
-      : null;
-
   return (
     <PageShell wide>
       {/* The page header. The date is a line of data above the title rather
@@ -601,11 +626,26 @@ function DashboardPageContent() {
         <div className="min-w-0">
           <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
             {dateLine}
-            {semesterInfo && (
+            {/* Dates are optional on a semester, and a term with none says
+                nothing here. One that is over says so rather than counting
+                its last week for as long as the break lasts. */}
+            {progress && (
               <>
-                {' · '}Week {semesterInfo.currentWeek} of {semesterInfo.totalWeeks}
+                {' · '}Week {progress.week} of {progress.weeks}
                 {' · '}
-                {semesterInfo.daysRemaining} days left
+                {progress.daysLeft === 0 ? 'last day' : `${progress.daysLeft} ${progress.daysLeft === 1 ? 'day' : 'days'} left`}
+              </>
+            )}
+            {phase === 'after' && semester?.endDate && (
+              <>
+                {' · '}
+                {semester.label} ended {shortDay(semester.endDate)}
+              </>
+            )}
+            {phase === 'before' && semester?.startDate && (
+              <>
+                {' · '}
+                {semester.label} starts {shortDay(semester.startDate)}
               </>
             )}
           </p>
@@ -671,7 +711,9 @@ function DashboardPageContent() {
                 up. Only the drawing sees the live sitting; the pick came from
                 useUpNext, which never does. With nothing to pick it is the
                 quiet state, which still has a course and a Start. */}
-            {up.reading.pick ? (
+            {between && semester ? (
+              <BetweenTerms semester={semester} sessions={sessions} tasks={tasks} />
+            ) : up.reading.pick ? (
               <WithLiveSessions sessions={sessions}>{(shown) => (
                 <UpNext
                   view={up}
@@ -722,15 +764,15 @@ function DashboardPageContent() {
                 is still the day's work. The pick's course goes first, so the
                 card directly under Up next is the one its plan starts with.
                 See lib/recall. */}
-            <RecallDeck
+            {!between && <RecallDeck
               states={recallFirst(recall?.queue ?? [], up.reading.pick?.course.id ?? null)}
               courses={courses}
               closing="That's today's recall."
               onStudy={studyRecall}
               available={recallAvailable}
-            />
+            />}
 
-            {overdueRest.length > 0 && (
+            {!between && overdueRest.length > 0 && (
               <TaskSection
                 title="Overdue"
                 count={overdueRest.length}
@@ -795,6 +837,12 @@ function DashboardPageContent() {
               </TaskSection>
             )}
 
+            <LooseEnds
+              satExams={tasks.filter((t) => isPastExam(t, today))}
+              undated={tasks.filter(awaitsDate)}
+              courses={courses}
+              onTickExams={handleTickExams}
+            />
             </div>
           </div>
           <div className="mt-8 xl:mt-0">
@@ -802,20 +850,23 @@ function DashboardPageContent() {
               <TodayHours
                 sessions={shown}
                 courses={courses}
-                goalHours={settings?.dailyGoalHours ?? 4}
+                goalHours={dailyGoal}
               />
             )}</WithLiveSessions>
             {/* The week against its goal, at the same size as the day: it is
-                one of the two numbers Today is read for. */}
-            <div className="mt-7 border-t border-line pt-7">
-              <WithLiveSessions sessions={sessions}>{(shown) => <WeekHours courses={courses} sessions={shown} />}</WithLiveSessions>
-            </div>
+                one of the two numbers Today is read for. Off the term it is
+                drawn only once there is something in it. */}
+            {(standing === 'on' || sessionsThisWeek(sessions).length > 0) && (
+              <div className="mt-7 border-t border-line pt-7">
+                <WithLiveSessions sessions={sessions}>{(shown) => <WeekHours courses={restingCourses} sessions={shown} resting={standing !== 'on'} />}</WithLiveSessions>
+              </div>
+            )}
             {/* Next Mark. One quiet line naming the nearest true thing, and
                 nothing when nothing is close. A reward line rather than a
                 to-do, so it sits under the hours it comes from, not over Up
                 next; and it waits for the first session, since before that
                 it is a distance to a tally nobody has met. */}
-            {!sessionsLoading && rawSessions.length > 0 && (
+            {standing === 'on' && !sessionsLoading && rawSessions.length > 0 && (
               <div className="mt-4">
                 <NextMarkLine surface="today" href="/stamps" />
               </div>
@@ -833,7 +884,7 @@ function DashboardPageContent() {
 
             {/* The courses: each one's hours this week against its goal and
                 what it has open, a row of four under the fold. */}
-            <WithLiveSessions sessions={sessions}>{(shown) => <CourseLine courses={courses} sessions={shown} tasks={tasks} />}</WithLiveSessions>
+            <WithLiveSessions sessions={sessions}>{(shown) => <CourseLine courses={restingCourses} sessions={shown} tasks={tasks} />}</WithLiveSessions>
           </div>
 
           {/* The readings: what is coming, the week, and the two numbers that
@@ -841,13 +892,15 @@ function DashboardPageContent() {
               so it ends where they do. */}
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
             <div className="settle-in flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
-            <ComingPanel
+            {/* Between terms there is nothing ahead, and the reading pile the
+                panel would fall back on belongs to a term that is done. */}
+            {!between && <ComingPanel
               tasks={tasks}
               courses={courses}
               sessions={sessions}
               recall={recall}
               onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
-            />
+            />}
             <BeforeExamPanel tasks={tasks} courses={courses} />
             </div>
             <div className="mt-7 flex items-baseline justify-between font-serif text-[12.5px] italic text-muted">
@@ -855,11 +908,11 @@ function DashboardPageContent() {
                   streak asks a student to study on the Saturday of a wedding
                   and then punishes them for the wedding. */}
               <WeeksRunning />
-              {semesterInfo && (
+              {progress && (
                 <span>
                   day{' '}
                   <span className="font-mono text-[11px] not-italic tabular-nums text-ink">
-                    {semesterInfo.totalWeeks * 7 - semesterInfo.daysRemaining} / {semesterInfo.totalWeeks * 7}
+                    {progress.day} / {progress.days}
                   </span>{' '}
                   of the term
                 </span>
@@ -867,15 +920,15 @@ function DashboardPageContent() {
             </div>
             {/* The term as a row of weeks: the ones behind, the one this is,
                 and what is left. A count of weeks, never a percentage. */}
-            {semesterInfo && semesterInfo.totalWeeks > 0 && (
+            {progress && (
               <div aria-hidden className="mt-2.5 flex gap-1">
-                {Array.from({ length: semesterInfo.totalWeeks }, (_, i) => (
+                {Array.from({ length: progress.weeks }, (_, i) => (
                   <span
                     key={i}
                     className={`h-2.5 flex-1 rounded-[2px] ${
-                      i + 1 < semesterInfo.currentWeek ? 'bg-ink-soft' : i + 1 === semesterInfo.currentWeek ? '' : 'bg-bg-tint'
+                      i + 1 < progress.week ? 'bg-ink-soft' : i + 1 === progress.week ? '' : 'bg-bg-tint'
                     }`}
-                    style={i + 1 === semesterInfo.currentWeek ? { background: 'var(--highlight-yellow)' } : undefined}
+                    style={i + 1 === progress.week ? { background: 'var(--highlight-yellow)' } : undefined}
                   />
                 ))}
               </div>
@@ -1038,6 +1091,7 @@ function DashboardPageContent() {
             <div className="flex flex-col gap-[18px]">
               <SheetField label="Course">
                 <CourseSearchInput
+                  term={semester?.label}
                   autoFocus
                   query={courseQuery}
                   onQueryChange={(v) => {
@@ -1198,18 +1252,10 @@ function WeeksRunning() {
   );
 }
 
-function getSemesterInfo(startDate: string, endDate: string, today: string) {
-  const totalDays = Math.max(1, daysBetween(startDate, endDate) + 1);
-  const elapsedDays = Math.min(Math.max(0, daysBetween(startDate, today) + 1), totalDays);
-  const totalWeeks = Math.max(1, Math.ceil(totalDays / 7));
-  const currentWeek = Math.min(totalWeeks, Math.max(1, Math.ceil(elapsedDays / 7)));
-  const daysRemaining = Math.max(0, daysBetween(today, endDate));
-  return {
-    totalWeeks,
-    currentWeek,
-    daysRemaining,
-    percent: Math.round((elapsedDays / totalDays) * 100),
-  };
+/** "18 Dec", the way the date line writes a day. */
+function shortDay(iso: string): string {
+  const d = new Date(iso + 'T12:00:00');
+  return `${d.getDate()} ${d.toLocaleDateString(undefined, { month: 'short' })}`;
 }
 
 /**

@@ -465,6 +465,29 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   reward line read off them, not a to-do, so it never sits over Up next. On a
   course page the band is the strip of four figures. Nothing frames it: it
   leads by position and size.
+- **Between terms, Today asks for nothing.** Once the active term's last day
+  has passed and nothing open is dated ahead (`termStanding` in
+  `lib/terms.ts`), `BetweenTerms` takes Up next's place: "Fall 2026 is behind
+  you.", the term's hours and sittings as plain totals, when the next term
+  starts, **Start Spring 2027** (straight to the filled-in form in Settings)
+  and **Look back** (Stats). Overdue, recall, Coming, the next mark and every
+  goal rest, the week is drawn only if it has hours in it, and the rail
+  offers no start. The date line says "Fall 2026 ended 18 Dec". It used to
+  hold at "Week 16 of 16 · 0 days left" with 23 hours owed for as long as the
+  break lasted. A term not yet begun rests its goals too and says "Spring
+  2027 starts 11 Jan". Dated work past the last day keeps the term on, since
+  the reader's list outranks a printed date. No congratulation, and no
+  verdict on the totals.
+- **Loose ends**, last in the day's column (`LooseEnds`), is what waits on
+  the reader without being work, a serif line each: exams whose day has gone
+  and were never ticked, with **Tick them off** (one tap, one undo), and
+  courses with a grading scheme waiting to be accepted, and graded work with
+  no date yet, heaviest first. Never `warn`, never a
+  count badge, and not drawn when there is nothing.
+- **An exam is never overdue.** Nobody can do Tuesday's midterm on Thursday,
+  so a past exam is left out of every overdue count, list and "Reschedule
+  all" (`isOverdue` and `isPastExam` in `lib/derive.ts`), and its date is set
+  in `muted`, not `warn`.
 - **Today is three things.** Up next, the hours (the day's and the week's),
   and Coming. Everything else
   it carries is conditional: the recall card when something is due, with the
@@ -485,7 +508,8 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   colour and how many tasks it has open, each a link to its page. It was a
   single line of codes and hours that read as a footnote. **Coming** sets
   each row's date like a diary's margin, the weekday as an eyebrow over the
-  day of the month in mono (`warn` within two days), with the course, "exam"
+  day of the month in mono (`warn` within two days) and, past a week out, the
+  month under that, with the course, "exam"
   on `warn-tint` and the weight on the eyebrow line over the title. Under the
   run and the day of the term, the term is a row of one mark per week: the
   ones behind in `ink-soft`, this one on the highlighter, the rest in
@@ -557,7 +581,9 @@ and not a drift:
 5. **Catch-up.** Undated work marked high priority.
 6. **The list.** The top of each course's undated list, one per course, in
    the order the student dragged it into: how the mastery trackers and the
-   undated readings come up when nothing is dated. The rest of each list are
+   undated readings come up when nothing is dated. Graded work with no date
+   (a presentation "in week 14") is passed over while its course has readings
+   or anything dated ahead: it is waiting on a date, not next. The rest of each list are
    notes to self and stay on the course page.
 7. **Later.** Dated eight days to three weeks out, or more than a week late.
    Work more than a week late is a loose end rather than the next thing, and
@@ -584,7 +610,7 @@ them in different orders), and a dragged list always holds within its course.
 - **An exam is never the task**, not before its day, not on it, not after.
   Before it the work leading up to it is; on the day there is no prep, since
   the day of an exam is for the exam; after it, an unticked exam waits in
-  Overdue to be ticked.
+  Loose ends to be ticked.
 - **Which exams pull.** The pieces recall prepares for (`preparesFor`): worth
   a fifth of the course, or an unweighted exam that calls itself a midterm, a
   final or an exam, one to fourteen days out. A quiz worth two per cent
@@ -685,8 +711,8 @@ makes it that course:
 | No work is open | "No work is open on the list." | **Start MATH 45 min**, **Add a task** |
 
 Each heading claims only what Up next could have offered, which is work. An
-exam row is never the thing to do, so an unticked one can sit in Overdue
-right below, or a midterm in Coming, and "nothing open" or "nothing due"
+exam row is never the thing to do, so an unticked one can sit in Loose
+ends below, or a midterm in Coming, and "nothing open" or "nothing due"
 would be false beside it. Set aside is what was up today and not everything
 open, since work dated past three weeks was never up to be set aside.
 
@@ -2813,8 +2839,8 @@ the one screen that looked like a spreadsheet. It is now a planner spread.
   date bands would fight the dates, so it is made where it means something,
   inside one course.
 - **The bands.** By day, the list reads Overdue, Today, then each of the next
-  seven days by name (Tomorrow, then Friday, Saturday...), then Later and
-  Open ended. By course, one band per course. Each band holds its name in a
+  seven days by name (Tomorrow, then Friday, Saturday...), then Later,
+  Open ended, and Been and gone (past exams still to tick, in `muted`). By course, one band per course. Each band holds its name in a
   168px left margin, serif 20px with the date or course name under it in
   italic, and from 1024px that margin is **sticky** while the band's rows go
   past, the way a diary keeps the date at the head of the page. Below 1024,
@@ -3292,6 +3318,7 @@ that still looked like an admin panel.
   mark, on hover at desktop widths and always on a phone. It was a bare
   circle, which on a book cover could have meant anything. The rail's rows
   keep the round mark, since their label is right beside it.
+- Between terms the books show the week's hours with no goal or strokes.
 - **The label on the plank** is what a library would write there: what is
   open (serif italic, overdue in `warn`), then the term's hours in mono and
   when it was last sat.
@@ -3616,11 +3643,27 @@ met, and never again:
 **Setup** (`/onboarding`) follows the same idea. It is four steps: what
 Akada is, the courses (searched in the catalog, section picked, weekly goal
 set at two hours a credit, a typed name for anything not listed), the term
-(the one under way is already chosen), and **what's due**: the two ways to
+(the one under way, or the next to start, is already chosen; terms and their
+dates come from `lib/terms.ts`, never one that is over), and **what's due**: the two ways to
 get deadlines in, since everything Today draws runs off them. It asks for no
 photo and not for the name signup already took; the daily goal keeps its
 default and lives in Settings. Adding a new term's courses
 (`?newSemester=1`) is the courses step and the deadlines step.
+
+- **Choosing a section adds the course.** There is no second press to find,
+  and Continue takes a course that was found but not yet added. Text left in
+  the field that is not a course is asked about, never guessed at or dropped.
+- **The step is in the URL** (`?step=`), so the browser's Back goes back one
+  step, and what has been picked is kept on the device
+  (`lib/setup-draft.ts`) until it is written, so a refresh loses nothing.
+- **Claude is introduced where it is first named**: an AI app, a free account
+  is enough, and nothing is missing without it.
+
+**Waiting for the confirmation mail** (`/auth/check-email`) names the address,
+says who the mail may say it is from, sends it again, and lets someone who
+opened it on their phone sign in here. A link opened on another device has
+still confirmed the address, so `/auth?confirmed=1` says so; it never calls
+that link expired.
 
 ### The document shell
 Every document (the guide, `/claude`, `/docs`, `/privacy`, `/terms`) sits in
@@ -3673,10 +3716,21 @@ do that job in place, so it went.
 **Akada in Claude** (`/claude`) is the guide's sibling for the connector,
 in the same shell and public for the same reason: it is the page to send a
 friend. It shows the exchange (an outline handed over, the deadlines landing
-on Today) as a drawn example labelled as one, the three-step setup, things
+on Today) as a drawn example labelled as one, the setup steps, things
 to say with a copy beside each, and what happens to data, in claims the code
 backs. It never says "MCP", says "connector" only where Claude's own screens
-do, and names no Claude plan. `/docs` stays the reference for every tool, and
+do, and names the free plan only to say it is enough.
+
+**The connecting steps are drawn once**, by `components/claude/ConnectSteps.tsx`,
+and `/claude`, `/docs` and the Ask Claude sheet all use it. The first step is a
+button, **Open Akada in Claude**, which lands on Claude's own form with Akada
+filled in, so nobody searches or pastes. The name and address sit under
+"Nothing filled in?", each a `CopyField`: a line of its own with a Copy button,
+never an address in the middle of a sentence. When Akada is listed in Claude's
+directory, `DIRECTORY_SLUG` in `lib/claude-page.ts` is the one thing to set:
+the button goes to the listing and the steps drop to two.
+
+ `/docs` stays the reference for every tool, and
 `/privacy#assistants` the policy; both belong to the connector's own work and
 are linked, never restated. Everything in the app that hands work to Claude
 goes through **one sheet** (`components/claude/ClaudeSheet.tsx`, opened with
@@ -3689,12 +3743,12 @@ something was copied, a button that copied without a word. The sheet says
 what this one will do in one serif line ("Claude reads the ECON 100 outline
 and proposes how it is marked. Nothing counts until you accept it here."),
 shows the exact prompt it is about to copy in a scrollable serif block, has
-Copy beside Close, and carries the same footer under every prompt: "Akada is
-a connector in Claude. Connect it once (Claude › Customize › Connectors ›
-Akada), then paste this into a chat with Akada switched on. **How to
-connect**", which leads here through `CLAUDE_PAGE`. The app cannot see
-whether an account is connected, so the footer is always there. After the
-first one a reader knows what every Claude button does. The prompts live
+Copy beside Close. An account that has never let Claude in gets the
+connecting steps first and the prompt under them, with "already done" to skip
+them; one that has gets the prompt and a **How to connect** line. Which it is
+comes off the account (`lib/use-claude-connected.ts`, written by the consent
+page), and it means "has connected", since Claude never says when Akada is
+removed. After copying, the foot of the sheet says where to paste it. The prompts live
 beside what they are for (`lib/grading-prompt.ts`, `lib/recall/prompt.ts`,
 `lib/notes/prompt.ts`, and `lib/claude-asks.ts` for the outline, note and
 quiz asks). Settings has a Claude section for the same links.

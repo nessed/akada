@@ -3,6 +3,7 @@ import Link from 'next/link';
 import LegalPage, { Section } from '@/components/LegalPage';
 import AskList from '@/components/claude/AskList';
 import ChatSketch from '@/components/claude/ChatSketch';
+import ConnectSteps from '@/components/claude/ConnectSteps';
 import { PASTEL_PALETTE } from '@/lib/utils';
 
 const [SAGE, ROSE] = PASTEL_PALETTE;
@@ -18,8 +19,9 @@ export const metadata: Metadata = {
 // The student-facing half of the connector. /docs is the reference (every
 // tool, what each one reads or deletes, Claude Code setup); this page is the
 // one to send a friend. It never says "MCP", says "connector" once because
-// Claude's own screens use the word, and makes no claim about which Claude
-// plans can connect until that has been checked.
+// Claude's own screens use the word. A free Claude account can add one custom
+// connector (Claude's help centre, checked December 2026), which is all this
+// needs.
 
 const ASKS = [
   { say: 'Brief me.', note: 'Claude reads where you stand in one go, the same reading Today makes, and starts from there.' },
@@ -49,25 +51,31 @@ export default function ClaudePage() {
       <ChatSketch />
 
       <Section id="setup" title="Set it up, once" aside="you only ever do this once">
-        <ol className="doc-steps">
-          <li>
-            In Claude, open <strong>Customize</strong>, then <strong>Connectors</strong>.
-            Search for <strong>Akada</strong> and press <strong>Connect</strong>.
-          </li>
-          <li>
-            Akada opens. Sign in with your Akada account and allow the connection. You
-            land back in Claude.
-          </li>
-          <li>
-            In a chat, open the connectors menu and check Akada is switched on.
-          </li>
-        </ol>
         <p>
-          That&apos;s it. Stuck, or using Claude Code? The{' '}
-          <Link className="hand-underline text-ink" href="/docs#connect">
-            connector page
+          About five minutes, easiest on a laptop. Once it is connected it works in Claude
+          on your phone too.
+        </p>
+        <p>
+          <strong>Set Akada up first.</strong>{' '}
+          <Link className="hand-underline text-ink" href="/auth?mode=signup">
+            Make an account
           </Link>{' '}
-          has the long version.
+          and pick your courses. Claude files each deadline under a course, so it needs them
+          to be there.
+        </p>
+        <ConnectSteps />
+        <p>
+          Then start a new chat, attach an outline, and say &ldquo;put everything into
+          Akada&rdquo;. If Claude says it can&apos;t reach Akada, press <strong>+</strong> in
+          the chat, then <strong>Connectors</strong>, and switch Akada on.
+        </p>
+        <p>
+          Claude is a separate app, made by Anthropic, with its own account. Akada does not
+          need it: you can{' '}
+          <a className="hand-underline text-ink" href="#without">
+            do everything by hand
+          </a>
+          .
         </p>
       </Section>
 
@@ -151,7 +159,7 @@ export default function ClaudePage() {
 
       <Section id="without" title="Without Claude">
         <p>
-          Everything still works. Add deadlines on <strong>Tasks</strong>, start a timer
+          Everything still works, and you need no Claude account. Add deadlines on <strong>Tasks</strong>, start a timer
           from any of them, and{' '}
           <Link className="hand-underline text-ink" href="/guide">
             the guide

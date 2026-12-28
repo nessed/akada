@@ -11,6 +11,9 @@ import { useCourses, useSessions, useTasks } from '@/lib/data-hooks';
 import { sortCourses } from '@/lib/data/course-order';
 import { isLoggableDuration } from '@/lib/session-safety';
 import type { Course } from '@/lib/data';
+import { isOverdue } from '@/lib/derive';
+import { atRest } from '@/lib/terms';
+import { useTerm } from '@/lib/use-term';
 import { formatHM, isoDate, resolveTint, startOfWeek, totalSeconds } from '@/lib/utils';
 
 /**
@@ -33,15 +36,17 @@ export default function CoursesPage() {
 
   const today = isoDate();
   const weekStart = isoDate(startOfWeek());
+  // Between terms nothing is owed, so the shelf shows hours without goals.
+  const { standing } = useTerm(today);
 
   const rows = useMemo(() => {
-    const ordered = sortCourses(raw);
+    const ordered = atRest(sortCourses(raw), standing);
     return ordered.map((course) => {
       const mine = sessions.filter(
         (s) => s.courseId === course.id && isLoggableDuration(s.durationSeconds),
       );
       const open = tasks.filter((t) => t.courseId === course.id && !t.completed);
-      const overdue = open.filter((t) => t.dueDate && t.dueDate < today).length;
+      const overdue = open.filter((t) => isOverdue(t, today)).length;
       const last = mine.reduce<string | null>(
         (acc, s) => (acc == null || s.date > acc ? s.date : acc),
         null,
@@ -55,7 +60,7 @@ export default function CoursesPage() {
         last,
       };
     });
-  }, [raw, sessions, tasks, today, weekStart]);
+  }, [raw, sessions, standing, tasks, today, weekStart]);
 
   if (coursesLoading || sessionsLoading || tasksLoading) {
     return (
@@ -80,7 +85,8 @@ export default function CoursesPage() {
       <header className="mb-9">
           <p className="m-0 mb-1.5 font-serif italic text-[13.5px] text-muted">
             {rows.length} {rows.length === 1 ? 'course' : 'courses'} · {formatHM(termTotal)} this
-            term · {formatHM(weekTotal)} of {weekGoal}h this week
+            term · {formatHM(weekTotal)}
+            {weekGoal > 0 && ` of ${weekGoal}h`} this week
           </p>
           <h1 className="m-0 font-serif text-[32px] font-medium leading-[1.05] tracking-[-0.025em] md:text-[36px]">
             Courses
@@ -206,9 +212,10 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
           </span>
           <span className="block">
             <span className="block font-mono text-[10.5px] text-muted">
-              <span className="text-ink">{formatHM(weekSeconds)}</span> / {course.weeklyGoalHours}h
+              <span className="text-ink">{formatHM(weekSeconds)}</span>
+              {course.weeklyGoalHours > 0 && ` / ${course.weeklyGoalHours}h`}
             </span>
-            <HourStrokes
+            {course.weeklyGoalHours > 0 && <HourStrokes
               seconds={weekSeconds}
               goalHours={course.weeklyGoalHours}
               color={course.color}
@@ -217,7 +224,7 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
               max={10}
               className="mt-1.5 !gap-1"
               label={`${course.code}, ${formatHM(weekSeconds)} of ${course.weeklyGoalHours} hours this week`}
-            />
+            />}
           </span>
         </Link>
         <button

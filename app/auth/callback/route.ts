@@ -102,7 +102,20 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) return redirectTo('/auth?error=link_expired');
+    if (error) {
+      // The code can only be exchanged in the browser that asked for it: the
+      // verifier is a cookie there. Someone who signs up on a laptop and
+      // opens the mail on their phone lands here with a link that did its
+      // job, since Supabase confirms the address before it sends them on.
+      // Saying "expired" to them ended the sign-up.
+      const next = safeNextPath(searchParams.get('next'));
+      const elsewhere = !request.cookies.getAll().some(({ name }) => name.includes('code-verifier'));
+      if (!elsewhere) return redirectTo('/auth?error=link_expired');
+      if (next === '/auth/reset') return redirectTo('/auth?error=reset_elsewhere');
+      // `next` is left behind: a connection to Claude started on the other
+      // device has to be finished there.
+      return redirectTo('/auth?confirmed=1');
+    }
   } else if (tokenHash && isOtpType(otpType)) {
     const { error } = await supabase.auth.verifyOtp({
       type: otpType,

@@ -4,7 +4,7 @@ import { createServer } from './route';
 import { READ_SCOPE, WRITE_SCOPE } from './scopes';
 import { GROUPS } from '@/app/docs/tools';
 
-type Tool = { title?: string; enabled: boolean; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } };
+type Tool = { title?: string; enabled: boolean; annotations?: { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean } };
 
 function toolsFor(scope: string) {
   const server = createServer({
@@ -27,6 +27,9 @@ test('every tool carries a title and the annotation its verb calls for', () => {
   assert.ok(Object.keys(tools).length >= 36);
   for (const [name, tool] of Object.entries(tools)) {
     assert.ok(tool.title, `${name} has no title`);
+    // Claude's directory reads these two off the annotations.
+    assert.equal(tool.annotations?.title, tool.title, name);
+    assert.equal(typeof tool.annotations?.readOnlyHint, 'boolean', name);
     const readOnly = tool.annotations?.readOnlyHint === true;
     const destructive = tool.annotations?.destructiveHint === true;
     assert.ok(readOnly || tool.annotations?.destructiveHint !== undefined, `${name} declares neither hint`);

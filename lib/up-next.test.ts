@@ -842,3 +842,24 @@ test('the MCP why, one row of the table at a time', () => {
   assert.equal(whyOf(at(null, { tier: 'catch-up' }, { priority: 'high' }), TODAY), 'high priority, no date');
   assert.equal(whyOf(at(null, { tier: 'list' }), TODAY), 'next on the list');
 });
+
+test('graded work with no date waits behind what its course does have next', () => {
+  // An outline read in before term: a presentation "in week 14", chapters by
+  // the week, and the first assignment a month away.
+  const today = '2026-12-28';
+  const presentation = task('presentation', 'pol', { weight: 15 });
+  const essay = task('essay', 'pol', { weight: 15, dueDate: '2027-02-15' });
+  const chapter = task('ch1', 'math', { kind: 'reading', pages: 44 });
+  const r = readUpNext({ today, courses: [MATH(), POL()], tasks: [presentation, essay, chapter], sessions: [] });
+  assert.deepEqual(keys(r.ranked), ['ch1']);
+
+  // With nothing dated ahead of it, it is the only thing to do and comes up.
+  const alone = readUpNext({ today, courses: [POL()], tasks: [presentation], sessions: [] });
+  assert.equal(alone.pick?.key, 'presentation');
+
+  // Dragged into place by the student, it keeps the place they gave it.
+  const placed = readUpNext({
+    today, courses: [POL()], tasks: [{ ...presentation, position: 0 }, essay], sessions: [],
+  });
+  assert.equal(placed.pick?.key, 'presentation');
+});

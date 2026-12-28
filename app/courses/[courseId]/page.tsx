@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { isOverdue, isPastExam } from '@/lib/derive';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
@@ -340,9 +341,10 @@ export default function CoursePage() {
   const details = catalogDetails(course);
   const today = isoDate();
   const weekSeconds = totalSeconds(sessionsThisWeek(courseSessions));
-  const overdueCount = open.filter((t) => t.dueDate && t.dueDate < today).length;
-  // The earliest dated task still open, whatever order the list is in.
-  const nextDue = open.reduce<Task | null>(
+  const overdueCount = open.filter((t) => isOverdue(t, today)).length;
+  // The earliest dated task still open, whatever order the list is in. An
+  // exam already sat is not next.
+  const nextDue = open.filter((t) => !isPastExam(t, today)).reduce<Task | null>(
     (soonest, t) => (t.dueDate && (!soonest?.dueDate || t.dueDate < soonest.dueDate) ? t : soonest),
     null,
   );
@@ -453,7 +455,7 @@ export default function CoursePage() {
           {nextDue ? (
             <>
               <p className="m-0 mt-2">
-                <DueDateBadge dueDate={nextDue.dueDate} size="md" />
+                <DueDateBadge dueDate={nextDue.dueDate} exam={nextDue.kind === 'exam'} size="md" />
               </p>
               <p className="m-0 mt-1.5 line-clamp-2 text-[12px] leading-[1.4] text-ink">
                 {nextDue.title}
@@ -624,7 +626,11 @@ export default function CoursePage() {
               for, read straight after them. */}
           <CourseWeekCard course={course} sessions={courseSessions} onGoalChange={saveGoal} />
 
-          <GradeStanding course={course} tasks={courseTasks} today={today} />
+          {/* The anchor Loose ends on Today links to: a scheme waiting for a
+              yes sat a screen and a half under the top of this page. */}
+          <div id="marked" className="scroll-mt-24">
+            <GradeStanding course={course} tasks={courseTasks} today={today} />
+          </div>
 
           {/* What this course is keeping, and how much of it came back clear.
               See lib/recall. */}
