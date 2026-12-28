@@ -1,6 +1,7 @@
 import type { Course, Session, Task } from '../data';
 import { workedTaskIds } from '../derive';
 import { isLoggableDuration } from '../session-safety';
+import { logicalDateOf } from '../utils';
 import { PAGES_BOUND_RUNGS } from './constants';
 import type { DayCredit } from './credit';
 import type { CoursePages } from './pages';
@@ -92,7 +93,7 @@ export function readLadders(
   const worked = workedTaskIds(tasks, sessions);
   const early = tasks.filter((t) => {
     if (!t.completed || !t.completedAt || !t.dueDate || !worked.has(t.id)) return false;
-    const done = new Date(t.completedAt.slice(0, 10) + 'T12:00:00').getTime();
+    const done = new Date(logicalDateOf(new Date(t.completedAt)) + 'T12:00:00').getTime();
     const due = new Date(t.dueDate + 'T12:00:00').getTime();
     return (due - done) / 86_400_000 >= 3;
   }).length;

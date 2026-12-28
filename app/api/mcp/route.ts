@@ -538,6 +538,7 @@ export async function getWeeklyStats(
           createdAt: '',
           pages: task.pages ?? null,
         })),
+        day.dayOf,
       ),
       day.today,
     );

@@ -20,6 +20,7 @@ import {
   resolveTint,
   totalSeconds,
   seasonLabel,
+  logicalDateOf,
 } from '@/lib/utils';
 import { usePreferences } from '@/lib/preferences';
 import { clampSessionSeconds, isLoggableDuration, scoreFace } from '@/lib/session-safety';
@@ -169,7 +170,7 @@ export default function StatsPage() {
     for (const task of lensTasks) {
       const course = courses.find((item) => item.id === task.courseId);
       if (task.createdAt) {
-        file(task.createdAt.slice(0, 10), {
+        file(logicalDateOf(new Date(task.createdAt)), {
           kind: 'task-added',
           id: `task-${task.id}`,
           at: task.createdAt,
@@ -178,7 +179,7 @@ export default function StatsPage() {
         });
       }
       if (task.completed && task.completedAt) {
-        file(task.completedAt.slice(0, 10), {
+        file(logicalDateOf(new Date(task.completedAt)), {
           kind: 'task-done',
           id: `done-${task.id}`,
           at: task.completedAt,

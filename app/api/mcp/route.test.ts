@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isoDate, startOfWeek } from '@/lib/utils';
-import { weekOf } from '@/lib/student-day';
+import { shiftDate, weekOf } from '@/lib/student-day';
 import {
   createTasks,
   deleteStudySession,
@@ -1140,6 +1140,29 @@ test('get_weekly_stats reads the week the student is in, not the server\'s', asy
     };
     assert.deepEqual(output.structuredContent?.week, { ...weekOf(dayIn(zone)), offset: 0 }, zone);
   }
+});
+
+test('get_weekly_stats counts a reading ticked after midnight on the day the student ticked it', async () => {
+  const tables = fixtures();
+  tables.user_settings[0].time_zone = 'Asia/Karachi';
+  const last = weekOf(dayIn('Asia/Karachi'), -1).from;
+  const row = { user_id: 'user-1', semester_id: 'sem-1', course_id: 'course-1' };
+  const sat = (date: string, seconds: number, taskId: string | null = null) =>
+    ({ ...row, id: `s-${date}`, task_id: taskId, date, duration_seconds: seconds, note: '' });
+  // Two days of hours, the banked day off, and a fourth from a timed reading
+  // ticked at 1:30am on the Monday, which is still the Sunday before in UTC.
+  tables.sessions = [
+    sat(shiftDate(last, -3), 19 * 60, 'reading'),
+    ...[1, 2].map((day) => sat(shiftDate(last, day), 3600)),
+  ];
+  tables.tasks = [{
+    ...row, id: 'reading', title: 'Chapter 1', completed: true, pages: 12,
+    completed_at: `${shiftDate(last, -1)}T20:30:00.000Z`, created_at: `${shiftDate(last, -9)}T09:00:00.000Z`,
+  }];
+  const output = (await getWeeklyStats(TOKEN, { week_offset: 0 }, fakeSupabase(tables, WITH_CLOCK))) as {
+    structuredContent?: { weekly_run_best: number };
+  };
+  assert.equal(output.structuredContent?.weekly_run_best, 1, JSON.stringify(output));
 });
 
 test('a project without the clock columns still dates in UTC, as before', async () => {

@@ -1,7 +1,7 @@
 import type { Course, Session, Task } from './data';
 import { clampSessionSeconds, isLoggableDuration } from './session-safety';
 import { isOverdue } from './derive';
-import { isoDate, startOfWeek } from './utils';
+import { isoDate, logicalDateOf, startOfWeek } from './utils';
 import { DAY_ENDING_HOUR_MAX } from './student-day';
 
 /**
@@ -168,8 +168,8 @@ export function readSpan(sessions: Session[], tasks: Task[], window: Window): Sp
   let tasksAdded = 0;
   let tasksSkipped = 0;
   for (const t of tasks) {
-    if (t.createdAt && inWindow(t.createdAt.slice(0, 10), window)) tasksAdded += 1;
-    if (t.completed && t.completedAt && inWindow(t.completedAt.slice(0, 10), window)) {
+    if (t.createdAt && inWindow(logicalDateOf(new Date(t.createdAt)), window)) tasksAdded += 1;
+    if (t.completed && t.completedAt && inWindow(logicalDateOf(new Date(t.completedAt)), window)) {
       if (t.completedVia === 'skip') tasksSkipped += 1;
       else tasksDone += 1;
     }
@@ -270,7 +270,7 @@ export function readTermWeeks(
 
   for (const t of tasks) {
     if (!t.completed || !t.completedAt || t.completedVia === 'skip') continue;
-    const week = index.get(mondayOf(t.completedAt.slice(0, 10)));
+    const week = index.get(mondayOf(logicalDateOf(new Date(t.completedAt))));
     if (week) week.tasksDone += 1;
   }
 
@@ -345,7 +345,7 @@ export function readStandings(
     const goal = Math.max(0, course.weeklyGoalHours || 0) * 3600;
     let weeksOnGoal = 0;
     let weeksCounted = 0;
-    const created = course.createdAt ? mondayOf(course.createdAt.slice(0, 10)) : null;
+    const created = course.createdAt ? mondayOf(logicalDateOf(new Date(course.createdAt))) : null;
     weekStarts.forEach((monday, i) => {
       if (monday === thisMonday) return;
       if (firstMonday && monday < firstMonday) return;
@@ -552,12 +552,12 @@ export function readTaskFlow(tasks: Task[], sessions: Session[], today: string):
   const soon = shiftIso(today, 7);
   for (const t of tasks) {
     if (t.createdAt) {
-      const w = at.get(mondayOf(t.createdAt.slice(0, 10)));
+      const w = at.get(mondayOf(logicalDateOf(new Date(t.createdAt))));
       if (w) w.added += 1;
     }
     if (t.completed) {
       if (t.completedVia === 'skip' || !t.completedAt) continue;
-      const w = at.get(mondayOf(t.completedAt.slice(0, 10)));
+      const w = at.get(mondayOf(logicalDateOf(new Date(t.completedAt))));
       if (w) w.done += 1;
       const spent = timeOn.get(t.id) ?? 0;
       if (spent > 0) perTask.push(spent);

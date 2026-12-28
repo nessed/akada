@@ -32,7 +32,7 @@ import { looksLikeReading, readingPrompt, recallOfTask, type RecallItem } from '
 import { beforeReadingPrompt } from '@/lib/recall/prompt';
 import { daysAgoWords, whenWords } from '@/lib/recall/words';
 import { isOverdue, isPastExam } from '@/lib/derive';
-import { addDays, formatRelativeDate, isoDate, resolveTint } from '@/lib/utils';
+import { addDays, formatRelativeDate, isoDate, logicalDateOf, resolveTint } from '@/lib/utils';
 import { cleanTaskTitle } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
 import {
@@ -1664,10 +1664,10 @@ function TasksPageContent() {
 
               <p className="mb-0 mt-7">
                 <HandNote color="var(--muted-soft)" size={16} rotate={-1.5}>
-                  added {formatRelativeDate(isoDate(new Date(viewingTask.createdAt)))}
+                  added {formatRelativeDate(logicalDateOf(new Date(viewingTask.createdAt)))}
                   {viewingTask.completedAt
                     ? ` · ${viewingTask.completedVia === 'skip' ? 'skipped' : 'finished'} ${formatRelativeDate(
-                        isoDate(new Date(viewingTask.completedAt)),
+                        logicalDateOf(new Date(viewingTask.completedAt)),
                       )}`
                     : ''}
                 </HandNote>
