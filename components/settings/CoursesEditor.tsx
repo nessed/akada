@@ -229,7 +229,7 @@ export default function CoursesEditor({
           onChange={(e) => update(i, { code: e.target.value.toUpperCase() })}
           placeholder="CODE"
           aria-label="Course code"
-          className="eyebrow w-[84px] border-0 border-b border-line bg-transparent px-0.5 py-1 !text-ink outline-none"
+          className="eyebrow w-[84px] touch:w-[96px] border-0 border-b border-line bg-transparent px-0.5 py-1 !text-ink outline-none"
         />
         <input
           value={c.name}

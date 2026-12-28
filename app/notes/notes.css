@@ -748,3 +748,5 @@ html:has(.notes .markdown-body) { overscroll-behavior-x: none; }
   :root[data-input='touch'] .notes .page-head .actions > :is(.btn-icon, div:has(> .btn-icon)) { min-width: 0; width: auto; flex: 1 1 36px; }
   :root[data-input='touch'] .notes .page-head .actions > div > .btn-icon { min-width: 0; width: 100%; }
 }
+/* Under 16px an iPhone zooms the page into a field and leaves it there. */
+:root[data-input='touch'] .notes :is(input, textarea) { font-size: 16px; }

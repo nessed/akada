@@ -285,9 +285,10 @@ Things a phone reader meets that a desktop one does not:
   the tablet section below). Study does the same with its own `.keys` rules.
 - **Fields are 16px on touch.** iOS zooms into any field under 16px on focus
   and stays zoomed. Pinch-zoom is allowed, so the viewport is not the fix:
-  `globals.css` lifts inputs and textareas set at `text-xs`, `text-sm` or
-  13 to 15px up to 16px under `(pointer: coarse)`. A field set larger keeps
-  its size.
+  `globals.css` lifts inputs, textareas and selects set at `text-xs`,
+  `text-sm`, `.eyebrow` or 11 to 15px up to 16px under `(pointer: coarse)`,
+  and `notes.css` does it for the search and the editor. A field set larger
+  keeps its size.
 - **New task names its course.** The sheet on Today opens on the first course
   and, with more than one, shows the term's courses as a row of chips to move
   it, the same chips as the Tasks filter.

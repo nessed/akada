@@ -1084,9 +1084,12 @@ input[type='date']::-webkit-calendar-picker-indicator {
    screen the fields set small come up to 16px. Only those, matched by their
    size class, so a title field set large keeps its size. */
 @media (pointer: coarse) {
-  :is(input, textarea):is(
+  :is(input, textarea, select):is(
+      .eyebrow,
       [class~='text-xs'],
       [class~='text-sm'],
+      [class~='text-[11px]'],
+      [class~='text-[12px]'],
       [class~='text-[13px]'],
       [class~='text-[14px]'],
       [class~='text-[15px]']
@@ -1094,9 +1097,12 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 16px;
   }
 }
-:root[data-input='touch'] :is(input, textarea):is(
+:root[data-input='touch'] :is(input, textarea, select):is(
+    .eyebrow,
     [class~='text-xs'],
     [class~='text-sm'],
+    [class~='text-[11px]'],
+    [class~='text-[12px]'],
     [class~='text-[13px]'],
     [class~='text-[14px]'],
     [class~='text-[15px]']
