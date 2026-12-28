@@ -95,3 +95,47 @@ test('a score the database check refuses costs the score, not the sitting', asyn
   assert.equal(saved.durationSeconds, 2700);
   assert.equal(saved.score, undefined);
 });
+
+test('a chain already read is not asked for again', async () => {
+  const sessionRows = [
+    { id: 's1', course_id: 'pol', task_id: null, date: '2026-09-01', duration_seconds: 600, note: '', created_at: '2026-09-01T10:00:00Z' },
+  ];
+  const segments = [
+    { id: 'g1', session_id: 's1', kind: 'focus', ordinal: 0, started_at: '2026-09-01T09:50:00Z', seconds: 600, target_seconds: null, note: '' },
+  ];
+  const windows: string[] = [];
+  const client = {
+    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    from(table: string) {
+      let from = '';
+      const b: Record<string, unknown> = {
+        then(done: (value: unknown) => void) {
+          if (table === 'session_segments') windows.push(from);
+          const data = table === 'sessions' ? sessionRows : segments.filter((s) => s.started_at >= from);
+          done({ data, count: data.length, error: null });
+        },
+      };
+      for (const name of ['select', 'eq', 'order', 'range']) b[name] = () => b;
+      b.gte = (_column: string, value: string) => {
+        from = value;
+        return b;
+      };
+      return b;
+    },
+  };
+  const adapter = (await adapterWith(client)) as unknown as {
+    activeSemesterId(): Promise<string>;
+    getSessions(): Promise<Session[]>;
+  };
+  adapter.activeSemesterId = async () => 'term';
+  assert.equal((await adapter.getSessions())[0].segments?.length, 1);
+  assert.equal((await adapter.getSessions())[0].segments?.length, 1);
+  assert.equal(windows.length, 1);
+
+  // A sitting logged since is asked about from its own date, not the term's.
+  sessionRows.unshift({ id: 's2', course_id: 'pol', task_id: null, date: '2026-09-20', duration_seconds: 300, note: '', created_at: '2026-09-20T10:00:00Z' });
+  segments.push({ id: 'g2', session_id: 's2', kind: 'focus', ordinal: 0, started_at: '2026-09-20T09:55:00Z', seconds: 300, target_seconds: null, note: '' });
+  const both = await adapter.getSessions();
+  assert.deepEqual(both.map((s) => s.segments?.length), [1, 1]);
+  assert.equal(windows[1], '2026-09-18T00:00:00.000Z');
+});

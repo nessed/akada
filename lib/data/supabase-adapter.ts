@@ -394,6 +394,7 @@ const CLOCK_KEY = 'akada.clock.v1';
 
 const SEGMENT_PAGE = 1000;
 const SEGMENT_PAGES = 10;
+const SEGMENTS_SETTLED_MS = 60 * 60 * 1000;
 
 /**
  * Postgres 42703 is "column does not exist". The only optional column the app
@@ -509,6 +510,10 @@ export class SupabaseAdapter implements DataProvider {
   private cachedSemesterId: Promise<string> | null = null;
   private cachedSemesterFor: string | null = null;
 
+  // Rows already read, by row id. Kept until sign-out: a row is only ever
+  // used when the server has just listed its id for whoever is signed in.
+  private segmentRows = new Map<string, unknown[]>();
+
   constructor() {
     // A user id that outlived its session would read one account's rows
     // under another's, so any change in who is signed in throws both away.
@@ -516,7 +521,10 @@ export class SupabaseAdapter implements DataProvider {
     this.supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'TOKEN_REFRESHED') this.forget();
       if (session?.user) claimDeviceStorage(session.user.id);
-      if (event === 'SIGNED_OUT') sendToSignIn();
+      if (event === 'SIGNED_OUT') {
+        this.segmentRows.clear();
+        sendToSignIn();
+      }
     });
   }
 
@@ -789,6 +797,11 @@ export class SupabaseAdapter implements DataProvider {
    * down with it. Failing here costs the chains and nothing else; the hours
    * are already in hand and are returned as they are.
    *
+   * Segments are written once, straight after their sitting, and never
+   * changed, so they are held for the life of the page and only sittings not
+   * yet held are asked about: the sessions list is re-read on every screen and
+   * every return to the tab, and a term of chains was coming with it each time.
+   *
    * Paged, because PostgREST hands back at most its max-rows setting (1000 on
    * a new Supabase project) whatever the query asks for, and a term of daily
    * continuous sittings can pass that. The first page asks for the total so
@@ -796,8 +809,10 @@ export class SupabaseAdapter implements DataProvider {
    * one chain the cut went through is dropped rather than read half-finished.
    */
   private async withSegments(uid: string, sessions: Session[]): Promise<Session[]> {
-    const from = segmentWindowStart(sessions);
-    if (!from) return sessions;
+    const unread = sessions.filter((s) => !this.segmentRows.has(s.id));
+    const held = () => attachSegments(sessions, sessions.flatMap((s) => this.segmentRows.get(s.id) ?? []));
+    const from = segmentWindowStart(unread);
+    if (!from) return held();
     const rows: unknown[] = [];
     let total = Infinity;
     for (let page = 0; page < SEGMENT_PAGES && rows.length < total; page += 1) {
@@ -811,14 +826,30 @@ export class SupabaseAdapter implements DataProvider {
         .range(rows.length, rows.length + SEGMENT_PAGE - 1);
       if (error) {
         console.warn('Sessions loaded without their shape:', error.message);
-        return sessions;
+        return held();
       }
       const got = (data as unknown[] | null) ?? [];
       if (page === 0) total = count ?? (got.length < SEGMENT_PAGE ? got.length : Infinity);
       if (got.length === 0) break;
       rows.push(...got);
     }
-    return attachSegments(sessions, rows.length >= total ? rows : dropCutChain(rows));
+    const whole = rows.length >= total;
+    const chains = new Map<string, unknown[]>();
+    for (const row of whole ? rows : dropCutChain(rows)) {
+      const id = (row as { session_id: string }).session_id;
+      chains.set(id, [...(chains.get(id) ?? []), row]);
+    }
+    for (const session of unread) {
+      const chain = chains.get(session.id);
+      // No rows is only settled once the sitting is old enough that they are
+      // not still on their way from the device that logged it.
+      const settled = whole && Date.now() - Date.parse(session.createdAt) > SEGMENTS_SETTLED_MS;
+      if (chain || settled) this.segmentRows.set(session.id, chain ?? []);
+    }
+    return attachSegments(sessions, [
+      ...sessions.flatMap((s) => this.segmentRows.get(s.id) ?? []),
+      ...unread.filter((s) => !this.segmentRows.has(s.id)).flatMap((s) => chains.get(s.id) ?? []),
+    ]);
   }
 
   async getSessionsForSemester(semesterId: string): Promise<Session[]> {
