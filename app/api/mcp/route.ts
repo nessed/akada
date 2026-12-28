@@ -51,6 +51,7 @@ import {
   result,
   toolCrashed,
   toolError,
+  untilWritten,
   type AuthenticatedToken,
   type McpSupabaseClient,
   type QueryFailure,
@@ -1384,17 +1385,37 @@ const LogStudySessionInput = z.object({
   // not add up costs the score and never the sitting it came with.
   score: z.union([z.number(), z.string().max(20)]).optional(),
   score_out_of: z.union([z.number(), z.string().max(20)]).optional(),
+  second_session: z.boolean().optional().describe('true only when the student did two sessions that are the same in every detail.'),
 });
 
+/** How long after a session is logged the same one again is read as the same call sent twice. */
+const REPEAT_LOG_MS = 10 * 60 * 1000;
+
 const LOG_STUDY_SESSION_DESCRIPTION =
-  'Record study time that did not run on Akada’s timer. `duration_minutes` is focus only, as the student reports it, with breaks in `break_minutes`. `date` defaults to the student’s today. `score` and `score_out_of` are for a practice paper they marked. A sitting on the timer (current_session in get_briefing) is logged by the app itself.';
+  'Record study time that did not run on Akada’s timer. `duration_minutes` is focus only, as the student reports it, with breaks in `break_minutes`. `date` defaults to the student’s today. `score` and `score_out_of` are for a practice paper they marked. A sitting on the timer (current_session in get_briefing) is logged by the app itself. The same session sent again within ten minutes is not logged twice, unless `second_session` says the student really did two.';
+
+/** A logged session as the tools that write one answer with it. */
+function sessionOut(row: Record<string, unknown>, course: { id: string; code: string; name: string }) {
+  const practice = cleanScore(row.score, row.score_out_of);
+  return {
+    id: String(row.id ?? ''),
+    date: (row.date as string | null) ?? null,
+    duration_minutes: Math.round(Number(row.duration_seconds ?? 0) / 60),
+    duration_seconds: Number(row.duration_seconds ?? 0),
+    break_minutes: Math.round(Number(row.break_seconds ?? 0) / 60),
+    ...(practice ? { score: practice.score, score_out_of: practice.outOf } : {}),
+    note: typeof row.note === 'string' ? row.note : '',
+    task_id: (row.task_id as string | null) ?? null,
+    course: { id: course.id, code: course.code, name: course.name },
+  };
+}
 
 // Split out like createTasks, so a test can drive it against a double: this
 // is the one write whose whole job is not to lose the hours, whatever comes
 // with them.
 export async function logStudySession(
   token: AuthenticatedToken,
-  { course_id, duration_minutes, date, task_id, note, break_minutes, score, score_out_of }: z.infer<typeof LogStudySessionInput>,
+  { course_id, duration_minutes, date, task_id, note, break_minutes, score, score_out_of, second_session }: z.infer<typeof LogStudySessionInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
   try {
@@ -1442,6 +1463,38 @@ export async function logStudySession(
       // the run both read that column and would inflate together.
       ...(break_minutes ? { break_seconds: break_minutes * 60 } : {}),
     };
+    // A call sent again because its answer never arrived would log the hours
+    // twice. The same session in every detail, minutes after the first, is
+    // answered with the one already there, and the answer says how to log a
+    // second that really happened. A check that cannot be made never costs
+    // the hours: they are logged.
+    if (!second_session) {
+      const { data: recent, error: recentError } = await supabase
+        .from('sessions')
+        .select('*')
+        .eq('user_id', token.userId)
+        .eq('course_id', course.id)
+        .eq('date', row.date)
+        .eq('duration_seconds', row.duration_seconds)
+        .gte('created_at', new Date(Date.now() - REPEAT_LOG_MS).toISOString());
+      if (recentError) console.error('[mcp:log_study_session] repeat check failed', { code: recentError.code, message: recentError.message });
+      const twin = ((recent ?? []) as Record<string, unknown>[]).find((held) => {
+        const heldScore = cleanScore(held.score, held.score_out_of);
+        // A project with no score columns kept the session without its score.
+        const sameScore = 'score' in held
+          ? heldScore?.score === practice?.score && heldScore?.outOf === practice?.outOf
+          : true;
+        return (held.task_id ?? null) === row.task_id && (held.note ?? '') === row.note &&
+          Number(held.break_seconds ?? 0) === (break_minutes ?? 0) * 60 && sameScore;
+      });
+      if (twin) {
+        return result({
+          session: sessionOut(twin, course),
+          already_logged: true,
+          message: 'This same session was logged a few minutes ago, so it was not logged again. If the student really did a second one just like it, send it again with second_session: true.',
+        });
+      }
+    }
     // The semester_id column is filled by schema.sql's
     // sessions_set_semester_id trigger, exactly as the app's own
     // addSession relies on. `*` for the same reason as everywhere else
@@ -1464,17 +1517,7 @@ export async function logStudySession(
     if (insertError) return queryFailed('log_study_session', 'insert', insertError, 'Akada could not save that study session.');
     const saved = ((session ?? []) as Record<string, unknown>[])[0] ?? {};
     return result({
-      session: {
-        id: String(saved.id ?? ''),
-        date: (saved.date as string | null) ?? null,
-        duration_minutes: Math.round(Number(saved.duration_seconds ?? 0) / 60),
-        duration_seconds: Number(saved.duration_seconds ?? 0),
-        break_minutes: Math.round(Number(saved.break_seconds ?? 0) / 60),
-        ...(practice && !scoreDropped ? { score: practice.score, score_out_of: practice.outOf } : {}),
-        note: typeof saved.note === 'string' ? saved.note : '',
-        task_id: (saved.task_id as string | null) ?? null,
-        course: { id: course.id, code: course.code, name: course.name },
-      },
+      session: sessionOut(saved, course),
       ...(scoreRefused
         ? { message: `The sitting is logged, but its score was not kept: a score needs both halves, \`score\` and \`score_out_of\`, as numbers, out of more than 0 and at most ${MAX_SCORE_OUT_OF}, and cannot be more than it was out of.` }
         : scoreDropped
@@ -1543,19 +1586,8 @@ export async function updateStudySession(
     // success.
     if (!saved) return notFound;
     const row = saved as Record<string, unknown>;
-    const practice = cleanScore(row.score, row.score_out_of);
     return result({
-      session: {
-        id: String(row.id ?? ''),
-        date: (row.date as string | null) ?? null,
-        duration_minutes: Math.round(Number(row.duration_seconds ?? 0) / 60),
-        duration_seconds: Number(row.duration_seconds ?? 0),
-        break_minutes: Math.round(Number(row.break_seconds ?? 0) / 60),
-        ...(practice ? { score: practice.score, score_out_of: practice.outOf } : {}),
-        note: typeof row.note === 'string' ? row.note : '',
-        task_id: (row.task_id as string | null) ?? null,
-        course: { id: course.id, code: course.code, name: course.name },
-      },
+      session: sessionOut(row, course),
       message: note ? 'The session’s note is changed.' : 'The session’s note is cleared.',
     });
   } catch (cause) {
@@ -1643,8 +1675,28 @@ const RECORD_GRADE_DESCRIPTION =
 // Split out like logStudySession, so a test can drive it against a double.
 export async function recordGrade(
   token: AuthenticatedToken,
-  { course_id, grades }: z.infer<typeof RecordGradeInput>,
+  input: z.infer<typeof RecordGradeInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
+) {
+  return untilWritten(
+    () => writeGrades(token, input, supabase),
+    'The marks on that course kept changing while these were being saved, so none of these were written. Send them again, all in one call.',
+  );
+}
+
+/**
+ * The longest the marks as read may be, encoded, to go in the write's own
+ * filter. They travel in the URL, which starts being refused around 8,000
+ * characters. About thirty components fit; a longer scheme is written without
+ * the check, as every scheme used to be.
+ */
+const MAX_GUARD_LENGTH = 7000;
+
+/** One try at record_grade: null when the scheme was written to in between. */
+async function writeGrades(
+  token: AuthenticatedToken,
+  { course_id, grades }: z.infer<typeof RecordGradeInput>,
+  supabase: McpSupabaseClient,
 ) {
   try {
     const owned = await loadOwnCourse('record_grade', token, course_id, supabase);
@@ -1681,12 +1733,20 @@ export async function recordGrade(
       const mark = row && typeof row === 'object' ? marks.get(String(row.id ?? '')) : undefined;
       return mark ? { ...row, score: mark.score, outOf: mark.outOf } : row;
     });
-    const { error } = await supabase
+    let write = supabase
       .from('courses')
       .update({ assessments })
       .eq('id', course.id)
       .eq('user_id', token.userId);
+    // Every mark in the course is one column, so two calls at once would each
+    // write back the other's as unmarked. A course has no "last changed" to
+    // check, so the marks themselves are: written only if they are still the
+    // ones read above.
+    const before = JSON.stringify(course.assessments);
+    if (encodeURIComponent(before).length <= MAX_GUARD_LENGTH) write = write.eq('assessments', before);
+    const { data: written, error } = await write.select('id');
     if (error) return queryFailed('record_grade', 'assessments write', error, 'Akada could not save those marks.');
+    if (!written?.length) return null;
 
     const standing = gradeStanding({ assessments: sanitizeAssessments(assessments), grading: sanitizeGrading(course.grading) });
     const summary = standingSummary(standing);

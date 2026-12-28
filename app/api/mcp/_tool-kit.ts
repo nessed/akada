@@ -72,6 +72,23 @@ export function toolError(message: string) {
   return { content: [{ type: 'text' as const, text: message }], isError: true };
 }
 
+/**
+ * For a column that is read, changed and written back whole. `attempt` writes
+ * only if nothing changed since it read, and says null when something had, so
+ * it is read again and nobody's change is lost. Claude often sends calls at
+ * the same moment: one gets through each time round, so the tries are how many
+ * can arrive together.
+ */
+const WRITE_TRIES = 10;
+export async function untilWritten<T>(attempt: () => Promise<T | null>, giveUp: string) {
+  for (let tries = 0; tries < WRITE_TRIES; tries += 1) {
+    if (tries > 0) await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 80));
+    const reply = await attempt();
+    if (reply) return reply;
+  }
+  return toolError(giveUp);
+}
+
 /** Codes, messages and hints only: PostgREST puts row values in `details`. */
 export function describeFailure(error: QueryFailure) {
   return [error?.code, error?.message, error?.hint].filter(Boolean).join(' | ');

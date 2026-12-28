@@ -10,6 +10,7 @@ import {
   result,
   toolCrashed,
   toolError,
+  untilWritten,
   quizUrl,
   type AuthenticatedToken,
   type McpSupabaseClient,
@@ -276,6 +277,23 @@ export async function gradeQuizTool(
   { quiz_id, attempt_at, grades }: z.infer<typeof GradeQuizInput>,
   supabase: McpSupabaseClient = mcpSupabase(token.supabaseAccessToken),
 ) {
+  // The sitting to mark is settled by the first read, so marks written for it
+  // never land on one handed in while they were being saved.
+  const sitting = { at: attempt_at };
+  return untilWritten(
+    () => markSitting(token, quiz_id, sitting, grades, supabase),
+    'That quiz kept changing while it was being marked, so nothing was recorded. Send the marks again.',
+  );
+}
+
+/** One try at grade_quiz: null when the quiz was written to in between. */
+async function markSitting(
+  token: AuthenticatedToken,
+  quiz_id: string,
+  sitting: { at?: string },
+  grades: z.infer<typeof GradeQuizInput>['grades'],
+  supabase: McpSupabaseClient,
+) {
   try {
     const { data, error } = await supabase.from('quizzes').select('*').eq('id', quiz_id).eq('user_id', token.userId).maybeSingle();
     if (error) return queryFailed('grade_quiz', 'quiz read', error, 'Akada could not read that quiz.');
@@ -284,7 +302,7 @@ export async function gradeQuizTool(
     const questions = cleanQuestions(row.questions);
     const attempts = cleanAttempts(row.attempts);
     if (!attempts.length) return toolError('The student has not handed this quiz in yet. They take it in Akada first.');
-    const at = attempt_at ?? attempts[attempts.length - 1].at;
+    const at = (sitting.at ??= attempts[attempts.length - 1].at);
     const index = attempts.findIndex((a) => a.at === at);
     if (index < 0) return toolError('No sitting at that time. Leave attempt_at out to mark the latest one, or take a time from get_quiz’s history.');
 
@@ -301,12 +319,16 @@ export async function gradeQuizTool(
     if (problems.length) return toolError(`Nothing was recorded. ${problems.join(' ')}`);
 
     const next = attempts.map((a, i) => (i === index ? { ...a, marks, markedAt: new Date().toISOString() } : a));
-    const { error: writeError } = await supabase
+    const { data: written, error: writeError } = await supabase
       .from('quizzes')
       .update({ attempts: next, updated_at: new Date().toISOString() })
       .eq('id', quiz_id)
-      .eq('user_id', token.userId);
+      .eq('user_id', token.userId)
+      // Every write to a quiz moves this on, handing one in from the app too.
+      .eq('updated_at', row.updated_at)
+      .select('id');
     if (writeError) return queryFailed('grade_quiz', 'marks update', writeError, 'Akada could not record those marks.');
+    if (!written?.length) return null;
     const tally = writtenTally(questions, next[index]);
     const a = next[index];
     return result({

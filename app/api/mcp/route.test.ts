@@ -37,6 +37,10 @@ const SCHEMA: Record<string, string[]> = {
   tasks: ['id', 'user_id', 'semester_id', 'course_id', 'title', 'due_date', 'priority', 'completed', 'completed_at', 'created_at'],
 };
 
+// A jsonb column is compared against the JSON a filter spells out.
+const holds = (row: Row, col: string, value: unknown) =>
+  row[col] !== null && typeof row[col] === 'object' ? JSON.stringify(row[col]) === value : row[col] === value;
+
 // A minimal PostgREST-alike double: `.from(table)` returns a chainable,
 // awaitable (`.then`) builder over an in-memory row set, and `.select()`
 // rejects with a 42703-shaped error for any column not in SCHEMA, the same
@@ -52,6 +56,7 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
         ? null
         : { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` };
       let pendingUpdate: Row | null = null;
+      const equals: [string, unknown][] = [];
       let pendingDelete = false;
 
       const checkColumns = (cols: string) => {
@@ -64,6 +69,9 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
       const settle = () => {
         if (failure) return { data: null, error: failure };
         if (pendingUpdate) {
+          // Looked at when the write runs, as a database does, not when the
+          // query was put together: another write may have come between.
+          rows = rows.filter((row) => equals.every(([col, value]) => holds(row, col, value)));
           for (const row of rows) Object.assign(row, pendingUpdate);
           pendingUpdate = null;
         }
@@ -99,7 +107,7 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
           const list = Array.isArray(input) ? input : [input];
           checkKeys(list);
           if (!failure) {
-            const stamped = list.map((row, i) => ({ id: `${table}-new-${i}`, created_at: '2026-09-22T00:00:00.000Z', ...withTerm(row) }));
+            const stamped = list.map((row, i) => ({ id: `${table}-new-${i}`, created_at: new Date().toISOString(), ...withTerm(row) }));
             (tables[table] ??= []).push(...stamped);
             rows = stamped;
           }
@@ -140,7 +148,8 @@ function fakeSupabase(tables: Record<string, Row[]>, schema: Record<string, stri
           return builder;
         },
         eq(col: string, value: unknown) {
-          if (!failure) rows = rows.filter((row) => row[col] === value);
+          if (!failure) rows = rows.filter((row) => holds(row, col, value));
+          equals.push([col, value]);
           return builder;
         },
         gte(col: string, value: unknown) {
@@ -674,6 +683,34 @@ test('log_study_session takes a score written the way people write one', async (
   assert.deepEqual([tables.sessions.at(-1)!.score, tables.sessions.at(-1)!.score_out_of], [1350, 1600]);
 });
 
+test('log_study_session answers a call sent twice with the session already logged', async () => {
+  const tables = fixtures();
+  const db = fakeSupabase(tables, { ...WITH_SCORES, sessions: [...WITH_SCORES.sessions, 'break_seconds'] });
+  const log = async (input: Partial<Parameters<typeof logStudySession>[1]> = {}) =>
+    ((await logStudySession(TOKEN, { ...sitting, ...input }, db)) as LogOutput).structuredContent as unknown as {
+      session: { id: string }; already_logged?: boolean; message?: string;
+    };
+  const before = tables.sessions.length;
+  const first = await log();
+  assert.equal(first.already_logged, undefined);
+  // A real row carries the columns the insert left out.
+  Object.assign(tables.sessions.at(-1)!, { score: null, score_out_of: null, break_seconds: 0 });
+  const again = await log();
+  assert.equal(again.already_logged, true);
+  assert.equal(again.session.id, first.session.id);
+  assert.match(again.message!, /second_session: true/);
+  assert.equal(tables.sessions.length, before + 1);
+
+  // Another note, length, break or score is another session.
+  for (const other of [{ note: 'Discourses' }, { duration_minutes: 51 }, { break_minutes: 5 }, { score: 4, score_out_of: 8 }]) await log(other);
+  assert.equal(tables.sessions.length, before + 5);
+  // So is the same one when the student says so, or once the minutes have passed.
+  assert.equal((await log({ second_session: true })).already_logged, undefined);
+  for (const row of tables.sessions) row.created_at = new Date(Date.now() - 11 * 60_000).toISOString();
+  assert.equal((await log()).already_logged, undefined);
+  assert.equal(tables.sessions.length, before + 7);
+});
+
 /* ── Fixing a logged sitting's note ──────────────────────────────────── */
 
 type UpdateOutput = {
@@ -794,6 +831,15 @@ test('record_grade refuses a label that matches more than one component', async 
   )) as Reply;
   assert.equal(output.isError, true);
   assert.match(output.content[0].text, /more than one/);
+});
+
+test('record_grade keeps every mark when several calls for one course arrive together', async () => {
+  const db = gradedFixtures();
+  const marks: [string, number][] = [['Quiz 2', 9], ['Quiz 3', 7], ['Midterm', 40], ['Final exam', 81]];
+  const replies = await Promise.all(marks.map(([component, score]) =>
+    recordGrade(TOKEN, { course_id: COURSE_ID, grades: [{ component, score }] }, fakeSupabase(db, GRADED_SCHEMA)) as Promise<Reply>));
+  for (const reply of replies) assert.equal(reply.isError, undefined, reply.content[0].text);
+  assert.deepEqual((db.courses[0].assessments as Row[]).map((row) => row.score), [8, 9, 7, 40, 81]);
 });
 
 test('get_grade_projection solves for the final with the rest at the average so far', async () => {

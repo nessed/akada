@@ -463,7 +463,14 @@ The student sees them on the course page, grouped by section with a fixed toggle
   - `note` (`string`, optional, up to 800 chars): `SESSION_NOTE_MAX` in `lib/planner-safety.ts`.
   - `break_minutes` (`integer`, optional): Rest taken during the sitting. Reported separately and never added into `duration_minutes`, because the weekly goal and the run both read that column and would inflate together. Omitted from the insert when it is zero, so the write still runs against a project that has not re-run `supabase/schema.sql`.
   - `score` and `score_out_of` (`number`, or a numeric string like `"1,350"`, optional, both or neither): What a practice paper done in the sitting scored, e.g. `4.5` and `8`. `score_out_of` is above 0 and at most 10000 (`MAX_SCORE_OUT_OF` in `lib/session-safety.ts`), and the score is never more than it was out of, which the `sessions_score_range` constraint also enforces. Half a score, or one that does not add up, is never guessed at and never costs the sitting: the hours are logged without it and `message` says why. Only named in the insert when given, so a sitting without one still writes on a project that has not re-run `supabase/schema.sql`, and one with a score there is written again without it.
+  - `second_session` (`boolean`, optional): `true` only when the student did two sessions alike in every detail.
 - **Output**: The session's `id`, `date`, `duration_minutes`, `duration_seconds`, `break_minutes`, `note`, `task_id`, and `course`, plus `score` and `score_out_of` when it had one. `get_overview`'s `recent_sessions` carry the same two fields where a sitting has them.
+
+The same course, day, minutes, task, note, break and score sent again within
+ten minutes of being logged is read as the same call sent twice: nothing is
+written, and the reply is the session already there with `already_logged: true`
+and a `message` that says to send it again with `second_session: true` if there
+really were two.
 
 `semester_id` is filled by the `sessions_set_semester_id` trigger in
 `supabase/schema.sql`, exactly as the app's own `addSession` relies on.
@@ -653,7 +660,9 @@ many matched before it.
 A label is matched exactly first, then by containment ("final" finds "Final
 exam"), and one that matches more than one component is refused rather than
 guessed. Every mark is checked through `cleanScore` before anything is written,
-so one bad mark writes none. A course with only a pending proposal is refused
+so one bad mark writes none. All of a course's marks are one column, so they are
+written only if they are still the ones that were read, and read again if not:
+several calls at once each keep their mark. A course with only a pending proposal is refused
 until the student accepts it.
 
 ### 12. `get_grade_projection`
