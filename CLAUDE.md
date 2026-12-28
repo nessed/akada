@@ -25,13 +25,20 @@ Never ask about the mechanics of shipping.
 
 ## What CI actually runs
 
-`.github/workflows/ci.yml` runs exactly two things, and they're what to run
-locally before pushing:
+`.github/workflows/ci.yml` runs exactly three things, the first two in one
+job and the tests in another beside it, and they're what to run locally before
+pushing:
 
 ```
 npm run typecheck   # next typegen && tsc --noEmit
 npm run lint        # eslint .
+npm test            # the unit tests, a few minutes on a busy machine
 ```
+
+`npm test` runs the files named in the `test` script in `package.json` and no
+others, so a new test file goes in that list or it never runs. A test that
+passes only in one time zone, or only on one day, is broken: fix it, never skip
+it.
 
 **`npm run build` fails locally and that is expected.** It reaches
 `✓ Compiled successfully`, finishes TypeScript, then dies at prerender with

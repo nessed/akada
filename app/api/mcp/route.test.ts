@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isoDate, startOfWeek } from '@/lib/utils';
-import { weekOf } from '@/lib/student-day';
+import { shiftDate, weekOf } from '@/lib/student-day';
 import {
   completeTasks,
   createTasks,
@@ -191,7 +190,10 @@ const TOKEN = {
   supabaseAccessToken: 'token-1',
 };
 
-const WEEK_START = isoDate(startOfWeek(new Date()));
+// These fixtures carry no time zone, so the tools date them in UTC and the
+// tests have to as well, whatever zone the machine is in.
+const utcToday = () => new Date().toISOString().slice(0, 10);
+const WEEK_START = weekOf(utcToday()).from;
 
 function fixtures(): Record<string, Row[]> {
   return {
@@ -1221,11 +1223,7 @@ test('get_tasks reads "mine" course by course, placed tasks first, the rest by w
 
 // ---- Reading backlog ----
 
-function inDays(n: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return isoDate(d);
-}
+const inDays = (n: number) => shiftDate(utcToday(), n);
 
 function reading(id: string, patch: Row): Row {
   return { id, user_id: 'user-1', semester_id: 'sem-1', course_id: COURSE_ID, title: id, due_date: null, priority: 'normal', completed: false, completed_at: null, created_at: '2026-09-01T00:00:00.000Z', kind: 'reading', pages: null, weight: null, ...patch };
