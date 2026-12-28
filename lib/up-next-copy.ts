@@ -146,15 +146,15 @@ function whenPart(c: UpNextCandidate, today: string): LinePart | null {
 }
 
 /**
- * The reason, in its halves: why, when, and whether the High tag follows.
+ * The reason, in its halves: why, and when.
  * Weight is never here, and neither is a count of days to the exam: the
  * exam is named by its title only, as what the work is for.
  */
 export function reasonParts(
   c: UpNextCandidate,
   today: string,
-): { why: string | null; when: LinePart | null; high: boolean } {
-  return { why: whyClause(c), when: whenPart(c, today), high: c.task?.priority === 'high' };
+): { why: string | null; when: LinePart | null } {
+  return { why: whyClause(c), when: whenPart(c, today) };
 }
 
 /** The pick's line: why · when, either half dropped when it has nothing to say. */

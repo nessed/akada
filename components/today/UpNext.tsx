@@ -9,7 +9,7 @@ import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
 import { useTimerState } from '@/lib/timer-context';
 import { useMinuteClock, type UpNextView } from '@/lib/use-up-next';
 import type { UpNextCandidate } from '@/lib/up-next';
-import { dayWord, orLine, pickLine, quietCopy, reasonParts, shortCode, type LinePart } from '@/lib/up-next-copy';
+import { dayWord, orLine, pickLine, quietCopy, shortCode, type LinePart } from '@/lib/up-next-copy';
 import { bringBackAll } from '@/lib/up-next-day';
 import { planFor, type PlanMove, type UpNextSession } from '@/lib/up-next-session';
 import { shiftDate } from '@/lib/student-day';
@@ -233,9 +233,8 @@ export function UpNext({
   const course = pick.course;
   const onClock = active !== null && active.courseId === course.id && active.taskId === (task?.id ?? null);
   const session = sizeOf(pick, now);
-  const plan = planFor(pick, session, { recallQueue, weakPoints });
+  const plan = planFor(pick, { recallQueue, weakPoints });
   const line = pickLine(pick, today);
-  const { high } = reasonParts(pick, today);
   // Mirrors the order of the reason's first half (lib/up-next-copy.ts): a
   // course key and a lifted task say something else first, so only then is
   // "you were on this" what the line says, and the Spent suffix would repeat it.
@@ -297,16 +296,9 @@ export function UpNext({
 
         {/* Why this one, and when it is due, in one serif line under the
             title: never a mono kicker over it. */}
-        {(line.length > 0 || high) && (
+        {line.length > 0 && (
           <p className="m-0 mt-2 max-w-[560px] font-serif text-[15px] leading-[1.45] text-ink-soft">
             <Line parts={line} />
-            {high && (
-              <span
-                className={`eyebrow ${line.length > 0 ? 'ml-2' : ''} rounded-[4px] bg-priorityTint px-1.5 py-[3px] text-priority not-italic`}
-              >
-                High
-              </span>
-            )}
           </p>
         )}
 
@@ -522,9 +514,7 @@ function OrPlay({
 /** Why the session is the length it is, when there is something worth saying. */
 function SessionSuffix({ session }: { session: UpNextSession }) {
   const note =
-    session.basis === 'finishes' ? (
-      'finishes it'
-    ) : session.basis === 'fits' && session.stopLabel ? (
+    session.basis === 'fits' && session.stopLabel ? (
       <>
         before <Hour label={session.stopLabel} />
       </>
@@ -554,31 +544,10 @@ function PlanText({ move }: { move: PlanMove }) {
       </>
     );
   }
-  if (move.kind === 'weak-point') {
-    return (
-      <>
-        {move.summary}
-        {move.where && <span className="text-muted"> · {move.where}</span>}
-      </>
-    );
-  }
-  const r = move.reading;
-  const pace = `at ${r.measured ? 'your' : 'the usual'} pace`;
-  if (r.finishes) {
-    if (r.pagesLeft === 1) return <>{move.spent ? 'the last page' : 'its one page'}, {pace}</>;
-    return (
-      <>
-        {move.spent ? 'the last' : 'all'} <Figure>{r.pagesLeft}</Figure> pages, {pace}
-      </>
-    );
-  }
-  return move.spent ? (
+  return (
     <>
-      about <Figure>{r.pagesThisSession}</Figure> of the <Figure>{r.pagesLeft}</Figure> pages left, {pace}
-    </>
-  ) : (
-    <>
-      about <Figure>{r.pagesThisSession}</Figure> of its <Figure>{r.pages}</Figure> pages, {pace}
+      {move.summary}
+      {move.where && <span className="text-muted"> · {move.where}</span>}
     </>
   );
 }

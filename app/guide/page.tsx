@@ -103,13 +103,13 @@ export default function GuidePage() {
 
       <Section id="tasks" title="Tasks">
         <p>
-          A task has a due date, a course and a priority. It can also have a{' '}
+          A task has a course and a due date. It can also have a{' '}
           <strong>kind</strong>:
         </p>
         <ul>
           <li>
-            <strong>Reading</strong>{' '}takes a number of pages. Akada uses it to
-            work out how long the reading will take you.
+            <strong>Reading</strong>{' '}takes a number of pages. Today adds up the pages
+            you have left.
           </li>
           <li>
             <strong>Exam</strong>{' '}takes a weight, like 30%. Today shows how many days

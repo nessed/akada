@@ -267,16 +267,6 @@ export default function TaskRow({
           happens to be last in this row otherwise lands flush against it. */}
       <span className="relative flex min-w-0 flex-col justify-center self-stretch md:pr-3.5">
       <span className="flex min-w-0 items-center gap-2">
-        {task.priority === 'high' && !task.completed && (
-          <span
-            aria-hidden
-            className="font-hand shrink-0 text-[13px] font-semibold text-priority"
-            style={{ transform: 'rotate(-3deg)' }}
-            title="High priority"
-          >
-            !!
-          </span>
-        )}
         <button
           type="button"
           onClick={() => onOpen?.(task)}

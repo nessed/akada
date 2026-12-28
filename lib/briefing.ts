@@ -208,10 +208,9 @@ export function readBriefing({ today, courses, tasks, sessions, live, notes = []
   // nobody's. So the pick and its line are Today's, and the length is the one
   // Today starts from before the evening trims it.
   const up = readUpNext({ today, courses, tasks, sessions: logged });
-  const pace = readingRateDetail(tasks, logged);
   const habits = readHabits(courses, logged, tasks);
   const minutesFor = (c: Pick<UpNextCandidate, 'task' | 'course' | 'spentSeconds'>) =>
-    sizeSession(c, { habits, pace, tonight: null, lastUsedMinutes: null, returning: up.returning }).minutes;
+    sizeSession(c, { habits, tonight: null, lastUsedMinutes: null, returning: up.returning }).minutes;
   const offer = (c: UpNextCandidate, reason: string): BriefingUpNextOffer => ({
     task: c.task,
     course: c.course,

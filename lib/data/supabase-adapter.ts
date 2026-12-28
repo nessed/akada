@@ -437,9 +437,6 @@ function taskExtras(input: Partial<Task>): Record<string, unknown> {
 const SKIP_UNAVAILABLE =
   'Skip could not be saved. Please try again later.';
 
-const TASK_ORDER_UNAVAILABLE =
-  'Task order could not be saved. Please try again later.';
-
 const COURSE_ORDER_UNAVAILABLE =
   'Course order could not be saved. Please try again later.';
 
@@ -1104,26 +1101,6 @@ export class SupabaseAdapter implements DataProvider {
     }
     if (error) throw error;
     return rowToTask(data as TaskRow);
-  }
-
-  async reorderTasks(orderedIds: string[]): Promise<void> {
-    if (orderedIds.length === 0) return;
-    const uid = await this.userId();
-    const results = await Promise.all(
-      orderedIds.map((id, index) =>
-        this.supabase
-          .from('tasks')
-          .update({ sort_order: index })
-          .eq('id', id)
-          .eq('user_id', uid),
-      ),
-    );
-    const failure = results.find((result) => result.error)?.error;
-    if (failure) {
-      throw isMissingOrderColumn(failure)
-        ? new Error(TASK_ORDER_UNAVAILABLE)
-        : (failure as unknown as Error);
-    }
   }
 
   async deleteTask(id: string): Promise<void> {

@@ -170,7 +170,6 @@ function DashboardPageContent() {
   const [addingTaskFor, setAddingTaskFor] = useState<string | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDue, setNewTaskDue] = useState('');
-  const [newTaskHigh, setNewTaskHigh] = useState(false);
   const newTaskKind = useKindDraft();
 
   /** The play mark that opened the start popover, and what it points at. */
@@ -415,13 +414,12 @@ function DashboardPageContent() {
         courseId: addingTaskFor,
         title,
         dueDate: newTaskDue || null,
-        priority: newTaskHigh ? 'high' : 'normal',
+        priority: 'normal',
         ...newTaskKind.fields(title),
       });
       setAddingTaskFor(null);
       setNewTaskTitle('');
       setNewTaskDue('');
-      setNewTaskHigh(false);
       newTaskKind.reset();
     } catch (error) {
       console.error('Failed to add task:', error);
@@ -739,7 +737,6 @@ function DashboardPageContent() {
               <ComingPanel
                 tasks={tasks}
                 courses={courses}
-                sessions={sessions}
                 recall={recall}
                 onOpen={(task) => router.push(`/tasks?task=${encodeURIComponent(task.id)}`)}
               />
@@ -1017,21 +1014,6 @@ function DashboardPageContent() {
                 label="due date"
                 className="flex-1"
               />
-              <button
-                type="button"
-                onClick={() => setNewTaskHigh((v) => !v)}
-                aria-pressed={newTaskHigh}
-                className="flex items-center gap-2 bg-transparent px-1 py-2"
-              >
-                <span className="scribble-box flex h-4 w-4 items-center justify-center">
-                  {newTaskHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-                </span>
-                <span
-                  className={`font-hand text-[15px] ${newTaskHigh ? 'text-priority' : 'text-muted'}`}
-                >
-                  !! high
-                </span>
-              </button>
             </div>
             <div className="mt-4 flex gap-2.5">
               <button

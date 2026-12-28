@@ -12,12 +12,10 @@ import { useRecall } from '@/lib/recall/use-recall';
 import Marginalia from '@/components/progression/Marginalia';
 import { useProgression } from '@/lib/progression/use-progression';
 import ConfirmSheet from '@/components/ConfirmSheet';
-import FirstNote from '@/components/FirstNote';
 import DatePicker from '@/components/DatePicker';
 import DueDateBadge from '@/components/DueDateBadge';
 import PageLoading from '@/components/PageLoading';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
-import ReorderList from '@/components/ReorderList';
 import HourStrokes from '@/components/HourStrokes';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import Stamp from '@/components/notebook/Stamp';
@@ -54,7 +52,6 @@ import {
   skipTaskOptimistic,
   deleteTaskOptimistic,
   updateTaskOptimistic,
-  reorderTasksOptimistic,
   updateCourseOptimistic,
 } from '@/lib/data-hooks';
 
@@ -70,9 +67,9 @@ import {
  *
  * It deliberately does not become a second Tasks screen. The task list here
  * is this course's list and nothing else, with no filters and no sort toggle:
- * it reads in the order the student dragged it into (what matters, until they
- * do), each open task numbered in the margin, and the number is the handle. The cross-course list, with its filters, its editing and its reading
- * view, is still Tasks, and there is a link through to it at the foot of the
+ * it reads by date and then weight, unless an order was saved for it. The
+ * cross-course list, with its filters, its editing and its reading view, is
+ * still Tasks, and there is a link through to it at the foot of the
  * section.
  */
 export default function CoursePage() {
@@ -146,14 +143,8 @@ export default function CoursePage() {
     };
   }, [courseTasks]);
 
-  // The open list is numbered, and the numbers are what carry a task, as soon
-  // as there are two to put in order.
-  const numbered = open.length > 1;
-  // Placed by hand (or by Claude's reorder_tasks) at least once.
+  // A saved order: arranged by hand once, or placed by Claude.
   const arranged = open.some((task) => typeof task.position === 'number');
-  // Rows outside the numbered list step in to its lane on a phone, where the
-  // numbers cannot hang out in the margin.
-  const lane = numbered ? 'pl-[22px] md:pl-0' : '';
 
   function openRow(task: Task, course: Course) {
     return (
@@ -171,18 +162,6 @@ export default function CoursePage() {
         ground="page"
       />
     );
-  }
-
-  async function moveTask(orderedIds: string[]) {
-    try {
-      await reorderTasksOptimistic(orderedIds);
-    } catch (error) {
-      console.error('Failed to reorder tasks:', error);
-      // A database that has not run the latest schema is by far the likeliest
-      // reason, and reorderTasks says exactly that.
-      notify(error instanceof Error ? error.message : 'That order was not saved.');
-      throw error;
-    }
   }
 
   function goBack() {
@@ -506,14 +485,8 @@ export default function CoursePage() {
                     {open.length}
                   </span>
                 </span>
-                {/* Which order the numbers are, in the margin: the student's
-                    own once anything has been placed, "what matters" until. */}
-                {numbered && (
-                  <span
-                    className="text-[12.5px] text-muted"
-                  >
-                    {arranged ? 'in your order' : 'what to do first'}
-                  </span>
+                {arranged && open.length > 1 && (
+                  <span className="text-[12.5px] text-muted">in your order</span>
                 )}
               </p>
               {done.length > 0 && (
@@ -528,44 +501,16 @@ export default function CoursePage() {
               )}
             </div>
 
-            {/* Gone for good the moment anything has been placed, read off
-                the tasks themselves rather than a dismissed flag. */}
-            {numbered && !arranged && (
-              <FirstNote className="mb-4 mt-2">
-                Drag a number to change the order.
-              </FirstNote>
-            )}
-
             {/* The rows are written on the page; their wash reaches a little
                 past the column on either side, the way a highlighter does. */}
             <div className="-mx-[15px]">
-              {/* Carried from the number in the margin: every other part of a
-                  row already does something when pressed. From `md` the
-                  numbers hang out in the page margin so the rows keep the
-                  column; on a phone there is no margin to spare, so they take
-                  a lane and the rows below step in to match. */}
-              {numbered ? (
-                <div className="md:-ml-[22px]">
-                  <ReorderList
-                    items={open}
-                    getId={(task) => task.id}
-                    getLabel={(task) => task.title}
-                    label={`${course.code} tasks, in the order you arranged them`}
-                    shape="row"
-                    carry="grip"
-                    numbered
-                    className=""
-                    onReorder={moveTask}
-                    renderItem={(task) => openRow(task, course)}
-                  />
-                </div>
-              ) : (
-                open.map((task) => <div key={task.id}>{openRow(task, course)}</div>)
-              )}
+              {open.map((task) => (
+                <div key={task.id}>{openRow(task, course)}</div>
+              ))}
 
               {showDone &&
                 done.map((task) => (
-                  <div key={task.id} className={lane}>
+                  <div key={task.id}>
                     <TaskRow
                       task={task}
                       course={course}

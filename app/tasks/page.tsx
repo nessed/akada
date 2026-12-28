@@ -24,7 +24,7 @@ import TaskNoteLine from '@/components/notes/TaskNoteLine';
 import TaskQuizLine from '@/components/notes/TaskQuizLine';
 import { RecallGlyph, VerdictMark } from '@/components/recall/RecallMarks';
 import type { Course, Task } from '@/lib/data';
-import { compareTaskOrder } from '@/lib/data/task-order';
+import { compareByDate, compareTaskOrder } from '@/lib/data/task-order';
 import { useRecall } from '@/lib/recall/use-recall';
 import { keepTask, keepTickedSteps } from '@/lib/recall/actions';
 import { looksLikeReading, readingPrompt, recallOfTask, type RecallItem } from '@/lib/recall';
@@ -48,12 +48,10 @@ import {
 } from '@/lib/data-hooks';
 
 type Filter = 'all' | 'overdue' | 'today' | 'week' | 'done';
-// `mine` is the order the student dragged each course's tasks into on its
-// course page, course by course in their own course order.
-type SortMode = 'smart' | 'due' | 'newest' | 'mine';
-const NEXT_SORT: Record<SortMode, SortMode> = { smart: 'due', due: 'newest', newest: 'mine', mine: 'smart' };
-const SORT_WORDS: Record<SortMode, string> = { smart: "what is due first", due: 'due date', newest: 'newest', mine: 'my order' };
-const SORT_MODES: SortMode[] = ['smart', 'due', 'newest', 'mine'];
+// `mine` is the saved order of each course's tasks, course by course in the
+// student's own course order. Offered only when an order has been saved.
+type SortMode = 'due' | 'newest' | 'mine';
+const SORT_WORDS: Record<SortMode, string> = { due: 'due date', newest: 'newest', mine: 'my order' };
 const GROUP_WORDS: Record<Grouping, string> = { due: 'day', course: 'course' };
 type Grouping = 'due' | 'course';
 
@@ -109,7 +107,7 @@ function TasksPageContent() {
   const [keeping, setKeeping] = useState(false);
 
   const [filter, setFilter] = useState<Filter>('all');
-  const [sortMode, setSortMode] = useState<SortMode>('smart');
+  const [sortMode, setSortMode] = useState<SortMode>('due');
   const [grouping, setGrouping] = useState<Grouping>('due');
   const [sortOpen, setSortOpen] = useState(false);
   const [courseFilter, setCourseFilter] = useState<string | null>(null);
@@ -127,7 +125,6 @@ function TasksPageContent() {
   const [addingAt, setAddingAt] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDue, setDraftDue] = useState('');
-  const [draftHigh, setDraftHigh] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [viewingTask, setViewingTask] = useState<Task | null>(null);
   const [subtaskDraft, setSubtaskDraft] = useState('');
@@ -135,7 +132,6 @@ function TasksPageContent() {
   const [editDescription, setEditDescription] = useState('');
   const [editCourseId, setEditCourseId] = useState('');
   const [editDue, setEditDue] = useState('');
-  const [editHigh, setEditHigh] = useState(false);
   const editKind = useKindDraft();
   const draftKind = useKindDraft();
   const resetDraftKind = draftKind.reset;
@@ -149,6 +145,11 @@ function TasksPageContent() {
   const toggleSelectedRef = useRef<(task: Task) => void>(() => {});
 
   const timerRowProps = useTaskRowTimer();
+  const hasSavedOrder = tasks.some((task) => !task.completed && typeof task.position === 'number');
+  const sortModes = useMemo<SortMode[]>(
+    () => (hasSavedOrder ? ['due', 'newest', 'mine'] : ['due', 'newest']),
+    [hasSavedOrder],
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -163,7 +164,7 @@ function TasksPageContent() {
       }
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
-        setSortMode((current) => NEXT_SORT[current]);
+        setSortMode((current) => sortModes[(sortModes.indexOf(current) + 1) % sortModes.length]);
       }
       if (event.key === '?') {
         event.preventDefault();
@@ -198,7 +199,7 @@ function TasksPageContent() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [courses, resetDraftKind]);
+  }, [courses, resetDraftKind, sortModes]);
 
   useEffect(() => {
     if (isSignedOut(onboardingError)) {
@@ -231,7 +232,6 @@ function TasksPageContent() {
         setDraftTitle('');
         resetDraftKind();
         setDraftDue('');
-        setDraftHigh(false);
       }
     } else if (searchParams.get('newTask') === '1') {
       // No course named, as from setup's "add them yourself": the form opens
@@ -240,7 +240,6 @@ function TasksPageContent() {
       setDraftTitle('');
       resetDraftKind();
       setDraftDue('');
-      setDraftHigh(false);
     }
 
     const wanted = searchParams.get('filter');
@@ -308,10 +307,8 @@ function TasksPageContent() {
         if (a.courseId !== b.courseId) return (courseRank.get(a.courseId) ?? 0) - (courseRank.get(b.courseId) ?? 0);
         return compareTaskOrder(a, b);
       }
-      if (sortMode === 'due') return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
       if (a.completed !== b.completed) return a.completed ? 1 : -1;
-      if (a.priority !== b.priority) return a.priority === 'high' ? -1 : 1;
-      return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+      return compareByDate(a, b);
     });
   }, [bounds, courseFilter, courseRank, dayFilter, filter, matchesFilter, sortMode, tasks]);
 
@@ -610,7 +607,6 @@ function TasksPageContent() {
     setEditDescription(task.description ?? '');
     setEditCourseId(task.courseId);
     setEditDue(task.dueDate || '');
-    setEditHigh(task.priority === 'high');
     editKind.reset({ kind: task.kind ?? 'task', pages: task.pages, weight: task.weight });
   }
 
@@ -624,7 +620,6 @@ function TasksPageContent() {
         description: editDescription,
         courseId: editCourseId,
         dueDate: editDue || null,
-        priority: editHigh ? 'high' : 'normal',
         // Pages only mean anything on a reading, and leaving a stale count on
         // a row someone has just retyped as an exam would make the backlog
         // claim hours that are not there; fields() drops them.
@@ -712,13 +707,12 @@ function TasksPageContent() {
         courseId,
         title,
         dueDate: draftDue || null,
-        priority: draftHigh ? 'high' : 'normal',
+        priority: 'normal',
         ...draftKind.fields(title),
       });
       draftKind.reset();
       setDraftTitle('');
       setDraftDue('');
-      setDraftHigh(false);
       setAddingFor(null);
     } catch (error) {
       console.error('Failed to add task:', error);
@@ -733,7 +727,6 @@ function TasksPageContent() {
     setAddingFor(courseId);
     setDraftTitle('');
     setDraftDue(due);
-    setDraftHigh(false);
     draftKind.reset();
   }
 
@@ -787,21 +780,6 @@ function TasksPageContent() {
             label="due date"
             className="w-[132px]"
           />
-          <button
-            type="button"
-            onClick={() => setDraftHigh((v) => !v)}
-            aria-pressed={draftHigh}
-            className="flex items-center gap-1.5 bg-transparent px-1 py-1"
-          >
-            <span className="scribble-box flex h-4 w-4 items-center justify-center">
-              {draftHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-            </span>
-            <span
-              className={`font-hand text-[14px] ${draftHigh ? 'text-priority' : 'text-muted'}`}
-            >
-              !! High
-            </span>
-          </button>
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
@@ -1230,9 +1208,8 @@ function TasksPageContent() {
               />
             </div>
 
-            <div className="mt-2.5 grid grid-cols-[1fr_auto] gap-2">
+            <div className="mt-2.5">
               <SelectField
-                className="min-w-0 flex-1"
                 ariaLabel="Course"
                 value={editCourseId}
                 onChange={setEditCourseId}
@@ -1242,21 +1219,6 @@ function TasksPageContent() {
                   label: course.name,
                 }))}
               />
-              <button
-                type="button"
-                onClick={() => setEditHigh((v) => !v)}
-                aria-pressed={editHigh}
-                className="flex items-center gap-2 bg-transparent px-1 py-2"
-              >
-                <span className="scribble-box flex h-4 w-4 items-center justify-center">
-                  {editHigh && <HandCheck size={11} color="var(--priority)" strokeWidth={1.6} />}
-                </span>
-                <span
-                  className={`font-hand text-[15px] ${editHigh ? 'text-priority' : 'text-muted'}`}
-                >
-                  !! High
-                </span>
-              </button>
             </div>
 
             <div className="mt-2.5">
@@ -1461,14 +1423,6 @@ function TasksPageContent() {
                   )
                 ) : (
                   <>
-                    {viewingTask.priority === 'high' && (
-                      <span
-                        className="font-hand inline-block text-[16px] font-semibold tracking-wide text-priority"
-                        style={{ transform: 'rotate(-3deg)' }}
-                      >
-                        !! High
-                      </span>
-                    )}
                     {viewingTask.dueDate ? (
                       <DueDateBadge dueDate={viewingTask.dueDate} exam={viewingTask.kind === 'exam'} size="md" />
                     ) : (
@@ -1752,7 +1706,7 @@ function TasksPageContent() {
             />
             <SortChoice
               label="Sort by"
-              options={SORT_MODES.map((v) => ({ v, l: SORT_WORDS[v] }))}
+              options={sortModes.map((v) => ({ v, l: SORT_WORDS[v] }))}
               value={sortMode}
               onPick={(v) => setSortMode(v)}
             />

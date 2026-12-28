@@ -465,24 +465,6 @@ export async function updateTaskOptimistic(id: string, patch: Partial<Task>) {
   });
 }
 
-/**
- * Writes the order one course's open tasks were dragged into, the way
- * reorderCoursesOptimistic writes the dashboard's. Every list sorts through
- * compareTaskOrder, so setting the positions is enough to redraw it. Throws
- * where the database has no tasks.sort_order, after putting the rows back.
- */
-export async function reorderTasksOptimistic(orderedIds: string[]) {
-  const rank = new Map<string, Task['position']>(orderedIds.map((id, index) => [id, index]));
-  const place = (list: Task[], places: Map<string, Task['position']>) =>
-    list.map((task) => (places.has(task.id) ? { ...task, position: places.get(task.id) } : task));
-  await changeList<Task[], unknown>(KEY.tasks, {
-    now: (list) => place(list, rank),
-    write: () => db.reorderTasks(orderedIds),
-    undo: (list, before) =>
-      place(list, new Map(before.filter((task) => rank.has(task.id)).map((task) => [task.id, task.position]))),
-  });
-}
-
 export async function toggleTaskOptimistic(task: Task) {
   const next: Partial<Task> = {
     completed: !task.completed,

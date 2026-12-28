@@ -7,8 +7,8 @@ import { planFor, readTonight, sizeSession, type Tonight } from './up-next-sessi
 
 /**
  * How long Up next's session is, and what it starts with. The length is the
- * reader's own, cut only by a reading that needs less, an evening that has
- * less, or a return after quiet days. Instants are built the same way the
+ * reader's own, cut only by an evening that has less, or a return after
+ * quiet days. Instants are built the same way the
  * code builds them, from local calendar dates, so the file holds in any time
  * zone.
  */
@@ -99,10 +99,8 @@ function cand(t: Task | null, patch: Partial<UpNextCandidate> = {}): UpNextCandi
   };
 }
 
-const PACE = { pagesPerHour: 20, measured: false };
 const ctx = (patch: Partial<Parameters<typeof sizeSession>[1]> = {}): Parameters<typeof sizeSession>[1] => ({
   habits: null,
-  pace: PACE,
   tonight: null,
   lastUsedMinutes: null,
   returning: false,
@@ -124,7 +122,6 @@ test('the course\'s own settled blocks set the usual length', () => {
   assert.equal(s.minutes, 40);
   assert.equal(s.basis, 'usual');
   assert.equal(s.stopLabel, null);
-  assert.equal(s.reading, null);
 
   // Every course's blocks stand in until this course has enough of its own.
   const overall = sizeSession(problemSet, ctx({ habits: habits({ blocks: minutes(9, 52) }, { blocks: minutes(2, 30) }) }));
@@ -172,66 +169,18 @@ test('the evening left caps the session, never below ten', () => {
   assert.equal(plenty.stopLabel, null);
 });
 
-test('a reading sized to finish what is left of it', () => {
-  const reading = cand(task('hobbes', { kind: 'reading', pages: 12 }), { spentSeconds: 20 * 60 });
-  const s = sizeSession(reading, ctx({ pace: { pagesPerHour: 20, measured: true } }));
-  // 12 pages at 20 an hour is 36 minutes; 20 are spent, so 16 left, to the five above.
-  assert.equal(s.minutes, 20);
-  assert.equal(s.basis, 'finishes');
-  assert.equal(s.reading?.pagesLeft, 5);
-  assert.equal(s.reading?.pagesThisSession, 5);
-  assert.equal(s.reading?.finishes, true);
-
-  // A reading within five minutes of its estimate has overrun it: no estimate.
-  const over = sizeSession(cand(task('h', { kind: 'reading', pages: 12 }), { spentSeconds: 34 * 60 }), ctx());
-  assert.equal(over.reading, null);
-  assert.equal(over.basis, 'last');
-});
-
-test('a long reading takes the usual length, and finishes it only when the usual reaches the end', () => {
-  const thirty = cand(task('mach', { kind: 'reading', pages: 30 }));
-  // 30 pages at 20 an hour is 90 minutes of reading.
-  const usual45 = sizeSession(thirty, ctx({ habits: habits({}, { blocks: minutes(5, 45) }) }));
-  assert.equal(usual45.minutes, 45);
-  assert.equal(usual45.basis, 'usual');
-  assert.equal(usual45.reading?.pagesThisSession, 15);
-  assert.equal(usual45.reading?.finishes, false);
-
-  const usual60 = sizeSession(thirty, ctx({ habits: habits({}, { blocks: minutes(5, 60) }) }));
-  assert.equal(usual60.minutes, 60);
-  assert.equal(usual60.basis, 'usual');
-  assert.equal(usual60.reading?.pagesThisSession, 20);
-
-  // A usual of 90 is exactly what the reading needs: the session finishes it,
-  // and says so rather than "your usual".
-  const usual90 = sizeSession(thirty, ctx({ habits: habits({}, { blocks: minutes(5, 90) }) }));
-  assert.equal(usual90.minutes, 90);
-  assert.equal(usual90.basis, 'finishes');
-  assert.equal(usual90.reading?.pagesThisSession, 30);
-  assert.equal(usual90.reading?.finishes, true);
+test('a reading takes the usual length, however many pages it has', () => {
+  for (const pages of [3, 30, 300]) {
+    const s = sizeSession(cand(task('mach', { kind: 'reading', pages })), ctx({ habits: habits({}, { blocks: minutes(5, 45) }) }));
+    assert.equal(s.minutes, 45);
+    assert.equal(s.basis, 'usual');
+  }
 });
 
 test('a first session back is capped at 25', () => {
   const s = sizeSession(problemSet, ctx({ habits: habits({}, { blocks: minutes(5, 45) }), returning: true }));
   assert.equal(s.minutes, 25);
   assert.equal(s.basis, 'return');
-});
-
-test('the pace is the reader\'s own only when it was measured', () => {
-  const reading = cand(task('locke', { kind: 'reading', pages: 18 }));
-  const shipped = sizeSession(reading, ctx());
-  assert.equal(shipped.reading?.measured, false);
-  assert.equal(shipped.reading?.pagesPerHour, 20);
-
-  const own = sizeSession(reading, ctx({ habits: habits({}, { pagesPerHour: 30 }) }));
-  assert.equal(own.reading?.measured, true);
-  assert.equal(own.reading?.pagesPerHour, 30);
-  // 18 pages at 30 an hour is 36 minutes, to the five above.
-  assert.equal(own.minutes, 40);
-  assert.equal(own.basis, 'finishes');
-
-  const measured = sizeSession(reading, ctx({ pace: { pagesPerHour: 24, measured: true } }));
-  assert.equal(measured.reading?.measured, true);
 });
 
 test('tonight ends at the usual stop, and at the day\'s end once that is close', () => {
@@ -299,11 +248,10 @@ function weak(id: string, patch: Partial<WeakPoint> = {}): WeakPoint {
   };
 }
 
-test('the plan: recall, then a weak point, then the pages, at most two', () => {
+test('the plan: recall, then a weak point, at most two', () => {
   const midterm = task('midterm', { title: 'Midterm I', kind: 'exam', weight: 25, dueDate: '2026-10-03' });
   const reading = task('ch3', { kind: 'reading', pages: 30 });
   const c = cand(reading, { piece: midterm, pieceDays: 4 });
-  const s = sizeSession(c, ctx());
   const queue = [{ courseId: 'math' }, { courseId: 'pol' }, { courseId: 'math' }];
   const points = [
     weak('course-most-missed', { timesMissed: 5 }),
@@ -312,34 +260,23 @@ test('the plan: recall, then a weak point, then the pages, at most two', () => {
     weak('other-course', { courseId: 'pol', timesMissed: 9 }),
   ];
 
-  const plan = planFor(c, s, { recallQueue: queue, weakPoints: points });
+  const plan = planFor(c, { recallQueue: queue, weakPoints: points });
   assert.deepEqual(plan.map((m) => m.kind), ['recall', 'weak-point']);
   assert.deepEqual(plan[0], { kind: 'recall', count: 2, code: 'MATH' });
   // The task's own weak point beats a more-missed one elsewhere in the course.
   assert.deepEqual(plan[1], { kind: 'weak-point', summary: 'this-task', where: '§ 1.3, p.22-24' });
 
-  const noRecall = planFor(c, s, { recallQueue: [], weakPoints: points });
-  assert.deepEqual(noRecall.map((m) => m.kind), ['weak-point', 'pages']);
-  const pages = noRecall[1];
-  assert.equal(pages.kind, 'pages');
-  if (pages.kind === 'pages') {
-    assert.equal(pages.spent, false);
-    assert.equal(pages.reading.pagesThisSession, 15);
-  }
+  const noRecall = planFor(c, { recallQueue: [], weakPoints: points });
+  assert.deepEqual(noRecall.map((m) => m.kind), ['weak-point']);
 
   // No weak point without a piece, and none when they could not be read.
-  assert.deepEqual(planFor(cand(reading), s, { recallQueue: [], weakPoints: points }).map((m) => m.kind), ['pages']);
-  assert.deepEqual(planFor(c, s, { recallQueue: [], weakPoints: null }).map((m) => m.kind), ['pages']);
+  assert.deepEqual(planFor(cand(reading), { recallQueue: [], weakPoints: points }), []);
+  assert.deepEqual(planFor(c, { recallQueue: [], weakPoints: null }), []);
 
   // Without one tied to the task, the course's most missed, and no where when it has none.
-  const general = planFor(cand(task('other'), { piece: midterm }), sizeSession(cand(task('other')), ctx()), {
+  const general = planFor(cand(task('other'), { piece: midterm }), {
     recallQueue: [],
     weakPoints: points,
   });
   assert.deepEqual(general, [{ kind: 'weak-point', summary: 'course-most-missed', where: null }]);
-
-  // Some of the reading already read.
-  const partly = cand(reading, { spentSeconds: 30 * 60 });
-  const partlyPlan = planFor(partly, sizeSession(partly, ctx()), { recallQueue: [], weakPoints: null });
-  assert.equal(partlyPlan[0].kind === 'pages' && partlyPlan[0].spent, true);
 });

@@ -710,14 +710,7 @@ test('recall reorders the deck, never the pick', () => {
 
   const r = readUpNext(week());
   const ps3 = must(r, 'ps3');
-  const s = sizeSession(ps3, {
-    habits: null,
-    pace: { pagesPerHour: 20, measured: false },
-    tonight: null,
-    lastUsedMinutes: null,
-    returning: false,
-  });
-  const plan = planFor(ps3, s, { recallQueue: queue, weakPoints: null });
+  const plan = planFor(ps3, { recallQueue: queue, weakPoints: null });
   assert.deepEqual(plan[0], { kind: 'recall', count: 2, code: 'MATH' });
   // Reading the plan changed nothing about the order.
   assert.deepEqual(keys(readUpNext(week()).ranked), keys(r.ranked));
@@ -768,8 +761,7 @@ test('the reason line, word for word', () => {
   assert.deepEqual(reasonParts(at(d(-3)), TODAY).when, { warn: '3 days overdue' });
   assert.deepEqual(reasonParts(at(d(-18), { tier: 'later' }), TODAY).when, { text: 'open since 11 Sep' });
 
-  const high = reasonParts(at(null, { tier: 'catch-up' }, { priority: 'high' }), TODAY);
-  assert.deepEqual(high, { why: null, when: { text: 'no date' }, high: true });
+  assert.deepEqual(reasonParts(at(null, { tier: 'catch-up' }, { priority: 'high' }), TODAY), { why: null, when: { text: 'no date' } });
   assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).why, 'next on the MATH list');
   assert.equal(reasonParts(at(null, { tier: 'list' }), TODAY).when, null);
   assert.equal(when(at(null, { tier: 'list', piece: midterm, pieceDays: 4 })), 'for Midterm I');
