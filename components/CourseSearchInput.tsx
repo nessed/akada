@@ -23,6 +23,8 @@ interface Props {
   accentTint: string;
   /** Enter with nothing highlighted submits, so the picker is never required. */
   onSubmit: () => void;
+  /** The semester being added to, by name, so its own catalog is searched. */
+  term?: string | null;
   autoFocus?: boolean;
 }
 
@@ -42,6 +44,7 @@ export default function CourseSearchInput({
   accent,
   accentTint,
   onSubmit,
+  term,
   autoFocus,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -61,13 +64,14 @@ export default function CourseSearchInput({
 
   useEffect(() => {
     let live = true;
-    import('@/lib/catalog/search').then((module) => {
-      if (live) setSearchCatalog(() => module.searchCatalog);
+    import('@/lib/catalog/search').then(async (module) => {
+      const catalog = await module.loadCatalog(term);
+      if (live) setSearchCatalog(() => (text: string) => module.searchCatalog(catalog, text));
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [term]);
 
   const results = useMemo(
     () => (picked || !searchCatalog ? [] : searchCatalog(query)),

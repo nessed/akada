@@ -1,6 +1,7 @@
 'use client';
 
 import { useProgression } from '@/lib/progression/use-progression';
+import { useTerm } from '@/lib/use-term';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -18,6 +19,7 @@ import {
   isoDate,
   resolveTint,
   totalSeconds,
+  seasonLabel,
 } from '@/lib/utils';
 import { usePreferences } from '@/lib/preferences';
 import { clampSessionSeconds, isLoggableDuration, scoreFace } from '@/lib/session-safety';
@@ -276,24 +278,9 @@ export default function StatsPage() {
   const avgPerDay = dayCount ? totalSec / dayCount : 0;
   // Editorial computed bits, the Vol./Issue mark, totals, and "best day"
   // headline that the redesigned stats page leans on.
-  const semesterLabel = useMemo(() => {
-    const now = new Date();
-    const month = now.getMonth(); // 0-11
-    const year = String(now.getFullYear()).slice(-2);
-    const seasonName = month <= 4 ? 'Spring' : month <= 7 ? 'Summer' : 'Fall';
-    return `${seasonName} '${year}`;
-  }, []);
+  const semesterLabel = semester?.label ?? seasonLabel();
 
-  const semesterWeekMark = useMemo(() => {
-    if (!semester?.startDate || !semester?.endDate) return null;
-    const start = new Date(semester.startDate + 'T00:00:00').getTime();
-    const end = new Date(semester.endDate + 'T00:00:00').getTime();
-    const now = Date.now();
-    const totalWeeks = Math.max(1, Math.ceil((end - start) / 86400000 / 7));
-    const elapsedDays = Math.max(0, (now - start) / 86400000);
-    const currentWeek = Math.min(totalWeeks, Math.max(1, Math.ceil(elapsedDays / 7)));
-    return { current: currentWeek, total: totalWeeks };
-  }, [semester]);
+  const { phase, progress } = useTerm();
 
   /* The things to chase. A page of totals says what happened; these say
      what the next sitting would change. The CSV export that used to sit in
@@ -395,16 +382,16 @@ export default function StatsPage() {
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             <p className="eyebrow m-0">{semesterLabel}</p>
-            {semesterWeekMark && (
+            {progress && (
               <Stamp>
-                Wk {semesterWeekMark.current} / {semesterWeekMark.total}
+                Wk {progress.week} / {progress.weeks}
               </Stamp>
             )}
           </div>
           <h1 className="m-0 mt-3 font-serif text-[40px] font-medium leading-[0.95] tracking-[-0.035em] md:text-[52px]">
             The <span className="italic">Semester</span>
             <br />
-            so far<span className="text-peach">.</span>
+            {phase === 'after' ? 'in full' : 'so far'}<span className="text-peach">.</span>
           </h1>
         </div>
 
@@ -678,11 +665,15 @@ export default function StatsPage() {
           style={{ borderTop: '1px solid var(--line)' }}
         >
           End of issue ·{' '}
-          {(() => {
-            const end = new Date(semester.endDate + 'T00:00:00').getTime();
-            const days = Math.max(0, Math.ceil((end - Date.now()) / 86400000));
-            return `${days} day${days === 1 ? '' : 's'} remain${days === 1 ? 's' : ''} in the term`;
-          })()}
+          {phase === 'after'
+            ? 'the term is over'
+            : phase === 'before'
+              ? 'the term has not begun'
+              : progress
+                ? progress.daysLeft === 0
+                  ? 'the last day of the term'
+                  : `${progress.daysLeft} ${progress.daysLeft === 1 ? 'day remains' : 'days remain'} in the term`
+                : 'the term has no start date'}
           .
         </p>
       )}

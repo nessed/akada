@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import type { Course, Semester } from '@/lib/data';
 import { db } from '@/lib/data';
 import { useSemesters, createSemesterOptimistic, deleteSemesterOptimistic } from '@/lib/data-hooks';
-import { formatHM, isoDate, seasonLabel, totalSeconds } from '@/lib/utils';
+import { formatHM, isoDate, totalSeconds } from '@/lib/utils';
+import { nextTerm, termRange, upcomingTerms, type Term } from '@/lib/terms';
 import { cleanText, isIsoDate } from '@/lib/planner-safety';
 import LoadingIndicator, { ButtonSpinner } from './LoadingIndicator';
 import ConfirmSheet from './ConfirmSheet';
@@ -31,6 +32,11 @@ export default function SemesterManager() {
   // The semester waiting on its typed confirmation.
   const [pendingDelete, setPendingDelete] = useState<Semester | null>(null);
   const [error, setError] = useState('');
+
+  // Today's "Start Spring 2027" lands on the form it names, not a row above it.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('start') === 'term') setStarting(true);
+  }, []);
 
   const active = semesters.find((s) => s.isActive) ?? null;
   const past = semesters.filter((s) => !s.isActive);
@@ -167,12 +173,12 @@ function StartSemesterForm({
   onCancel: () => void;
   onStarted: () => void;
 }) {
-  const presets = semesterPresets();
-  const suggestedPreset = presets.find((preset) => preset.label === seasonLabel()) ?? presets[0];
+  const presets = upcomingTerms(isoDate());
+  const suggestedPreset = nextTerm(isoDate(), activeSemester?.label);
   const [label, setLabel] = useState(() => suggestedPreset.label);
   const [addDates, setAddDates] = useState(true);
-  const [startDate, setStartDate] = useState(() => suggestedPreset.startDate);
-  const [endDate, setEndDate] = useState(() => suggestedPreset.endDate);
+  const [startDate, setStartDate] = useState(() => suggestedPreset.start);
+  const [endDate, setEndDate] = useState(() => suggestedPreset.end);
   const [selectedPreset, setSelectedPreset] = useState(() => suggestedPreset.label);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -221,11 +227,11 @@ function StartSemesterForm({
     void createSemester();
   }
 
-  function applyPreset(preset: SemesterPreset) {
+  function applyPreset(preset: Term) {
     setSelectedPreset(preset.label);
     setLabel(preset.label);
-    setStartDate(preset.startDate);
-    setEndDate(preset.endDate);
+    setStartDate(preset.start);
+    setEndDate(preset.end);
     setAddDates(true);
     setError('');
   }
@@ -285,7 +291,7 @@ function StartSemesterForm({
                     {preset.label}
                     {suggested && <span className="ml-1.5 font-serif italic text-[11px] text-primary">recommended</span>}
                   </span>
-                  <span className="mt-0.5 block text-[11px] text-muted">{preset.range}</span>
+                  <span className="mt-0.5 block text-[11px] text-muted">{termRange(preset)}</span>
                 </span>
                 {selected && (
                   <span className="text-primary" aria-label="Selected">
@@ -308,7 +314,7 @@ function StartSemesterForm({
             setLabel(e.target.value);
             setSelectedPreset('');
           }}
-          placeholder="Fall 2026"
+          placeholder={suggestedPreset.label}
           className="w-full bg-transparent border-0 border-b border-line-strong rounded-none px-0.5 py-2.5 text-[15px] text-ink outline-none focus:border-primary transition-colors placeholder:text-muted-soft"
         />
       </div>
@@ -388,13 +394,6 @@ function StartSemesterForm({
   );
 }
 
-interface SemesterPreset {
-  label: string;
-  range: string;
-  startDate: string;
-  endDate: string;
-}
-
 /**
  * A semester ending today is still active until the day is over. When no end
  * date exists we deliberately cannot infer that it has finished, so we keep
@@ -421,30 +420,6 @@ function startConfirmationCopy(semester: Semester | null): string {
     return `${semester.label} has no end date, so Akada cannot tell whether it is finished. The new term will become active; this term will stay safely in your archive.`;
   }
   return `${semester.label} is scheduled through ${formatSemesterDate(semester.endDate)}. The new term will become active; this term will stay safely in your archive.`;
-}
-
-function semesterPresets(today = new Date()): SemesterPreset[] {
-  const year = today.getFullYear();
-  return [
-    {
-      label: `Spring ${year}`,
-      range: 'Jan 19 to May 20',
-      startDate: `${year}-01-19`,
-      endDate: `${year}-05-20`,
-    },
-    {
-      label: `Summer ${year}`,
-      range: 'Jun 1 to Aug 13',
-      startDate: `${year}-06-01`,
-      endDate: `${year}-08-13`,
-    },
-    {
-      label: `Fall ${year}`,
-      range: 'Aug 31 to Dec 18',
-      startDate: `${year}-08-31`,
-      endDate: `${year}-12-18`,
-    },
-  ];
 }
 
 function SemesterArchive({

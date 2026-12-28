@@ -18,6 +18,7 @@ import {
 import { cleanAttempts, cleanQuestions, writtenTally } from '@/lib/quiz/format';
 import { readRecall } from '@/lib/recall';
 import { clampSessionSeconds, cleanRecovery, cleanScore, sanitizeSession } from '@/lib/session-safety';
+import { nextTerm, termStanding, type TermStanding } from '@/lib/terms';
 import { studentDay, type StudentDay } from '@/lib/student-day';
 import { liveSittingSession } from '@/lib/live-sitting';
 import { mcpSupabase, readStudentSettings, startRead } from './_shared';
@@ -262,6 +263,31 @@ function offerOut(offer: BriefingUpNextOffer, courses: Map<string, Course>) {
   };
 }
 
+/** The active term and where today falls in it, the way Today reads it. */
+export interface BriefingTerm {
+  label: string;
+  start_date: string | null;
+  end_date: string | null;
+  /** `between` once it is over with nothing dated left in it. */
+  standing: TermStanding;
+  next: { label: string; start_date: string; end_date: string };
+}
+
+function briefingTerm(row: Record<string, unknown> | undefined, tasks: Task[], today: string): BriefingTerm | null {
+  if (!row) return null;
+  const date = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 10) : null);
+  const label = String(row.label ?? '');
+  const [startDate, endDate] = [date(row.start_date), date(row.end_date)];
+  const next = nextTerm(today, label);
+  return {
+    label,
+    start_date: startDate,
+    end_date: endDate,
+    standing: termStanding({ startDate, endDate }, tasks, today),
+    next: { label: next.label, start_date: next.start, end_date: next.end },
+  };
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -269,8 +295,15 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * Ordered by what costs the student most if left: a paper sitting unmarked
  * and an exam days out come before a course that has been quiet.
  */
-export function briefingSuggestions(b: Briefing): string[] {
+export function briefingSuggestions(b: Briefing, term: BriefingTerm | null = null): string[] {
   const out: string[] = [];
+
+  const between = term?.standing === 'between';
+  if (term && between) {
+    out.push(`${term.label} ended on ${term.end_date}, so nothing in it is owed: do not plan study, chase a weekly goal or raise its open tasks as overdue. ${term.next.label} runs ${term.next.start_date} to ${term.next.end_date}; the student starts it in Akada under Settings, Term, and picks their courses there.`);
+  } else if (term?.standing === 'before') {
+    out.push(`${term.label} starts on ${term.start_date}. Getting outlines in is useful now; hours are not owed yet.`);
+  }
 
   for (const quiz of b.quizzesAwaitingMarking.slice(0, 2)) {
     out.push(`The student handed in “${quiz.title}” and its written answers are waiting to be marked: get_quiz, then grade_quiz, then record_weak_points for each distinct confusion.`);
@@ -286,17 +319,24 @@ export function briefingSuggestions(b: Briefing): string[] {
     out.push(`${code} ${exam.task.title} is ${when}${exam.task.weight ? ` (${exam.task.weight}%)` : ''}: ${parts.join(', ')}. Offer exam prep: get_weak_points and get_recall for the course, then retest the weakest first.`);
   }
 
-  if (b.overdue.length > 0) {
+  if (b.pastExams.length > 0) {
+    out.push(`${plural(b.pastExams.length, 'exam')} already past and never ticked. Ask whether each was sat, tick those with complete_tasks, and if the marks are back offer record_grade. Never re-date them as if they were still to do.`);
+  }
+
+  if (b.overdue.length > 0 && !between) {
     out.push(`${plural(b.overdue.length, 'task')} overdue. Before planning anything, ask which are actually done and tick those with complete_tasks; re-date the rest with update_tasks rather than leaving them to pile up.`);
   }
 
-  if (b.recall.due > 0) {
+  if (b.recall.due > 0 && !between) {
     out.push(`${plural(b.recall.due, 'thing')} due for recall. Offer a round: get_recall, one question at a time with nothing shown first, record_recall after each answer.`);
   }
 
   for (const course of b.gradingWaiting) {
     out.push(`A grading scheme for ${course.code} is waiting on its course page. Nothing is projected from it until the student opens ${course.code} in Akada and accepts it.`);
   }
+
+  // What is left is about a term still going.
+  if (between) return out.slice(0, 8);
 
   const behind = b.week.courses
     .filter((c) => c.shortBy > 0 && c.goalHours > 0 && b.week.daysLeft <= 3)
@@ -332,7 +372,7 @@ export function briefingSuggestions(b: Briefing): string[] {
   return out.slice(0, 8);
 }
 
-export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: number | null) {
+export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: number | null, term: BriefingTerm | null = null) {
   const courses = new Map(b.week.courses.map((c) => [c.course.id, c.course]));
   return {
     schema_version: 'akada.briefing.v1',
@@ -344,6 +384,8 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
     ...(day.source === 'utc'
       ? { day_note: 'Akada does not know the student’s time zone yet (it learns it the next time they open the app), so `today` is UTC and may be a day out. Pass the student’s own date to anything that writes one.' }
       : {}),
+    // Off the term, goals read 0 and up_next is null, as they do on Today.
+    term,
     // Today's Up next. `why` keeps every value it had (and gains `exam prep`,
     // `next on the list` and `due later`); `prepares_for` is the exam or major
     // piece the work leads up to, with its id and its title as the task has
@@ -387,6 +429,7 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
         }
       : null,
     overdue: { count: b.overdue.length, tasks: b.overdue.slice(0, 8).map((t) => taskOut(t, courses)) },
+    past_exams: { count: b.pastExams.length, tasks: b.pastExams.slice(0, 8).map((t) => taskOut(t, courses)) },
     due_this_week: b.dueSoon.slice(0, 12).map((t) => taskOut(t, courses)),
     coming: b.coming.map((c) => ({
       task: taskOut(c.task, courses),
@@ -402,7 +445,7 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
       hours_logged: b.week.hours,
       goal_hours: b.week.goalHours,
       today_hours: b.week.todayHours,
-      daily_goal_hours: dailyGoalHours,
+      daily_goal_hours: !term || term.standing === 'on' ? dailyGoalHours : null,
       courses: b.week.courses.map((c) => ({
         course: courseRef(c.course),
         hours_logged: c.hours,
@@ -466,14 +509,14 @@ export function formatBriefing(b: Briefing, day: StudentDay, dailyGoalHours: num
         best: { score: p.best.score, out_of: p.best.outOf, date: p.best.date },
       })),
     },
-    suggestions: briefingSuggestions(b),
+    suggestions: briefingSuggestions(b, term),
   };
 }
 
 export const GetBriefingInput = z.object({});
 
 export const GET_BRIEFING_DESCRIPTION =
-  'Start here. One read of where the signed-in student stands today, on their own day: what Akada’s Today screen puts up next (a task, or a course before its exam), the one line saying why, how long a session it sizes, and the two it offers instead (or, in up_next_quiet when no work is due within three weeks, the course Today offers a session on and why), what is overdue and due this week, the exams and weighted work coming with how ready each course is (recall settled and due, open weak points, whether it has a grading scheme), this week’s hours against each course’s goal and how long since each was studied, recall due, the reading backlog in hours at their pace, quizzes waiting to be marked, grading proposals waiting to be accepted, and what Akada has learnt about how they work (reading pace, typical sitting, recent weeks, practice paper scores). `suggestions` lists the loose ends worth raising, most important first, each naming the tool that deals with it. Call this at the start of any conversation about what to do, how things are going, or planning, before reaching for the narrower reads. This tool never changes Akada data.';
+  'Start here. One read of where the signed-in student stands today, on their own day: what Akada’s Today screen puts up next (a task, or a course before its exam), the one line saying why, how long a session it sizes, and the two it offers instead (or, in up_next_quiet when no work is due within three weeks, the course Today offers a session on and why), what is overdue and due this week, exams already past that were never ticked, where the term itself stands (term.standing: on, before it starts, or between terms, when nothing is owed), the exams and weighted work coming with how ready each course is (recall settled and due, open weak points, whether it has a grading scheme), this week’s hours against each course’s goal and how long since each was studied, recall due, the reading backlog in hours at their pace, quizzes waiting to be marked, grading proposals waiting to be accepted, and what Akada has learnt about how they work (reading pace, typical sitting, recent weeks, practice paper scores). `suggestions` lists the loose ends worth raising, most important first, each naming the tool that deals with it. Call this at the start of any conversation about what to do, how things are going, or planning, before reaching for the narrower reads. This tool never changes Akada data.';
 
 export async function getBriefingTool(
   token: AuthenticatedToken,
@@ -488,7 +531,7 @@ export async function getBriefingTool(
     const semesterId = settings.semesterId;
     const day = studentDay({ timeZone: settings.timeZone, dayEndingHour: settings.dayEndingHour });
     const live = startRead(readCurrentSession(token, supabase, settings.liveSitting));
-    const [coursesRead, tasksRead, sessionsRead, recallRead, weakRead, quizzesRead] = await Promise.all([
+    const [coursesRead, tasksRead, sessionsRead, recallRead, weakRead, quizzesRead, semesterRead] = await Promise.all([
       supabase.from('courses').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('tasks').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
       supabase.from('sessions').select('*').eq('user_id', token.userId).eq('semester_id', semesterId),
@@ -497,6 +540,7 @@ export async function getBriefingTool(
       // Not semester-scoped, like the Notes shelf; recent ones are the ones
       // that can be waiting on a mark.
       supabase.from('quizzes').select('*').eq('user_id', token.userId).order('created_at', { ascending: false }).limit(50),
+      supabase.from('semesters').select('label,start_date,end_date').eq('user_id', token.userId).eq('id', semesterId),
     ]);
     if (coursesRead.error) return queryFailed('courses read', coursesRead.error, 'Akada could not load courses.');
     if (tasksRead.error) return queryFailed('tasks read', tasksRead.error, 'Akada could not load tasks.');
@@ -519,6 +563,8 @@ export async function getBriefingTool(
     const weakRows = optionalRows('weak points read', weakRead);
     const quizRows = optionalRows('quizzes read', quizzesRead);
 
+    const term = briefingTerm(optionalRows('semester read', semesterRead)?.[0], tasks, day.today);
+
     const recall = readRecall({
       courses,
       tasks,
@@ -536,8 +582,9 @@ export async function getBriefingTool(
       recallStored: recallRows !== null,
       weakPoints: weakRows ? weakRows.map(toWeakPoint).filter((w) => inTerm.has(w.courseId)) : null,
       quizzes: quizRows ? quizRows.map(toQuiz).filter((q) => !q.courseId || inTerm.has(q.courseId)) : null,
+      standing: term?.standing,
     });
-    return result({ ...formatBriefing(briefing, day, settings.dailyGoalHours), current_session: current?.current ?? null });
+    return result({ ...formatBriefing(briefing, day, settings.dailyGoalHours, term), current_session: current?.current ?? null });
   } catch (cause) {
     return toolCrashed('get_briefing', cause);
   }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { useCourses, useTasks, useUserSettings, reorderCoursesOptimistic } from '@/lib/data-hooks';
 import { useTimerState } from '@/lib/timer-context';
+import { useTerm } from '@/lib/use-term';
 import { useUpNext } from '@/lib/use-up-next';
 import { resolveTint } from '@/lib/utils';
 import { sortCourses } from '@/lib/data/course-order';
@@ -207,6 +208,7 @@ export default function DesktopRail() {
   const { active, start: startTimer } = useTimerState();
   const router = useRouter();
   const { reading, sizeOf } = useUpNext();
+  const { standing } = useTerm();
   const { settings } = useUserSettings();
 
   const navRef = useRef<HTMLElement | null>(null);
@@ -245,11 +247,13 @@ export default function DesktopRail() {
      rather than holding a minute clock of its own, so it never re-renders
      on the minute. */
   const start = useMemo(() => {
+    // Between terms Today offers no work, so neither does this.
+    if (standing === 'between') return null;
     const c = reading.pick;
     if (c) return { course: c.course, taskTitle: c.title, task: c.task, cand: c };
     const q = reading.quiet?.course ?? ordered[0];
     return q ? { course: q, taskTitle: null, task: null, cand: { task: null, course: q, spentSeconds: 0 } } : null;
-  }, [reading, ordered]);
+  }, [reading, ordered, standing]);
 
   const narrowNow = () => (navRef.current?.getBoundingClientRect().width ?? 232) < 120;
 

@@ -17,6 +17,7 @@ import {
   createSemesterOptimistic,
   markOnboardingComplete,
   updateUserSettingsOptimistic,
+  useSemesters,
 } from '@/lib/data-hooks';
 import {
   clampWeeklyGoalHours,
@@ -36,6 +37,7 @@ import {
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
 import { outlinePrompt } from '@/lib/claude-asks';
 import { isoDate, PASTEL_PALETTE, resolveTint, seasonLabel } from '@/lib/utils';
+import { termRange, upcomingTerms } from '@/lib/terms';
 
 type Step = 'welcome' | 'courses' | 'term' | 'deadlines';
 
@@ -138,12 +140,19 @@ function OnboardingContent() {
   // for, so it is chosen before the step is reached. Changing it is a tap.
   useEffect(() => {
     if (start || end) return;
-    const [current] = upcomingSemesters();
+    const [current] = upcomingTerms(isoDate());
     if (current) {
       setStart(current.start);
       setEnd(current.end);
     }
   }, [start, end]);
+
+  // Whose catalog the course search reads: the semester just started, or the
+  // term this setup is for.
+  const { semesters } = useSemesters();
+  const catalogTerm = newSemesterMode
+    ? semesters.find((s) => s.isActive)?.label
+    : upcomingTerms(isoDate()).find((term) => term.start === start)?.label;
 
   function addCourse(course: Omit<DraftCourse, 'color' | 'tint'>) {
     setCourses((prev) => {
@@ -181,7 +190,7 @@ function OnboardingContent() {
           // The term they tapped carries its own name. Working it out from
           // the start date called a Fall term that opens on Aug 31 "Summer".
           label:
-            upcomingSemesters().find((sem) => sem.start === start && sem.end === end)?.label ??
+            upcomingTerms(isoDate()).find((sem) => sem.start === start && sem.end === end)?.label ??
             seasonLabel(new Date(start + 'T00:00:00')),
           startDate: start,
           endDate: end,
@@ -247,6 +256,7 @@ function OnboardingContent() {
             removeCourse={removeCourse}
             valid={valid}
             finishing={newSemesterMode}
+            term={catalogTerm}
             onBack={() => (newSemesterMode ? router.replace('/dashboard') : setStep('welcome'))}
             onNext={() => (newSemesterMode ? finish() : setStep('term'))}
           />
@@ -326,6 +336,7 @@ function CoursesStep({
   removeCourse,
   valid,
   finishing,
+  term,
   onBack,
   onNext,
 }: {
@@ -335,6 +346,8 @@ function CoursesStep({
   valid: boolean;
   /** Adding a new term's courses ends here rather than going on to dates. */
   finishing: boolean;
+  /** The semester the courses are for, whose catalog is searched. */
+  term?: string;
   onBack: () => void;
   onNext: () => void | Promise<void>;
 }) {
@@ -404,6 +417,7 @@ function CoursesStep({
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <CourseSearchInput
+              term={term}
               autoFocus
               query={query}
               onQueryChange={(v) => {
@@ -532,47 +546,6 @@ interface SemesterStepProps {
   onNext: () => Promise<void>;
 }
 
-/** Roughly when each term runs, as month/day pairs. */
-const TERM_SHAPES = [
-  { season: 'Spring', start: [0, 19], end: [4, 20] },
-  { season: 'Summer', start: [5, 1], end: [7, 13] },
-  { season: 'Fall', start: [7, 31], end: [11, 18] },
-];
-
-function iso(year: number, [month, day]: number[]): string {
-  return isoDate(new Date(year, month, day));
-}
-
-/**
- * The next three terms, counted from today. Hardcoding them meant that by
- * September the list offered two terms that had already finished and one
- * that had started, with no way to say anything else.
- */
-function upcomingSemesters(today = new Date()) {
-  const options = [];
-  for (let year = today.getFullYear(); options.length < 3; year += 1) {
-    for (const shape of TERM_SHAPES) {
-      const start = iso(year, shape.start);
-      const end = iso(year, shape.end);
-      // A term already over is no longer upcoming; one in progress still is.
-      if (end < isoDate(today) || options.length >= 3) continue;
-      options.push({
-        label: `${shape.season} ${year}`,
-        range: `${new Date(start + 'T00:00:00').toLocaleDateString(undefined, {
-          month: 'short',
-          day: 'numeric',
-        })} to ${new Date(end + 'T00:00:00').toLocaleDateString(undefined, {
-          month: 'short',
-          day: 'numeric',
-        })}`,
-        start,
-        end,
-      });
-    }
-  }
-  return options;
-}
-
 function SemesterStep({
   start,
   end,
@@ -582,7 +555,7 @@ function SemesterStep({
   onBack,
   onNext,
 }: SemesterStepProps) {
-  const semesters = useMemo(() => upcomingSemesters(), []);
+  const semesters = useMemo(() => upcomingTerms(isoDate()), []);
   const onAPreset = semesters.some((sem) => sem.start === start && sem.end === end);
   // Opened by hand, or already open because the dates came from somewhere
   // other than a preset.
@@ -639,7 +612,7 @@ function SemesterStep({
                   {sem.label}
                 </p>
                 <p className="m-0 text-[13px] text-ink-soft mt-1 leading-[1.5]">
-                  {sem.range}
+                  {termRange(sem)}
                 </p>
               </div>
               <div

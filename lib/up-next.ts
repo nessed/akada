@@ -51,7 +51,7 @@ import { examName } from './up-next-copy';
  *
  * An exam row is never the thing to do: not before its date, not on it, not
  * after. Before it, the work that leads up to it is; after it, an unticked
- * exam stays in Overdue where it can be ticked.
+ * exam is a loose end at the foot of Today, where it can be ticked.
  *
  * Pure. No 'use client', no window, no Date.now(): `today` comes in, so the
  * same record gives the same pick in a test in any time zone, on the server
@@ -543,7 +543,7 @@ export function readUpNext(input: UpNextInput): UpNextReading {
   }
   const open = input.tasks.filter((t) => !t.completed && byId.has(t.courseId));
   // An exam row is never the thing to do. Before it, the work leading up to
-  // it is; after it, it waits in Overdue to be ticked.
+  // it is; after it, it is a loose end to be ticked.
   const work = open.filter((t) => t.kind !== 'exam');
 
   // Step 2: one pass over the sessions.

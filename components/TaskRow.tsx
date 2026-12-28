@@ -330,7 +330,7 @@ export default function TaskRow({
       ) : (
         <span
           className={`tnum font-mono text-[10.5px] tracking-[0.02em] md:text-[11.5px] ${
-          due?.category === 'overdue'
+          due?.category === 'overdue' && task.kind !== 'exam'
             ? 'text-warn'
             : due?.category === 'today'
               ? 'hl-swipe text-ink'
@@ -344,7 +344,7 @@ export default function TaskRow({
             ? 'skipped'
             : 'done'
           : due
-            ? due.category === 'overdue'
+            ? due.category === 'overdue' && task.kind !== 'exam'
               ? `${due.formattedDate} · ${-due.days}d`
               : due.category === 'today'
                 ? 'today'

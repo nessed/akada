@@ -30,6 +30,7 @@ import { keepTask, keepTickedSteps } from '@/lib/recall/actions';
 import { looksLikeReading, readingPrompt, recallOfTask, type RecallItem } from '@/lib/recall';
 import { beforeReadingPrompt } from '@/lib/recall/prompt';
 import { daysAgoWords, whenWords } from '@/lib/recall/words';
+import { isOverdue, isPastExam } from '@/lib/derive';
 import { addDays, formatRelativeDate, isoDate, resolveTint } from '@/lib/utils';
 import { cleanTaskTitle } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
@@ -264,7 +265,7 @@ function TasksPageContent() {
     () => (t: Task, f: Filter) => {
       if (f === 'done') return t.completed;
       if (t.completed) return false;
-      if (f === 'overdue') return Boolean(t.dueDate && t.dueDate < bounds.today);
+      if (f === 'overdue') return isOverdue(t, bounds.today);
       if (f === 'today') return t.dueDate === bounds.today;
       if (f === 'week') {
         return Boolean(t.dueDate && t.dueDate > bounds.today && t.dueDate <= bounds.weekEnd);
@@ -295,7 +296,7 @@ function TasksPageContent() {
         (!courseFilter || t.courseId === courseFilter) &&
         (!dayFilter ||
           (dayFilter === 'overdue'
-            ? !t.completed && Boolean(t.dueDate && t.dueDate < bounds.today)
+            ? isOverdue(t, bounds.today)
             : t.dueDate === dayFilter)),
     );
     return list.sort((a, b) => {
@@ -347,7 +348,7 @@ function TasksPageContent() {
         label: 'Overdue',
         sub: 'carried over',
         tone: 'late',
-        tasks: open.filter((t) => t.dueDate && t.dueDate < bounds.today),
+        tasks: open.filter((t) => isOverdue(t, bounds.today)),
       },
       {
         key: 'today',
@@ -380,6 +381,13 @@ function TasksPageContent() {
         sub: 'no date on them',
         addDue: '',
         tasks: open.filter((t) => !t.dueDate),
+      },
+      {
+        key: 'sat',
+        label: 'Been and gone',
+        sub: 'exams to tick off',
+        tone: 'done',
+        tasks: open.filter((t) => isPastExam(t, bounds.today)),
       },
       {
         key: 'done',
@@ -1489,7 +1497,7 @@ function TasksPageContent() {
                       </span>
                     )}
                     {viewingTask.dueDate ? (
-                      <DueDateBadge dueDate={viewingTask.dueDate} size="md" />
+                      <DueDateBadge dueDate={viewingTask.dueDate} exam={viewingTask.kind === 'exam'} size="md" />
                     ) : (
                       /* No date is a state the task is in, not a blank. */
                       <span className="font-serif text-[13px] italic text-muted">

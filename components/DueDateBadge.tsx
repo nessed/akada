@@ -4,6 +4,8 @@ import { dueLabel } from '@/lib/utils';
 
 interface DueDateBadgeProps {
   dueDate: string | null;
+  /** An exam whose day has gone is a date, not work running late. */
+  exam?: boolean;
   className?: string;
   /** Slightly larger, for the reading view rather than a list line. */
   size?: 'sm' | 'md';
@@ -20,6 +22,7 @@ interface DueDateBadgeProps {
  */
 export default function DueDateBadge({
   dueDate,
+  exam = false,
   className = '',
   size = 'sm',
 }: DueDateBadgeProps) {
@@ -28,9 +31,10 @@ export default function DueDateBadge({
 
   const scale = size === 'md' ? 'text-[12px]' : 'text-[11px]';
 
+  const gone = exam && due.category === 'overdue';
   let tone = 'text-muted';
   let mark = '';
-  if (due.category === 'overdue') {
+  if (due.category === 'overdue' && !gone) {
     tone = 'text-warn';
   } else if (due.category === 'today') {
     tone = 'text-ink';
@@ -44,7 +48,7 @@ export default function DueDateBadge({
       className={`tnum inline-block font-mono tracking-[0.02em] ${scale} ${tone} ${mark} ${className}`}
       title={due.formattedDate ? `Due ${due.formattedDate}` : undefined}
     >
-      {due.text}
+      {gone ? due.formattedDate : due.text}
     </span>
   );
 }

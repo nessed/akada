@@ -94,6 +94,13 @@ the tokens there, not in `globals.css`.
 
 Saves searching. If one of these moves, fix the line here in the same commit.
 
+- **Terms** (their dates, which are still ahead, whether the active one is on,
+  not begun or over, and `CATALOG_TERM`, the term the landing page names) are
+  `lib/terms.ts`, read in components through `useTerm` (`lib/use-term.ts`).
+  Each term's course list is `lib/catalog/<term>.ts`, wired up in
+  `lib/catalog/search.ts`, built by `scripts/build-catalog.py`.
+- **Overdue** is `isOverdue` in `lib/derive.ts`, never an inline date
+  comparison: a past exam is `isPastExam`, and is not overdue.
 - **Timer keys** (`P`, `B`, `K`, `R`, from any screen) are in
   `components/TimerHotkeys.tsx`, mounted in the root layout. The timer
   screen's own keys (Space, F, Esc) are in `app/timer/page.tsx`.

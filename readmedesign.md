@@ -465,6 +465,28 @@ The page is separated by its own ruling instead, the way a ruled pad is:
   reward line read off them, not a to-do, so it never sits over Up next. On a
   course page the band is the strip of four figures. Nothing frames it: it
   leads by position and size.
+- **Between terms, Today asks for nothing.** Once the active term's last day
+  has passed and nothing open is dated ahead (`termStanding` in
+  `lib/terms.ts`), `BetweenTerms` takes Up next's place: "Fall 2026 is behind
+  you.", the term's hours and sittings as plain totals, when the next term
+  starts, **Start Spring 2027** (straight to the filled-in form in Settings)
+  and **Look back** (Stats). Overdue, recall, Coming, the next mark and every
+  goal rest, the week is drawn only if it has hours in it, and the rail
+  offers no start. The date line says "Fall 2026 ended 18 Dec". It used to
+  hold at "Week 16 of 16 · 0 days left" with 23 hours owed for as long as the
+  break lasted. A term not yet begun rests its goals too and says "Spring
+  2027 starts 11 Jan". Dated work past the last day keeps the term on, since
+  the reader's list outranks a printed date. No congratulation, and no
+  verdict on the totals.
+- **Loose ends**, last in the day's column (`LooseEnds`), is what waits on
+  the reader without being work, a serif line each: exams whose day has gone
+  and were never ticked, with **Tick them off** (one tap, one undo), and
+  courses with a grading scheme waiting to be accepted. Never `warn`, never a
+  count badge, and not drawn when there is nothing.
+- **An exam is never overdue.** Nobody can do Tuesday's midterm on Thursday,
+  so a past exam is left out of every overdue count, list and "Reschedule
+  all" (`isOverdue` and `isPastExam` in `lib/derive.ts`), and its date is set
+  in `muted`, not `warn`.
 - **Today is three things.** Up next, the hours (the day's and the week's),
   and Coming. Everything else
   it carries is conditional: the recall card when something is due, with the
@@ -584,7 +606,7 @@ them in different orders), and a dragged list always holds within its course.
 - **An exam is never the task**, not before its day, not on it, not after.
   Before it the work leading up to it is; on the day there is no prep, since
   the day of an exam is for the exam; after it, an unticked exam waits in
-  Overdue to be ticked.
+  Loose ends to be ticked.
 - **Which exams pull.** The pieces recall prepares for (`preparesFor`): worth
   a fifth of the course, or an unweighted exam that calls itself a midterm, a
   final or an exam, one to fourteen days out. A quiz worth two per cent
@@ -685,8 +707,8 @@ makes it that course:
 | No work is open | "No work is open on the list." | **Start MATH 45 min**, **Add a task** |
 
 Each heading claims only what Up next could have offered, which is work. An
-exam row is never the thing to do, so an unticked one can sit in Overdue
-right below, or a midterm in Coming, and "nothing open" or "nothing due"
+exam row is never the thing to do, so an unticked one can sit in Loose
+ends below, or a midterm in Coming, and "nothing open" or "nothing due"
 would be false beside it. Set aside is what was up today and not everything
 open, since work dated past three weeks was never up to be set aside.
 
@@ -2812,8 +2834,8 @@ the one screen that looked like a spreadsheet. It is now a planner spread.
   date bands would fight the dates, so it is made where it means something,
   inside one course.
 - **The bands.** By day, the list reads Overdue, Today, then each of the next
-  seven days by name (Tomorrow, then Friday, Saturday...), then Later and
-  Open ended. By course, one band per course. Each band holds its name in a
+  seven days by name (Tomorrow, then Friday, Saturday...), then Later,
+  Open ended, and Been and gone (past exams still to tick, in `muted`). By course, one band per course. Each band holds its name in a
   168px left margin, serif 20px with the date or course name under it in
   italic, and from 1024px that margin is **sticky** while the band's rows go
   past, the way a diary keeps the date at the head of the page. Below 1024,
@@ -3291,6 +3313,7 @@ that still looked like an admin panel.
   mark, on hover at desktop widths and always on a phone. It was a bare
   circle, which on a book cover could have meant anything. The rail's rows
   keep the round mark, since their label is right beside it.
+- Between terms the books show the week's hours with no goal or strokes.
 - **The label on the plank** is what a library would write there: what is
   open (serif italic, overdue in `warn`), then the term's hours in mono and
   when it was last sat.
@@ -3615,7 +3638,8 @@ met, and never again:
 **Setup** (`/onboarding`) follows the same idea. It is four steps: what
 Akada is, the courses (searched in the catalog, section picked, weekly goal
 set at two hours a credit, a typed name for anything not listed), the term
-(the one under way is already chosen), and **what's due**: the two ways to
+(the one under way, or the next to start, is already chosen; terms and their
+dates come from `lib/terms.ts`, never one that is over), and **what's due**: the two ways to
 get deadlines in, since everything Today draws runs off them. It asks for no
 photo and not for the name signup already took; the daily goal keeps its
 default and lives in Settings. Adding a new term's courses

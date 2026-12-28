@@ -1,15 +1,31 @@
 import type { CatalogCourse } from './types';
-import { FALL_2026 } from './fall-2026';
+import { CATALOG_TERM, termLabelOf } from '@/lib/terms';
 
 /**
- * The catalog the add-course picker searches. Swapping terms is a one-line
- * change here, see the header of `fall-2026.ts`.
+ * The catalogs, by the term they belong to. A new term is one line here, plus
+ * `CATALOG_TERM` in `lib/terms.ts` (see `scripts/build-catalog.py`).
  *
- * This module is the only thing that pulls the term data in, and the picker
- * loads it with a dynamic import when the add-course sheet opens, so a
- * few-hundred-course catalog never sits in the initial bundle.
+ * Each is its own chunk, fetched when the add-course sheet opens and only for
+ * the term being added to, so a few hundred courses never sit in the initial
+ * bundle.
  */
-const ACTIVE_CATALOG: CatalogCourse[] = FALL_2026;
+const CATALOGS: Record<string, () => Promise<CatalogCourse[]>> = {
+  'Fall 2026': () => import('./fall-2026').then((m) => m.FALL_2026),
+  'Spring 2027': () => import('./spring-2027').then((m) => m.SPRING_2027),
+};
+
+/**
+ * The catalog for a semester, by its name. A term with no list of its own
+ * searches the newest one for codes, titles and credits, but not sections:
+ * another term's teacher and timetable on a course are wrong, not close.
+ */
+export async function loadCatalog(semesterLabel?: string | null): Promise<CatalogCourse[]> {
+  const term = termLabelOf(semesterLabel);
+  const own = term ? CATALOGS[term] : undefined;
+  if (own) return own();
+  const newest = await CATALOGS[CATALOG_TERM]();
+  return semesterLabel ? newest.map(({ sections: _sections, ...course }) => course) : newest;
+}
 
 export const MAX_CATALOG_RESULTS = 5;
 
@@ -31,6 +47,7 @@ function normalize(value: string): string {
  * Ties break on code so results don't jitter between keystrokes.
  */
 export function searchCatalog(
+  catalog: CatalogCourse[],
   rawQuery: string,
   limit = MAX_CATALOG_RESULTS,
 ): CatalogCourse[] {
@@ -41,7 +58,7 @@ export function searchCatalog(
 
   const scored: { course: CatalogCourse; score: number }[] = [];
 
-  for (const course of ACTIVE_CATALOG) {
+  for (const course of catalog) {
     const code = normalizeCode(course.code);
     const title = normalize(course.title);
     const department = normalize(course.department ?? '');

@@ -4,6 +4,13 @@ meeting times and rooms merged in from LUMS Pro Planner.
 
     python scripts/build-catalog.py "Fall Semester 2026 - Course Memo.xlsx"
 
+Before a term's memo is out, the registrar's enrolment list (codes and titles
+by appointment, no sections) stands in for it:
+
+    python scripts/build-catalog.py "Courses Offered - Spring 2027.xlsx" \
+        --enrolment-list --refresh-planner --credits-from lib/catalog/fall-2026.ts \
+        --out lib/catalog/spring-2027.ts --export SPRING_2027 --term "Spring 2027"
+
 Two sources, because neither is complete on its own:
 
   * The **course memo** (registrar, one row per section) is authoritative for
@@ -435,7 +442,82 @@ def build(path, sheet_name, planner):
     return list(courses.values())
 
 
-def render(courses, export_name, term, source):
+def list_courses(path):
+    """
+    Codes and titles off the registrar's enrolment list: one sheet per
+    enrolment appointment, each with a blurb, then a header row, then a course
+    a row. The same course sits on several sheets, and a code can carry a note
+    under it in the same cell ("BIO 100\\n(Drop requests will require...)").
+    """
+    z = zipfile.ZipFile(path)
+    found = {}
+    for sheet in ET.fromstring(z.read('xl/workbook.xml')).iter(NS + 'sheet'):
+        at = None
+        for row in read_sheet(path, sheet.get('name')):
+            if at is None:
+                if 'Course Code' in row and 'Course Title' in row:
+                    at = (row.index('Course Code'), row.index('Course Title'))
+                continue
+            code = row[at[0]] if at[0] < len(row) else ''
+            title = row[at[1]] if at[1] < len(row) else ''
+            match = re.match(r'([A-Z]{2,6})\s*(\d{2,4}[A-Z]?\d?)\b', code)
+            if match and title:
+                found.setdefault(match.groups(), clean_title(title))
+    return found
+
+
+def clean_title(title):
+    """The app writes plain hyphens where the registrar writes dashes."""
+    return re.sub(r'\s+', ' ', title).strip().replace('\u2013', '-').replace('\u2014', '-')
+
+
+def credits_in(path):
+    """{ 'ACCT 100': 3 } out of a catalog already built, for a list that states none."""
+    if not path:
+        return {}
+    with io.open(path, encoding='utf-8') as f:
+        found = re.findall(r"code: '([^']+)'.*?credits: ([\d.]+)", f.read())
+    return {code: (float(n) if '.' in n else int(n)) for code, n in found}
+
+
+def build_from_list(path, planner, known_credits):
+    """
+    A term from the enrolment list and the planner, either of which can be
+    missing a course the other has. Credits come from the planner, then from
+    the last term that taught the course, and are left out when neither says.
+    """
+    listed = list_courses(path)
+    schedule = planner_sections(planner)
+    courses = []
+    for key in sorted(set(listed) | set(schedule)):
+        subject, _ = key
+        code = '%s %s' % key
+        published = schedule.get(key, {})
+        credits = published.get('credits')
+        if not isinstance(credits, (int, float)):
+            credits = known_credits.get(code)
+        if isinstance(credits, float) and credits.is_integer():
+            credits = int(credits)
+        sections = [
+            {'id': label, 'component': s['component'], 'instructor': s['instructor'],
+             'meets': s['meets'], 'room': s['room'], 'cadence': ''}
+            for label, s in published.get('sections', {}).items()
+        ]
+        sections.sort(key=lambda s: (bool(s['component']), s['id'][0], int(s['id'][1:] or 0)
+                                     if s['id'][1:].isdigit() else 0))
+        courses.append({
+            'code': code,
+            'title': listed.get(key) or clean_title(published.get('title', '')),
+            'credits': credits,
+            'department': DEPARTMENTS.get(subject, ''),
+            'sections': OrderedDict((s['id'], s) for s in sections),
+        })
+    print('list: %d courses, planner: %d, both: %d'
+          % (len(listed), len(schedule), len(set(listed) & set(schedule))))
+    return courses
+
+
+def render(courses, export_name, term, source, enrolment_list=False):
     def section_literal(section):
         parts = ['id: ' + ts_string(section['id'])]
         for key in ('component', 'instructor', 'meets', 'room', 'cadence'):
@@ -444,25 +526,34 @@ def render(courses, export_name, term, source):
         return '{ ' + ', '.join(parts) + ' }'
 
     out_path = 'lib/catalog/%s.ts' % export_name.lower().replace('_', '-')
+    flags = ' --enrolment-list --credits-from <last term>' if enrolment_list else ''
     lines = [
         "import type { CatalogCourse } from './types';",
         '',
         '/**',
         ' * %s course catalog - GENERATED, do not edit by hand.' % term,
         ' *',
-        ' * Source: %s (registrar memo, one row per section).' % source,
         ' * Regenerate with:',
-        ' *   python scripts/build-catalog.py "%s" \\' % source,
+        ' *   python scripts/build-catalog.py "%s"%s \\' % (source, flags),
         ' *       --out %s --export %s --term "%s"' % (out_path, export_name, term),
         ' *',
-        ' * Sources: the registrar memo for what exists, and LUMS Pro Planner',
-        ' * (https://lumsproplanner.com, by Muhammad Sohaib Shahzad) for when and',
-        ' * where each section meets. A section with neither a published slot nor a',
-        ' * planner entry carries `cadence` instead - how often it meets and for how',
-        ' * long, which is all the memo says about when those ones run.',
+    ]
+    lines += [
+        " * Sources: the registrar's enrolment list for codes and titles, and LUMS",
+        ' * Pro Planner (https://lumsproplanner.com, by Muhammad Sohaib Shahzad) for',
+        ' * the sections, when and where each meets, and who teaches it. A course on',
+        ' * the list alone has no sections here, and one whose credits nobody states',
+        ' * has none.',
+    ] if enrolment_list else [
+        ' * Sources: the registrar memo for what exists (one row per section), and',
+        ' * LUMS Pro Planner (https://lumsproplanner.com, by Muhammad Sohaib Shahzad)',
+        ' * for when and where each section meets. A section with neither a published',
+        ' * slot nor a planner entry carries `cadence` instead - how often it meets',
+        ' * and for how long, which is all the memo says about when those ones run.',
+    ]
+    lines += [
         ' *',
-        ' * Pointing the app at a different term is a one-line change in',
-        ' * `lib/catalog/index.ts` - see ACTIVE_CATALOG there.',
+        ' * Which term gets which catalog is `CATALOGS` in `lib/catalog/search.ts`.',
         ' */',
         'export const %s: CatalogCourse[] = [' % export_name,
     ]
@@ -504,12 +595,20 @@ def main():
     parser.add_argument('--term', default='Fall 2026')
     parser.add_argument('--refresh-planner', action='store_true',
                         help='re-download the planner snapshot before building')
+    parser.add_argument('--enrolment-list', action='store_true',
+                        help="the workbook is the registrar's enrolment list, not a course memo")
+    parser.add_argument('--credits-from', default='',
+                        help='a built catalog to take credits from where the list and planner have none')
     args = parser.parse_args()
 
     planner = load_planner(args.refresh_planner)
-    courses = build(args.workbook, args.sheet, planner)
+    if args.enrolment_list:
+        courses = build_from_list(args.workbook, planner, credits_in(args.credits_from))
+    else:
+        courses = build(args.workbook, args.sheet, planner)
     with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(render(courses, args.export_name, args.term, args.workbook))
+        f.write(render(courses, args.export_name, args.term, os.path.basename(args.workbook),
+                       args.enrolment_list))
 
     sections = sum(len(c['sections']) for c in courses)
     timed = sum(1 for c in courses for s in c['sections'].values() if s['meets'])

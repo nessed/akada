@@ -1,3 +1,4 @@
+import { CATALOG_TERM } from '@/lib/terms';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import ChatSketch from '@/components/claude/ChatSketch';
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   // relying on the layout's '%s - Akada' template.
   title: 'Akada: every deadline this term, on one page',
   description:
-    'A study planner for LUMS. Pick your courses from the Fall 2026 list, hand Claude your '
+    `A study planner for LUMS. Pick your courses from the ${CATALOG_TERM} list, hand Claude your `
     + 'course outlines and every deadline goes in, then Akada tells you what to do next.',
   alternates: { canonical: '/' },
   openGraph: {
@@ -29,7 +30,7 @@ const [SAGE, ROSE] = PASTEL_PALETTE;
 const steps = [
   {
     title: 'Pick your courses',
-    text: 'Search the LUMS Fall 2026 list and choose your section. Instructor and class times come with it.',
+    text: `Search the LUMS ${CATALOG_TERM} list and choose your section. Instructor and class times come with it.`,
   },
   {
     title: 'Get your deadlines in',
@@ -176,7 +177,7 @@ export default function LandingPage() {
             </em>
           </h1>
           <p className="mt-6 mb-0 max-w-[540px] font-serif text-[18px] leading-[1.6] text-ink-soft sm:text-[20px]">
-            Pick your courses off the Fall 2026 list, hand Claude your outlines, and every
+            Pick your courses off the {CATALOG_TERM} list, hand Claude your outlines, and every
             quiz, reading and midterm goes in with its date and weight. Then Akada tells
             you what to do next, and times you while you do it.
           </p>

@@ -150,18 +150,23 @@ past terms are archived and readable, with their courses and sessions intact.
 
 ## Courses come from the catalog
 
-Adding a course searches the Fall 2026 LUMS catalog, generated from the
-registrar's course memo and the public [LUMS Pro
+Adding a course searches the LUMS catalog of the term it is being added to
+(Fall 2026 and Spring 2027 so far), generated from the registrar's course list
+and the public [LUMS Pro
 Planner](https://lumsproplanner.com) dataset for when and where each section
 meets. Pick a section and the credits, instructor and meeting time come with
 it, and the weekly goal is suggested off the credit hours. You can also just
-type a course name, so the picker is never a required step. Pointing the app at
-a different term is a one-line change in `lib/catalog/index.ts`.
+type a course name, so the picker is never a required step. A new term is
+a line in `CATALOGS` (`lib/catalog/search.ts`), and its dates and `CATALOG_TERM`
+in `lib/terms.ts`. A term with no list borrows the newest one's names and
+credits, never its sections.
 
 The source workbook is deliberately not committed, since registrar memos can
 carry free-text notes from instructors. The generated catalog excludes them.
 Regenerating it is `python scripts/build-catalog.py "Fall Semester 2026 -
-Course Memo.xlsx"`, with `--refresh-planner` to re-pull the meeting times.
+Course Memo.xlsx"`, with `--refresh-planner` to re-pull the meeting times. The planner snapshot in
+`scripts/` is the newest term's. Before the memo is out, `--enrolment-list` builds
+from the registrar's enrolment list instead, which is how Spring 2027 was made.
 
 ## Claude can write into it
 

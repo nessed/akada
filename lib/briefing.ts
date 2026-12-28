@@ -1,5 +1,5 @@
 import type { Course, Session, Task, WeakPoint } from '@/lib/data/types';
-import { countdowns, readingBacklog, readingRateDetail } from '@/lib/derive';
+import { countdowns, isOverdue, isPastExam, readingBacklog, readingRateDetail } from '@/lib/derive';
 import { readHabits } from '@/lib/progression/habits';
 import type { CourseRecall, RecallReading } from '@/lib/recall';
 import { isLoggableDuration } from '@/lib/session-safety';
@@ -7,6 +7,7 @@ import { shiftDate, weekOf } from '@/lib/student-day';
 import { readUpNext, type UpNextCandidate, type UpNextQuiet } from '@/lib/up-next';
 import { orLine, pickLine, plain, quietCopy, whyOf, type UpNextWhy } from '@/lib/up-next-copy';
 import { sizeSession } from '@/lib/up-next-session';
+import type { TermStanding } from '@/lib/terms';
 import { daysBetween } from '@/lib/utils';
 
 /**
@@ -62,6 +63,11 @@ export interface BriefingInput {
   weakPoints: WeakPoint[] | null;
   /** Recent quizzes, or null where the table is not there yet. */
   quizzes: BriefingQuiz[] | null;
+  /**
+   * Whether the term is on today (lib/terms.ts). Off it, Today holds no goal
+   * up and offers no work, so neither does this. Left out means on.
+   */
+  standing?: TermStanding;
 }
 
 export interface ComingExam {
@@ -135,6 +141,8 @@ export interface Briefing {
   /** Only when upNext is null: the course Today offers instead. */
   upNextQuiet: BriefingUpNextQuiet | null;
   overdue: Task[];
+  /** Exams whose day has gone, never ticked. Not overdue: nobody can do them now. */
+  pastExams: Task[];
   /** Due today and over the next week, soonest first. */
   dueSoon: Task[];
   coming: ComingExam[];
@@ -164,12 +172,13 @@ const COMING_LIMIT = 5;
 
 const hoursOf = (seconds: number) => Math.round((seconds / 3600) * 10) / 10;
 
-export function readBriefing({ today, courses, tasks, sessions, live, recall, recallStored, weakPoints, quizzes }: BriefingInput): Briefing {
+export function readBriefing({ today, courses, tasks, sessions, live, recall, recallStored, weakPoints, quizzes, standing = 'on' }: BriefingInput): Briefing {
+  const between = standing === 'between';
   const logged = sessions.filter((s) => isLoggableDuration(s.durationSeconds));
   const open = tasks.filter((t) => !t.completed);
-  const overdue = open
-    .filter((t) => t.dueDate && t.dueDate < today)
-    .sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string));
+  const byDate = (a: Task, b: Task) => (a.dueDate as string).localeCompare(b.dueDate as string);
+  const overdue = open.filter((t) => isOverdue(t, today)).sort(byDate);
+  const pastExams = open.filter((t) => isPastExam(t, today)).sort(byDate);
   const horizon = shiftDate(today, SOON_DAYS);
   const dueSoon = open
     .filter((t) => t.dueDate && t.dueDate >= today && t.dueDate <= horizon)
@@ -205,7 +214,7 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
     reason,
     minutes: minutesFor(c),
   });
-  const pick = up.pick;
+  const pick = between ? null : up.pick;
   const upNext: BriefingUpNext | null = pick
     ? {
         ...offer(pick, plain(pickLine(pick, today))),
@@ -217,7 +226,7 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
   // connector does too, rather than leaving the assistant to rank the term
   // again from `coming` and `week` and name a different course.
   let upNextQuiet: BriefingUpNextQuiet | null = null;
-  const quiet = pick ? null : up.quiet;
+  const quiet = pick || between ? null : up.quiet;
   if (quiet) {
     const words = quietCopy(quiet, today);
     upNextQuiet = {
@@ -261,7 +270,7 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
   }
   const courseWeeks: CourseWeek[] = courses.map((course) => {
     const hours = hoursOf(weekSeconds.get(course.id) ?? 0);
-    const goalHours = Number(course.weeklyGoalHours) || 0;
+    const goalHours = standing === 'on' ? Number(course.weeklyGoalHours) || 0 : 0;
     const last = lastStudied.get(course.id) ?? null;
     return {
       course,
@@ -312,6 +321,7 @@ export function readBriefing({ today, courses, tasks, sessions, live, recall, re
     upNext,
     upNextQuiet,
     overdue,
+    pastExams,
     dueSoon,
     coming,
     week: {

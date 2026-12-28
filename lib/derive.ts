@@ -12,6 +12,20 @@ import { daysBetween, isoDate } from './utils';
  */
 
 /**
+ * An open exam whose day has gone. It was sat, or it was missed, and either
+ * way it is not work running late: nobody can do Tuesday's midterm on
+ * Thursday. So it is never counted as overdue or pulled onto today; it waits
+ * to be ticked off, quietly. `isOverdue` is everything else past its date.
+ */
+export function isPastExam(t: Pick<Task, 'completed' | 'dueDate' | 'kind'>, today: string): boolean {
+  return !t.completed && t.kind === 'exam' && Boolean(t.dueDate && t.dueDate < today);
+}
+
+export function isOverdue(t: Pick<Task, 'completed' | 'dueDate' | 'kind'>, today: string): boolean {
+  return !t.completed && t.kind !== 'exam' && Boolean(t.dueDate && t.dueDate < today);
+}
+
+/**
  * Where a course's grade stands. `marked` is how much of the course has come
  * back, `earned` is the share of that which was actually scored, and
  * `percent` is the mark so far — out of what has been marked, not out of 100,
