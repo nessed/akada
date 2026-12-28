@@ -37,6 +37,7 @@ import { isLoggableDuration } from '@/lib/session-safety';
 import { useTimerState } from '@/lib/timer-context';
 import {
   formatHM,
+  hourCount,
   formatRelativeDate,
   isoDate,
   resolveTint,
@@ -422,7 +423,7 @@ export default function CoursePage() {
             width={7}
             max={12}
             className="mt-2.5"
-            label={`${formatHM(weekSeconds)} of ${course.weeklyGoalHours} hours this week`}
+            label={`${formatHM(weekSeconds)} of ${hourCount(course.weeklyGoalHours)} this week`}
           />
         </div>
 

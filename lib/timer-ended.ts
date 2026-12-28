@@ -53,5 +53,5 @@ export function endedMessage(
             : reason === 'pause'
               ? 'The clock sat paused for over two hours, so the sitting ended.'
               : 'The sitting ended.';
-  return logged ? why : `${why} There was no study time in it to log.`;
+  return logged ? why : `${why} It held less than a minute of study, so there is nothing to log.`;
 }

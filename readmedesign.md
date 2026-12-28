@@ -820,6 +820,10 @@ into view, and every timer action. The rules are in `lib/timer-idle.ts`:
 - Held is never discarded. The log sheet opens pre-trimmed: "You went quiet
   at 9:42. Logging up to there, 1h 10m." with **Keep the full 2h 30m** beside
   it, and the reverse link once the full time is chosen.
+- **Under a minute is not asked about later.** A sitting that short is
+  dropped when the timer closes it by itself, and its log sheet is let go an
+  hour after it ended if nobody answered (`isForgottenLog`). Pressing Finish
+  still asks, and a minute or more is kept however long the sheet waits.
 - **Any session over four hours**, however it ended, is asked "Is it right?"
   on the sheet, with "Log up to 9:42 instead" when there was a quiet stretch
   to cut.

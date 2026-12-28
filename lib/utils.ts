@@ -149,6 +149,11 @@ export function formatHours(totalSeconds: number, digits = 1): string {
 }
 
 // "1h 30m" / "30m" / "1h"
+/** "1 hour", "2 hours", "2.5 hours". */
+export function hourCount(hours: number): string {
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+}
+
 export function formatHM(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const h = Math.floor(s / 3600);

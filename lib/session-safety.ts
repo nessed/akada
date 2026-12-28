@@ -28,6 +28,27 @@ export function isLoggableDuration(value: unknown): boolean {
   return clampSessionSeconds(value) > 0;
 }
 
+/** Under this there is no sitting worth asking about after the fact. */
+export const SHORT_LOG_SECONDS = 60;
+const SHORT_LOG_WAIT_MS = 60 * 60 * 1000;
+
+/**
+ * Whether a log sheet nobody answered can be let go: a sitting of under a
+ * minute that ended over an hour ago. One of these waited forty days and was
+ * then saved as a sitting of no minutes. A minute or more is always kept.
+ */
+export function isForgottenLog(
+  log: { durationSeconds: number; date: string; segments: SessionSegment[] },
+  now: number,
+): boolean {
+  if (clampSessionSeconds(log.durationSeconds) >= SHORT_LOG_SECONDS) return false;
+  const ends = log.segments
+    .map((s) => Date.parse(s.startedAt) + s.seconds * 1000)
+    .filter(Number.isFinite);
+  const ended = ends.length > 0 ? Math.max(...ends) : Date.parse(`${log.date}T23:59:59`);
+  return !Number.isFinite(ended) || now - ended > SHORT_LOG_WAIT_MS;
+}
+
 /**
  * The most a practice paper can be out of. A problem set worth 170 points and
  * an SAT out of 1600 are real totals; five digits of one is a slip.

@@ -8,6 +8,7 @@ import {
   dayEndingHour,
   dayStartsAt,
   formatHM,
+  hourCount,
   isoDate,
   sessionsForDate,
   startOfWeek,
@@ -658,7 +659,7 @@ export function CourseLine({
                   height={18}
                   max={12}
                   className="mt-2.5"
-                  label={`${formatHM(secs)} of ${course.weeklyGoalHours} hours this week`}
+                  label={`${formatHM(secs)} of ${hourCount(course.weeklyGoalHours)} this week`}
                 />
               )}
               <span className="mt-2 font-serif text-[12.5px] italic text-muted">
