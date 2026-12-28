@@ -237,7 +237,7 @@ function Toward({ reading }: { reading: Reading }) {
     <div className="mt-4 w-full max-w-[220px]">
       <div className="relative h-[3px] rounded-full bg-bg-tint">
         <span
-          className="rule-draw absolute inset-y-0 left-0 rounded-full"
+          className="absolute inset-y-0 left-0 rounded-full"
           style={{ width: `${Math.max(4, toward * 100)}%`, background: look.color }}
         />
       </div>
@@ -305,10 +305,10 @@ function Stamp({
         width={size}
         height={size}
         viewBox="0 0 120 120"
-        className={`${fresh ? 'stamp-down' : 'deal-in'} block`}
+        className={fresh ? 'stamp-down block' : 'block'}
         style={{
           rotate: `${tilt}deg`,
-          animationDelay: `${fresh ? delay + 500 : delay}ms`,
+          animationDelay: fresh ? `${delay + 500}ms` : undefined,
           opacity: started ? 1 : 0.85,
         }}
       >

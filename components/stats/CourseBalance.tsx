@@ -67,11 +67,10 @@ export default function CourseBalance({
                 <span className="relative block h-[12px]">
                   <span aria-hidden className="absolute inset-x-0 top-[5.5px] block h-px bg-line-soft" />
                   <span
-                    className="rule-draw absolute left-0 top-[4.5px] block h-[3px] rounded-full"
+                    className="absolute left-0 top-[4.5px] block h-[3px] rounded-full"
                     style={{
                       width: `${Math.max(s.seconds > 0 ? 1.5 : 0, (s.seconds / scale) * 100)}%`,
                       background: s.course.color,
-                      animationDelay: `${0.2 + index * 0.08}s`,
                     }}
                   />
                   {spanGoal > 0 && (
@@ -123,12 +122,11 @@ export default function CourseBalance({
                   {s.weekly.map((sec, i) => (
                     <span
                       key={i}
-                      className="bar-grow block w-[5px] rounded-t-[1.5px]"
+                      className="block w-[5px] rounded-t-[1.5px]"
                       style={{
                         height: Math.max(sec > 0 ? 2 : 1, Math.round((sec / weekTop) * 30)),
                         background: sec > 0 ? s.course.color : 'var(--line)',
                         opacity: i === s.weekly.length - 1 ? 1 : 0.75,
-                        animationDelay: `${200 + i * 35}ms`,
                       }}
                     />
                   ))}

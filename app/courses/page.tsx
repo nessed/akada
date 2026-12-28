@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import HourStrokes from '@/components/HourStrokes';
 import StartTimerPopover, { type StartTarget } from '@/components/StartTimerPopover';
 import { useCourses, useSessions, useTasks } from '@/lib/data-hooks';
@@ -14,7 +14,7 @@ import type { Course } from '@/lib/data';
 import { isOverdue } from '@/lib/derive';
 import { atRest } from '@/lib/terms';
 import { useTerm } from '@/lib/use-term';
-import { formatHM, isoDate, resolveTint, startOfWeek, totalSeconds } from '@/lib/utils';
+import { formatHM, hourCount, isoDate, resolveTint, startOfWeek, totalSeconds } from '@/lib/utils';
 
 /**
  * The courses index.
@@ -65,7 +65,7 @@ export default function CoursesPage() {
   if (coursesLoading || sessionsLoading || tasksLoading) {
     return (
       <PageShell wide>
-        <LoadingIndicator label="Reading your courses" />
+        <PageLoading label="Reading your courses" />
       </PageShell>
     );
   }
@@ -223,7 +223,7 @@ function Book({ row, onStart }: { row: Row; onStart: (t: StartTarget) => void })
               width={5}
               max={10}
               className="mt-1.5 !gap-1"
-              label={`${course.code}, ${formatHM(weekSeconds)} of ${course.weeklyGoalHours} hours this week`}
+              label={`${course.code}, ${formatHM(weekSeconds)} of ${hourCount(course.weeklyGoalHours)} this week`}
             />}
           </span>
         </Link>

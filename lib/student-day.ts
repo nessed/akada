@@ -152,13 +152,13 @@ export function weekOf(today: string, offsetWeeks = 0): { from: string; to: stri
   return { from, to: shiftDate(from, 6) };
 }
 
-/** This device's clock, as the app writes it to user_settings. */
-export function deviceClock(dayEndingHour: number): { timeZone: string; dayEndingHour: number } {
+/** The zone this device is in, as the app writes it to user_settings. */
+export function deviceTimeZone(): string {
   let zone = '';
   try {
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
   } catch {
     zone = '';
   }
-  return { timeZone: cleanTimeZone(zone), dayEndingHour: cleanDayEndingHour(dayEndingHour) };
+  return cleanTimeZone(zone);
 }

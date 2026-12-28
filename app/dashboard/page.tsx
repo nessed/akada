@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import Leaving from '@/components/Leaving';
 import NextMarkLine from '@/components/progression/NextMarkLine';
-import Marginalia from '@/components/progression/Marginalia';
 import { useProgression } from '@/lib/progression/use-progression';
 import RecallDeck from '@/components/recall/RecallDeck';
 import BeforeExamPanel from '@/components/today/BeforeExamPanel';
@@ -25,6 +24,7 @@ import { UpNext, UpNextQuiet } from '@/components/today/UpNext';
 import DatePicker from '@/components/DatePicker';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import HandCheck from '@/components/notebook/HandCheck';
 import { useNotice } from '@/components/Notice';
@@ -62,6 +62,7 @@ import {
 import { useTimerState } from '@/lib/timer-context';
 import WeeklyGoalSlider from '@/components/WeeklyGoalSlider';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
@@ -148,7 +149,7 @@ function DashboardPageContent() {
 
   // Onboarding gate / auth redirect, fires once SWR has resolved the flag.
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -566,23 +567,24 @@ function DashboardPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Loading your planner" className="mb-6" />
-        <div className="animate-pulse opacity-40" aria-hidden>
-          <div className="flex items-start justify-between mb-8">
-            <div>
-              <div className="h-3 w-16 bg-line rounded mb-2.5" />
-              <div className="h-8 w-32 bg-line rounded mb-3" />
-              <div className="h-4 w-48 bg-line rounded" />
+        <PageLoading compact label="Loading your planner" className="mb-6">
+          <div className="animate-pulse opacity-40" aria-hidden>
+            <div className="flex items-start justify-between mb-8">
+              <div>
+                <div className="h-3 w-16 bg-line rounded mb-2.5" />
+                <div className="h-8 w-32 bg-line rounded mb-3" />
+                <div className="h-4 w-48 bg-line rounded" />
+              </div>
+              <div className="h-10 w-10 bg-line rounded-full" />
             </div>
-            <div className="h-10 w-10 bg-line rounded-full" />
+            <div className="h-24 bg-paper border border-line rounded-[14px] mb-8" />
+            <div className="flex flex-col gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="h-32 bg-paper border border-line rounded-[14px]" />
+              ))}
+            </div>
           </div>
-          <div className="h-24 bg-paper border border-line rounded-[14px] mb-8" />
-          <div className="flex flex-col gap-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="h-32 bg-paper border border-line rounded-[14px]" />
-            ))}
-          </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }
@@ -652,10 +654,6 @@ function DashboardPageContent() {
           <h1 className="m-0 font-serif text-[32px] font-medium leading-[1.05] tracking-[-0.025em] md:text-[36px]">
             Today
           </h1>
-          {/* A note in the margin about how this reader studies, in their
-              own hand. Nothing until the term has taught the app something;
-              see lib/progression/observations.ts. */}
-          <Marginalia className="mt-2.5" />
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -756,7 +754,7 @@ function DashboardPageContent() {
                 this column's first child. */}
             <div
               id="recall"
-              className="settle-in mt-8 flex scroll-mt-6 flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7"
+              className="mt-8 flex scroll-mt-6 flex-col divide-y divide-line border-t border-line empty:hidden [&>*:last-child]:pb-0 [&>*]:py-7"
             >
             {/* Recall. A few things from the term to bring back with the book
                 shut, and nothing at all on a day with none due. Under Up next
@@ -880,7 +878,7 @@ function DashboardPageContent() {
             ends on a cutoff rule rather than inside a box. Below xl it is one
             column in reading order. */}
         <div className="grid grid-cols-[minmax(0,1fr)] items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
-          <div className="settle-in flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
+          <div className="flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
 
             {/* The courses: each one's hours this week against its goal and
                 what it has open, a row of four under the fold. */}
@@ -891,7 +889,7 @@ function DashboardPageContent() {
               only matter in passing. The pencil column rule belongs to them,
               so it ends where they do. */}
           <aside className="relative mt-7 border-t border-line pt-7 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
-            <div className="settle-in flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
+            <div className="flex flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
             {/* Between terms there is nothing ahead, and the reading pile the
                 panel would fall back on belongs to a term that is done. */}
             {!between && <ComingPanel
@@ -1331,7 +1329,7 @@ function EmptyPanel({ action, onAction }: { action: string; onAction: () => void
   return (
     <div className="py-8 text-center">
       <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        The page is blank. Add your first course...
+        No courses yet.
       </p>
       <button
         type="button"

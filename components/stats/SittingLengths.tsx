@@ -45,11 +45,10 @@ export default function SittingLengths({ lengths, accent }: { lengths: Lengths; 
           <div key={b.label} className="flex flex-col items-center justify-end gap-1">
             <span className="font-mono text-[10px] tabular-nums text-muted">{b.n > 0 ? b.n : ''}</span>
             <span
-              className="bar-grow block w-full max-w-[28px] rounded-t-[3px]"
+              className="block w-full max-w-[28px] rounded-t-[3px]"
               style={{
                 height: b.n > 0 ? Math.max(3, Math.round((b.n / top) * TOP_PX)) : 1,
                 background: b.n === 0 ? 'var(--line)' : i === lengths.heaviest ? accent : 'var(--line-strong)',
-                animationDelay: `${120 + i * 60}ms`,
               }}
             />
           </div>

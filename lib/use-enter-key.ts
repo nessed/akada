@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * Let Enter do what a sheet's main button does.
@@ -31,4 +31,28 @@ export function useEnterKey(active: boolean, onEnter: () => void) {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [active]);
+}
+
+/**
+ * Bring the keyboard to a sheet when it opens and give it back after.
+ *
+ * Opened with a mouse, focus stayed on the button behind that opened the
+ * sheet, so Enter pressed that button again and never reached useEnterKey.
+ * A field that focuses itself on opening keeps the focus.
+ */
+export function useSheetFocus(open: boolean, sheet: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const panel = sheet.current;
+    const focused = document.activeElement;
+    if (!panel || panel.contains(focused)) return;
+    panel.focus({ preventScroll: true });
+    return () => {
+      const now = document.activeElement;
+      const wasHere = now === null || now === document.body || panel.contains(now);
+      if (wasHere && focused instanceof HTMLElement && focused.isConnected) {
+        focused.focus({ preventScroll: true });
+      }
+    };
+  }, [open, sheet]);
 }

@@ -2,8 +2,6 @@
 
 import type { Habits } from '@/lib/progression';
 import { HABIT_MIN_SITTINGS, windowLabel } from '@/lib/progression';
-import type { Persona } from '@/lib/stats-reading';
-import HandNote from '@/components/notebook/HandNote';
 
 const SIZE = 200;
 const C = SIZE / 2;
@@ -15,18 +13,13 @@ const REACH = 44;
  * the strokes of a sundial: midnight at the top, noon at the foot, each hour
  * a stroke as long as the time that has landed in it across the term. The
  * reader's usual three hours are inked; the rest are pencil. A hand points
- * at now.
- *
- * Under it, the kind of studier those strokes make, said plainly and taken
- * back the day it stops being true.
+ * at now. Under it, those three hours in words.
  */
 export default function StudyClock({
   habits,
-  persona,
   now = new Date(),
 }: {
   habits: Habits;
-  persona: Persona | null;
   now?: Date;
 }) {
   const max = Math.max(1, ...habits.hours);
@@ -80,9 +73,6 @@ export default function StudyClock({
               y1={a.y}
               x2={b.x}
               y2={b.y}
-              pathLength={1}
-              className={sec > 0 ? 'ink-draw' : undefined}
-              style={sec > 0 ? { animationDelay: `${0.2 + h * 0.035}s`, animationDuration: '0.6s' } : undefined}
               stroke={sec === 0 ? 'var(--line)' : inPeak ? 'var(--ink)' : 'var(--muted-soft)'}
               strokeWidth={sec === 0 ? 1 : inPeak ? 5 : 4}
               strokeLinecap="round"
@@ -114,8 +104,6 @@ export default function StudyClock({
 
         {/* The hand, pointing at now. */}
         <line
-          className="pop-in"
-          style={{ animationDelay: '1.2s' }}
           x1={C}
           y1={C}
           x2={handTip.x}
@@ -127,35 +115,22 @@ export default function StudyClock({
         <circle cx={C} cy={C} r={2.5} fill="var(--warn)" />
       </svg>
 
-      <p className="m-0 mt-1 font-serif text-[12px] italic text-muted">
+      <p className="m-0 mt-4 font-serif text-[12px] italic text-muted">
         from <span className="font-mono not-italic text-[11px]">{habits.placedSittings}</span> timed{' '}
         {habits.placedSittings === 1 ? 'session' : 'sessions'}
       </p>
 
       <div className="mt-3 text-center">
-        {persona ? (
-          <>
-            <p className="eyebrow m-0">You study like</p>
-            <p className="m-0 mt-1 font-serif text-[22px] font-medium italic leading-tight tracking-[-0.01em] text-ink">
-              {persona.title}
-            </p>
-            {persona.aside && (
-              <HandNote className="mt-1" size={18} rotate={-2}>
-                {persona.aside}
-              </HandNote>
-            )}
-          </>
+        {habits.peak ? (
+          <p className="m-0 font-serif text-[15px] leading-snug text-ink">
+            Most of your hours land {windowLabel(habits.peak.start)}.
+          </p>
         ) : (
-          <>
-            <p className="m-0 font-serif text-[15px] italic text-ink-soft">
-              still getting to know you
-            </p>
-            <p className="m-0 mt-1 font-serif text-[12.5px] italic text-muted">
+            <p className="m-0 font-serif text-[12.5px] italic text-muted">
               {sittingsToGo > 0
-                ? `${sittingsToGo} more timed session${sittingsToGo === 1 ? '' : 's'} and this says what kind of studier you are`
-                : 'a few more days of timed sessions and your time of day shows itself'}
+                ? `${sittingsToGo} more timed session${sittingsToGo === 1 ? '' : 's'} and this names your usual hours`
+                : 'a few more days of timed sessions and this names your usual hours'}
             </p>
-          </>
         )}
       </div>
     </div>

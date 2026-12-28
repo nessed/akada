@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import { ReaderAvatar } from '@/components/SettingsGlyph';
 import AppearanceEditor from '@/components/settings/AppearanceEditor';
@@ -14,6 +14,7 @@ import RoundsPicker from '@/components/settings/RoundsPicker';
 import DayEndPicker from '@/components/settings/DayEndPicker';
 import SoundSampler from '@/components/settings/SoundSampler';
 import SemesterManager from '@/components/SemesterManager';
+import { chooseDayEnd } from '@/lib/day-end';
 import {
   Chevron,
   PANEL_RADIUS,
@@ -86,7 +87,7 @@ const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
   {
     id: 'look',
     label: 'Look & feel',
-    standfirst: 'The paper, the type, how tight the page sits, and the sounds under your finger.',
+    standfirst: 'The paper, the type, how tight the page sits, and the small sounds.',
   },
   {
     id: 'claude',
@@ -179,7 +180,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <PageShell wide>
-        <LoadingIndicator label="Opening settings" />
+        <PageLoading label="Opening settings" />
       </PageShell>
     );
   }
@@ -353,7 +354,7 @@ export default function SettingsPage() {
                   </div>
                   <DayEndPicker
                     value={prefs.dayEndingHour}
-                    onChange={(v) => setPrefs({ dayEndingHour: v })}
+                    onChange={chooseDayEnd}
                   />
                 </SettingGroup>
 
@@ -383,14 +384,6 @@ export default function SettingsPage() {
                   </button>
                 </SettingGroup>
 
-                <SettingGroup label="Reaching one">
-                  <SettingToggleRow
-                    label="Celebrate goals and milestones"
-                    sub="A stamp and a note when a day, a week or a course's goal is met, a round number of hours passed or a new stamp struck"
-                    value={prefs.celebrations}
-                    onChange={(v) => setPrefs({ celebrations: v })}
-                  />
-                </SettingGroup>
               </>
             )}
 
@@ -435,8 +428,8 @@ export default function SettingsPage() {
                     want either without the other. */}
                 <SettingGroup label="Sound">
                   <SettingToggleRow
-                    label="Sounds under your finger"
-                    sub="Wood for a tap or a tick, paper for something put away"
+                    label="Small sounds"
+                    sub="When you finish a task, use the timer, turn a switch or answer in Recall"
                     value={prefs.uiSounds}
                     onChange={(v) => setPrefs({ uiSounds: v })}
                   />

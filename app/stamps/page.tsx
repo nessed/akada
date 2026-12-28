@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTerm } from '@/lib/use-term';
 import Link from 'next/link';
 import PageShell from '@/components/PageShell';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import HandNote from '@/components/notebook/HandNote';
 import Stamp from '@/components/notebook/Stamp';
 import CoursePageRow from '@/components/progression/CoursePage';
@@ -80,17 +80,18 @@ export default function RecordPage() {
   if (isLoading || !progression) {
     return (
       <PageShell wide>
-        <LoadingIndicator compact label="Reading your term" className="mb-6" />
-        {/* The shape of the page being set, not a grid of grey boxes. */}
-        <div className="opacity-30" aria-hidden>
-          <div className="mb-3 h-2 w-24 rounded-full bg-line" />
-          <div className="mb-8 h-8 w-[38%] rounded-full bg-line" />
-          <div className="mb-[var(--density-gap)] h-10 border-y border-line" />
-          <div className="grid gap-[var(--density-gap)] lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="deckle h-[260px] border border-line bg-paper" />
-            <div className="deckle h-[260px] border border-line bg-paper" />
+        <PageLoading compact label="Loading your record" className="mb-6">
+          {/* The shape of the page being set, not a grid of grey boxes. */}
+          <div className="opacity-30" aria-hidden>
+            <div className="mb-3 h-2 w-24 rounded-full bg-line" />
+            <div className="mb-8 h-8 w-[38%] rounded-full bg-line" />
+            <div className="mb-[var(--density-gap)] h-10 border-y border-line" />
+            <div className="grid gap-[var(--density-gap)] lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="deckle h-[260px] border border-line bg-paper" />
+              <div className="deckle h-[260px] border border-line bg-paper" />
+            </div>
           </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }
@@ -207,7 +208,7 @@ export default function RecordPage() {
       )}
 
       <div className="grid items-start gap-[var(--density-gap)] lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="settle-in min-w-0">
+        <div className="min-w-0">
           <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="m-0 font-serif text-[20px] font-medium">Course pages</h2>
@@ -253,7 +254,7 @@ export default function RecordPage() {
           </section>
         </div>
 
-        <aside className="settle-in grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)]">
+        <aside className="grid grid-cols-[minmax(0,1fr)] gap-[var(--density-gap)]">
           <RunPanel runs={runs} shape={progression.weekShape} />
           {reach.length > 0 && (
             <section className="deckle border border-line bg-paper px-[var(--density-gutter)] pt-5 pb-2">
@@ -286,7 +287,7 @@ export default function RecordPage() {
           week, opened for the detail. The run beside the pages says which
           weeks counted; this is where a week is looked back at. */}
       {!empty && weekLedger.length > 0 && (
-        <div className="settle-in mt-[var(--density-gap)]">
+        <div className="mt-[var(--density-gap)]">
           <WeekLedger weeks={weekLedger} courses={courses} />
         </div>
       )}
@@ -294,7 +295,7 @@ export default function RecordPage() {
       {/* What the term has taught the app about the reader. Reads the record
           without the sitting on the clock, so a figure here is a habit and
           not the last ten minutes. */}
-      <div className="settle-in mt-[var(--density-gap)]">
+      <div className="mt-[var(--density-gap)]">
         <HabitsPanel habits={(logged ?? progression).habits} courses={courses} />
       </div>
 
@@ -395,7 +396,7 @@ function SinceLastLooked({
 
   return (
     <section
-      className="deal-in deckle relative mb-[var(--density-gap)] border border-line-strong bg-paper px-[var(--density-gutter)] pt-6 pb-3"
+      className="deckle relative mb-[var(--density-gap)] border border-line-strong bg-paper px-[var(--density-gutter)] pt-6 pb-3"
       aria-label="Since you last looked"
     >
       <span aria-hidden className="tape" style={{ top: -9, left: 28 }} />
@@ -406,11 +407,10 @@ function SinceLastLooked({
         <span className="font-serif text-[12.5px] italic text-muted">{ago(news.since)}</span>
       </div>
       <ul className="m-0 mt-2 grid list-none gap-x-10 p-0 md:grid-cols-2">
-        {rows.map((row, i) => (
+        {rows.map((row) => (
           <li
             key={row.key}
-            className="deal-in flex items-baseline gap-4 border-b border-dashed border-line py-2.5 last:border-0"
-            style={{ animationDelay: `${200 + i * 90}ms` }}
+            className="flex items-baseline gap-4 border-b border-dashed border-line py-2.5 last:border-0"
           >
             <span className="w-[56px] shrink-0 font-mono text-[15px] font-semibold tabular-nums text-ink">
               {row.figure}

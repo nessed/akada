@@ -1,7 +1,7 @@
 'use client';
 
 import type { Milestone } from '@/lib/stats-reading';
-import { formatHM } from '@/lib/utils';
+import { formatHM, hourCount } from '@/lib/utils';
 import TallyMarks from '@/components/progression/TallyMarks';
 import HandNote from '@/components/notebook/HandNote';
 
@@ -9,8 +9,7 @@ import HandNote from '@/components/notebook/HandNote';
  * The next round number in the term's hours, counted out as tally marks
  * rather than filled in as a bar. The stretch from the last line crossed to
  * the next is never more than twenty five marks, so a long stretch has each
- * mark stand for more than an hour, and the margin says how much. The marks
- * already earned draw themselves in when the page opens.
+ * mark stand for more than an hour, and the margin says how much.
  */
 export default function NextMilestone({
   milestone,
@@ -29,32 +28,27 @@ export default function NextMilestone({
     Math.floor((totalSeconds / 3600 - milestone.from) / unitHours + 1e-9),
   );
   const unitLabel =
-    unitHours < 1 ? `${Math.round(unitHours * 60)} minutes` : unitHours === 1 ? null : `${unitHours} hours`;
+    unitHours < 1 ? `${Math.round(unitHours * 60)} minutes` : unitHours === 1 ? null : hourCount(unitHours);
 
   return (
     <div>
-      {/* The figure first, and its name as the aside: "double digits" as a
-          headline read as a riddle. */}
       <p className="m-0 font-serif text-[22px] font-medium leading-tight tracking-[-0.01em] text-ink">
-        <span className="font-mono tabular-nums">{milestone.to}</span> hours
-        <span className="font-serif text-[14px] font-normal italic text-muted"> · {milestone.name}</span>
+        <span className="font-mono tabular-nums">{milestone.to}</span>{' '}
+        {milestone.to === 1 ? 'hour' : 'hours'}
       </p>
       <p className="m-0 mt-1 font-serif text-[13px] italic text-muted">
         <span className="font-mono text-[14px] font-semibold not-italic tabular-nums text-ink">
           {formatHM(milestone.remaining)}
         </span>{' '}
         to go
-        {milestone.from > 0 && <> · {milestone.from} hours already behind you</>}
+        {milestone.from > 0 && <> · {hourCount(milestone.from)} already behind you</>}
       </p>
 
       <div className="mt-5 overflow-x-auto app-scroll">
         <TallyMarks
           inked={inked}
           total={marks}
-          fresh={inked}
           size={26}
-          stagger={Math.max(40, Math.min(110, 1400 / Math.max(1, inked)))}
-          delay={300}
           color={accent}
         />
       </div>

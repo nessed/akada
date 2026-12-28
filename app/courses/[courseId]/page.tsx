@@ -15,7 +15,7 @@ import ConfirmSheet from '@/components/ConfirmSheet';
 import FirstNote from '@/components/FirstNote';
 import DatePicker from '@/components/DatePicker';
 import DueDateBadge from '@/components/DueDateBadge';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
 import ReorderList from '@/components/ReorderList';
 import HourStrokes from '@/components/HourStrokes';
@@ -37,6 +37,7 @@ import { isLoggableDuration } from '@/lib/session-safety';
 import { useTimerState } from '@/lib/timer-context';
 import {
   formatHM,
+  hourCount,
   formatRelativeDate,
   isoDate,
   resolveTint,
@@ -44,6 +45,7 @@ import {
   totalSeconds,
 } from '@/lib/utils';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useSessions,
@@ -98,7 +100,7 @@ export default function CoursePage() {
   const [loggingTime, setLoggingTime] = useState(false);
 
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -300,13 +302,14 @@ export default function CoursePage() {
   if (loading || (!course && searching)) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Opening the course" className="mb-6" />
-        <div className="opacity-30" aria-hidden>
-          <div className="mb-3 h-2 w-16 rounded-full bg-line" />
-          <div className="mb-8 h-7 w-[58%] rounded-full bg-line" />
-          <div className="deckle mb-[var(--density-gap)] h-[210px] border border-line bg-paper" />
-          <div className="deckle h-[140px] border border-line bg-paper" />
-        </div>
+        <PageLoading compact label="Opening the course" className="mb-6">
+          <div className="opacity-30" aria-hidden>
+            <div className="mb-3 h-2 w-16 rounded-full bg-line" />
+            <div className="mb-8 h-7 w-[58%] rounded-full bg-line" />
+            <div className="deckle mb-[var(--density-gap)] h-[210px] border border-line bg-paper" />
+            <div className="deckle h-[140px] border border-line bg-paper" />
+          </div>
+        </PageLoading>
       </PageShell>
     );
   }
@@ -420,7 +423,7 @@ export default function CoursePage() {
             width={7}
             max={12}
             className="mt-2.5"
-            label={`${formatHM(weekSeconds)} of ${course.weeklyGoalHours} hours this week`}
+            label={`${formatHM(weekSeconds)} of ${hourCount(course.weeklyGoalHours)} this week`}
           />
         </div>
 
@@ -470,7 +473,7 @@ export default function CoursePage() {
       <div aria-hidden className="fold mt-8" />
 
       <div className="mt-9 grid items-start xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-x-[81px]">
-        <div className="settle-in flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
+        <div className="flex min-w-0 flex-col divide-y divide-line [&>*]:py-7 [&>*:first-child]:pt-0">
           {/* Tasks. This course's list, and only this course's, so the rows
               drop the course column they would otherwise all repeat. */}
           <section>
@@ -653,7 +656,7 @@ export default function CoursePage() {
         </div>
 
         {/* The right column, as stories under a pencil column rule. */}
-        <aside className="settle-in relative mt-7 flex flex-col divide-y divide-line border-t border-line pt-7 [&>*]:py-7 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
+        <aside className="relative mt-7 flex flex-col divide-y divide-line border-t border-line pt-7 [&>*]:py-7 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 xl:sticky xl:top-10 xl:mt-0 xl:border-t-0 xl:pt-0 xl:before:absolute xl:before:-left-[41px] xl:before:inset-y-0 xl:before:w-px xl:before:bg-line xl:before:content-['']">
           {/* What the practice papers scored, once there are any: the one
               panel here that reads what came out rather than what went in. */}
           <PracticeScores sessions={courseSessions} tasks={courseTasks} color={course.color} />
@@ -704,7 +707,9 @@ export default function CoursePage() {
         course={course}
         tasks={courseTasks}
         onClose={() => setLoggingTime(false)}
-        onSaved={(minutes) => notify(`${formatHM(minutes * 60)} logged on ${course.code}.`)}
+        onSaved={(minutes, goal) =>
+          notify(`${formatHM(minutes * 60)} logged on ${course.code}. ${goal ?? ''}`)
+        }
       />
       <ConfirmSheet
         open={confirmSwitch}

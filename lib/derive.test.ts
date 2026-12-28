@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Assessment, Session, Task } from './data';
-import { gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
+import { comingUp, gradeProjection, gradeStanding, isSkipped, medianPace, readingPairs, readingRateDetail, workedTaskIds } from './derive';
 import { isoDate } from './utils';
 
 /** A calendar date `n` days from today, the way a due date is written. */
@@ -93,6 +93,19 @@ test('a group always loses exactly size minus keep, whichever pieces are back', 
   assert.equal(four.percent, 100);
 });
 
+test('nothing is crossed out until a mark is there to drop', () => {
+  const quizzes = (scores: (number | null)[]) => ({
+    assessments: scores.map((score, i) => piece(`q${i + 1}`, 5, score, 10, 'quiz')),
+    grading: { dropRules: [{ group: 'quiz', keep: 5 }] },
+  });
+  const none = gradeStanding(quizzes([null, null, null, null, null, null]));
+  assert.deepEqual(none.struck, []);
+  // The sum still leaves one out, so best 5 of 6 at 5 each is 25.
+  assert.equal(none.total, 25);
+  assert.deepEqual(gradeStanding(quizzes([4, null, null, null, null, null])).struck, []);
+  assert.deepEqual(gradeStanding(quizzes([4, 9, null, null, null, null])).struck, ['q1']);
+});
+
 test('the reading rate says when it is only the default', () => {
   assert.deepEqual(readingRateDetail([], []), { pagesPerHour: 20, measured: false, pagesRead: 0, hoursRead: 0, readings: 0 });
 });
@@ -172,4 +185,27 @@ test('finished through the log sheet and timed is worked like any other', () => 
   const done = task('done', { completed: true, completedVia: 'session' });
   const sessions = [{ ...session('course-a', 1), taskId: 'done' }];
   assert.deepEqual([...workedTaskIds([done], sessions)], ['done']);
+});
+
+test('Coming shows the soonest dated work, weight or no weight', () => {
+  const ids = (tasks: Task[]) => comingUp(tasks, []).map((c) => c.task.id);
+  const draft = task('draft', { dueDate: day(3) });
+  const essay = task('essay', { dueDate: day(17), weight: 20 });
+  const midterm = task('midterm', { dueDate: day(40), kind: 'exam' });
+  const final = task('final', { dueDate: day(90), kind: 'exam', weight: 40 });
+  assert.deepEqual(ids([final, midterm, essay, draft]), ['draft', 'essay', 'midterm']);
+  // A pile of small work keeps the last place for the next one that counts.
+  const sheets = [1, 2, 3, 4].map((n) => task(`ps${n}`, { dueDate: day(n) }));
+  assert.deepEqual(ids([midterm, ...sheets]), ['ps1', 'ps2', 'midterm']);
+  assert.deepEqual(ids(sheets), ['ps1', 'ps2', 'ps3']);
+  // Readings are in the line of pages; late, done and undated work is elsewhere.
+  assert.deepEqual(
+    ids([
+      task('reading', { dueDate: day(1), kind: 'reading', pages: 20 }),
+      task('late', { dueDate: day(-1) }),
+      task('done', { dueDate: day(1), completed: true }),
+      task('undated', { dueDate: null }),
+    ]),
+    [],
+  );
 });

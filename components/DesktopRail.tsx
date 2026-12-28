@@ -11,7 +11,6 @@ import { useUpNext } from '@/lib/use-up-next';
 import { resolveTint } from '@/lib/utils';
 import { sortCourses } from '@/lib/data/course-order';
 import ReorderList from '@/components/ReorderList';
-import { useRecordHasNews } from '@/lib/progression/visits';
 import { useRecordEarned } from '@/lib/record-earned';
 import { RAIL_COLLAPSED_KEY as COLLAPSE_KEY, writeRailAttribute } from '@/lib/rail';
 import { isTouchInput } from '@/lib/input';
@@ -200,7 +199,6 @@ interface Tip {
 
 export default function DesktopRail() {
   const pathname = usePathname();
-  const recordNews = useRecordHasNews();
   const recordEarned = useRecordEarned();
   const [collapsed, setCollapsed] = useRailCollapsed();
   const { courses } = useCourses();
@@ -475,7 +473,6 @@ export default function DesktopRail() {
 
   function screenRow(item: NavItem, extra?: React.ReactNode) {
     const mark = markFor(pathname, item.href);
-    const news = item.href === '/stamps' && recordNews && mark === null;
     return (
       <Link
         key={item.href}
@@ -489,7 +486,6 @@ export default function DesktopRail() {
             <span aria-hidden className="hl hl-draw-quick absolute -inset-x-1.5 -bottom-1 h-[7px] p-0" />
           )}
           <span className="relative">{item.icon}</span>
-          {news && <span aria-hidden className="absolute -right-1 -top-0.5 h-[6px] w-[6px] rounded-full bg-ink" />}
         </span>
         <span
           className={`rail-label font-serif text-[15px] leading-[1.3] tracking-[-0.005em] ${
@@ -498,8 +494,6 @@ export default function DesktopRail() {
         >
           {item.label}
         </span>
-        {news && <span className="sr-only">Something new on the record</span>}
-        {news && <span aria-hidden className="rail-wide ml-auto h-[6px] w-[6px] rounded-full bg-ink" />}
         {extra}
       </Link>
     );

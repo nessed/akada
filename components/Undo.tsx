@@ -57,8 +57,6 @@ export function useUndo(): UndoApi {
 
 export default function UndoProvider({ children }: { children: React.ReactNode }) {
   const { notify } = useNotice();
-  const { courses } = useCourses();
-  const { tasks } = useTasks();
   const [entry, setEntry] = useState<UndoEntry | null>(null);
   const entryRef = useRef<UndoEntry | null>(null);
   /* The task being logged against. Kept after the sheet closes so it can
@@ -171,17 +169,47 @@ export default function UndoProvider({ children }: { children: React.ReactNode }
           </div>
         </div>
       )}
-      {logging && courses.find((c) => c.id === logging.courseId) && (
-        <LogTimeSheet
+      {logging && (
+        <LogForTask
+          task={logging}
           open={loggingOpen}
-          course={courses.find((c) => c.id === logging.courseId)!}
-          tasks={tasks.filter((t) => t.courseId === logging.courseId)}
-          initialTaskId={logging.id}
           onClose={() => setLoggingOpen(false)}
-          onSaved={(minutes) => notify(`${minutes} min logged on ${logging.title}.`)}
+          onSaved={(minutes, goal) => notify(`${minutes} min logged on ${logging.title}. ${goal ?? ''}`)}
         />
       )}
     </UndoContext.Provider>
+  );
+}
+
+/**
+ * Apart from the provider, which is on every page: reading the courses from
+ * there asked for them on the sign-in page, where the answer is a failure
+ * that was still in the cache when the student arrived on Today.
+ */
+function LogForTask({
+  task,
+  open,
+  onClose,
+  onSaved,
+}: {
+  task: Task;
+  open: boolean;
+  onClose: () => void;
+  onSaved: (minutes: number, goal: string | null) => void;
+}) {
+  const { courses } = useCourses();
+  const { tasks } = useTasks();
+  const course = courses.find((c) => c.id === task.courseId);
+  if (!course) return null;
+  return (
+    <LogTimeSheet
+      open={open}
+      course={course}
+      tasks={tasks.filter((t) => t.courseId === task.courseId)}
+      initialTaskId={task.id}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   );
 }
 

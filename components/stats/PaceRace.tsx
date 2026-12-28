@@ -2,7 +2,6 @@
 
 import type { Pace, PaceAgainst } from '@/lib/stats-reading';
 import { formatHM } from '@/lib/utils';
-import HandNote from '@/components/notebook/HandNote';
 
 const W = 300;
 const H = 120;
@@ -58,7 +57,7 @@ export default function PaceRace({
   let sub: string;
   if (nothingYet) {
     headline = <>a fresh week</>;
-    sub = 'nothing on either side yet. the first session takes the lead';
+    sub = 'nothing logged yet';
   } else if (lead > 59) {
     headline = (
       <>
@@ -77,7 +76,7 @@ export default function PaceRace({
     );
     sub = `${name} had ${formatHM(ghostAt)} by ${DAY_NAMES[todayIndex].toLowerCase()}. one session closes it`;
   } else {
-    headline = <>neck and neck</>;
+    headline = <>level</>;
     sub = `${formatHM(now)} each by ${DAY_NAMES[todayIndex].toLowerCase()}. the next session breaks the tie`;
   }
 
@@ -138,8 +137,6 @@ export default function PaceRace({
         {/* Last week, pencilled. */}
         <path
           d={line(lastWeek)}
-          pathLength={1}
-          className="ink-draw"
           fill="none"
           stroke="var(--muted-soft)"
           strokeWidth={1.6}
@@ -150,9 +147,6 @@ export default function PaceRace({
         {/* This week, inked over it up to today. */}
         <path
           d={line(thisWeek.slice(0, todayIndex + 1))}
-          pathLength={1}
-          className="ink-draw"
-          style={{ animationDelay: '0.45s' }}
           fill="none"
           stroke={accent}
           strokeWidth={2.6}
@@ -163,8 +157,6 @@ export default function PaceRace({
         {/* The gap between the two, today. */}
         {Math.abs(lead) > 59 && (
           <line
-            className="pop-in"
-            style={{ animationDelay: '1.3s' }}
             x1={x(todayIndex)}
             x2={x(todayIndex)}
             y1={y(ghostAt)}
@@ -175,8 +167,6 @@ export default function PaceRace({
           />
         )}
         <circle
-          className="pop-in"
-          style={{ animationDelay: '1.1s' }}
           cx={x(todayIndex)}
           cy={y(ghostAt)}
           r={3.5}
@@ -185,22 +175,10 @@ export default function PaceRace({
           strokeWidth={1.4}
         />
         <circle
-          className="pop-in"
-          style={{ animationDelay: '1.45s' }}
           cx={x(todayIndex)}
           cy={y(now)}
           r={5}
           fill={accent}
-        />
-        <circle
-          className="animate-tick"
-          cx={x(todayIndex)}
-          cy={y(now)}
-          r={9}
-          fill="none"
-          stroke={accent}
-          strokeWidth={1}
-          opacity={0.5}
         />
 
         {DAYS.map((d, i) => (
@@ -229,12 +207,6 @@ export default function PaceRace({
           <span className="font-serif italic">{name}</span>
         </span>
       </div>
-
-      {lead > 59 && now >= lastTotal && lastTotal > 0 && (
-        <HandNote className="mt-1" rotate={-3}>
-          {name} is in the rear view
-        </HandNote>
-      )}
     </div>
   );
 }

@@ -31,15 +31,12 @@ export default function PageShell({ children, wide }: Props) {
       {/* On desktop the rail sits on the desk and the page is a sheet lying
           over it (.page-sheet in globals.css): no rule between them. */}
       <div aria-hidden className="page-sheet hidden md:block" />
-      {/* data-scroll-content is what SmoothScroll pulls past the ends of
-          the page. The rail, the dock and the bar are outside it on purpose. */}
       {/* --rail is the rail's width, set in globals.css from data-rail on
           <html>, which is written before the first paint. It was mirrored
           here from an effect, so a collapsed rail's page mounted at 232px and
           slid back on every navigation. The dock clears the rail by the same
           variable. */}
       <div
-        data-scroll-content
         className="relative transition-[padding] duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] md:pl-[var(--rail)]"
       >
         <main

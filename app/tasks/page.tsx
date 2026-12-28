@@ -15,6 +15,7 @@ import HandNote from '@/components/notebook/HandNote';
 import Stamp from '@/components/notebook/Stamp';
 import DueDateBadge from '@/components/DueDateBadge';
 import LoadingIndicator, { ButtonSpinner } from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import DatePicker from '@/components/DatePicker';
 import TaskRow, { useTaskRowTimer } from '@/components/TaskRow';
 import Fortnight from '@/components/tasks/Fortnight';
@@ -35,6 +36,7 @@ import { addDays, formatRelativeDate, isoDate, resolveTint } from '@/lib/utils';
 import { cleanTaskTitle } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
 import {
+  isSignedOut,
   useOnboardingComplete,
   useCourses,
   useTasks,
@@ -199,7 +201,7 @@ function TasksPageContent() {
   }, [courses, resetDraftKind]);
 
   useEffect(() => {
-    if (onboardingError) {
+    if (isSignedOut(onboardingError)) {
       router.replace('/auth');
       return;
     }
@@ -844,29 +846,30 @@ function TasksPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <LoadingIndicator compact label="Loading your tasks" className="mb-6" />
-        <div className="animate-pulse opacity-40" aria-hidden>
-          <div className="h-3 w-12 bg-line rounded mb-2.5" />
-          <div className="h-8 w-24 bg-line rounded mb-8" />
-          <div className="flex gap-2 mb-8">
-            <div className="h-7 w-16 bg-line rounded-full" />
-            <div className="h-7 w-16 bg-line rounded-full" />
-          </div>
-          <div className="flex flex-col gap-6">
-            {[1, 2].map((i) => (
-              <div key={i}>
-                <div className="h-5 w-32 bg-line rounded mb-3" />
-                <div className="border-b border-line border-dashed py-3 flex gap-3">
-                  <div className="w-4 h-4 rounded-full bg-line" />
-                  <div className="flex-1 space-y-2 pt-1">
-                    <div className="h-3 w-2/3 bg-line rounded" />
-                    <div className="h-2 w-1/3 bg-line rounded" />
+        <PageLoading compact label="Loading your tasks" className="mb-6">
+          <div className="animate-pulse opacity-40" aria-hidden>
+            <div className="h-3 w-12 bg-line rounded mb-2.5" />
+            <div className="h-8 w-24 bg-line rounded mb-8" />
+            <div className="flex gap-2 mb-8">
+              <div className="h-7 w-16 bg-line rounded-full" />
+              <div className="h-7 w-16 bg-line rounded-full" />
+            </div>
+            <div className="flex flex-col gap-6">
+              {[1, 2].map((i) => (
+                <div key={i}>
+                  <div className="h-5 w-32 bg-line rounded mb-3" />
+                  <div className="border-b border-line border-dashed py-3 flex gap-3">
+                    <div className="w-4 h-4 rounded-full bg-line" />
+                    <div className="flex-1 space-y-2 pt-1">
+                      <div className="h-3 w-2/3 bg-line rounded" />
+                      <div className="h-2 w-1/3 bg-line rounded" />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        </PageLoading>
       </PageShell>
     );
   }
@@ -1906,13 +1909,10 @@ function TasksPageFallback() {
 }
 
 function EmptyState({ title }: { title: string }) {
-  const prompt = title.includes('courses') 
-    ? 'The page is blank. Add a course to begin...' 
-    : 'The page is blank. Jot down what\'s next...';
   return (
     <div className="py-16 text-center">
       <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        {prompt}
+        {title}.
       </p>
     </div>
   );

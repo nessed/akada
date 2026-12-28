@@ -175,6 +175,9 @@ export interface UpNextQuiet {
   lastStudied: string | null;
   /** The earliest open non-exam dueDate beyond LATER_DAYS. */
   nextDue: string | null;
+  /** Open exams, and whether one falls before `nextDue`: never offered as work, always said. */
+  exams: number;
+  examFirst: boolean;
   setAside: number;
 }
 
@@ -804,6 +807,7 @@ function readQuiet(a: {
     .map((t) => t.dueDate as string)
     .sort();
   const nextDue = beyond[0] ?? null;
+  const exams = a.open.filter((t) => t.kind === 'exam');
   const far = a.work.length > 0 && beyond.length === a.work.length;
   const why: UpNextQuiet['why'] = a.unset ? 'set-aside' : far ? 'far' : 'nothing-open';
 
@@ -852,6 +856,8 @@ function readQuiet(a: {
     piece,
     lastStudied: a.rec.lastStudied.get(course.id) ?? null,
     nextDue,
+    exams: exams.length,
+    examFirst: nextDue !== null && exams.some((t) => t.dueDate && t.dueDate < nextDue),
     setAside: a.setAside,
   };
 }

@@ -37,7 +37,7 @@ export interface Preferences {
    */
   sessionSound: boolean;
   /**
-   * The small sounds under a finger: wood for a tap or a tick, a bubble for
+   * The small sounds under a finger: wood for a tick or a switch, a bubble for
    * something turned on, paper for something put away (lib/sounds.ts).
    * Separate from the chime, which has something to announce; these only
    * answer a press, and a reader can want one without the other.
@@ -62,19 +62,16 @@ export interface Preferences {
   autoStartBlocks: boolean;
   hideWeekends: boolean;
   /**
-   * Whether a goal met or a milestone crossed is marked with a stamp, paper
-   * scraps and a note (components/Celebrations.tsx). Off, the crossing is
-   * still noted on the device, just not shown.
-   */
-  celebrations: boolean;
-  /**
    * Derived, never set directly: true exactly when the chosen paper is the
    * night tone. Kept on the record so anything that wants to know whether the
    * page is dark can ask without reasoning about tone names, and so the value
    * still round-trips through the stored JSON older builds wrote.
    */
   darkMode: boolean;
-  /** Hour (0-9) at which "today" rolls over into tomorrow. */
+  /**
+   * Hour (0-11) at which "today" rolls over into tomorrow. A copy of the
+   * account's: set it through chooseDayEnd in lib/day-end.ts.
+   */
   dayEndingHour: number;
   /**
    * Whether the log sheet opens with "Add a note" folded open. A layout
@@ -102,7 +99,6 @@ const DEFAULTS: Preferences = {
   longBreakMinutes: 15,
   autoStartBlocks: false,
   hideWeekends: false,
-  celebrations: true,
   darkMode: true,
   dayEndingHour: 0,
   logNotesOpen: false,
@@ -140,8 +136,6 @@ function sanitizePreferences(value: unknown): Preferences {
     uiSounds: typeof parsed.uiSounds === 'boolean' ? parsed.uiSounds : DEFAULTS.uiSounds,
     hideWeekends:
       typeof parsed.hideWeekends === 'boolean' ? parsed.hideWeekends : DEFAULTS.hideWeekends,
-    celebrations:
-      typeof parsed.celebrations === 'boolean' ? parsed.celebrations : DEFAULTS.celebrations,
     breakMinutes: BREAK_MINUTE_VALUES.includes(Number(parsed.breakMinutes))
       ? Number(parsed.breakMinutes)
       : DEFAULTS.breakMinutes,

@@ -62,9 +62,8 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
                       key={hour}
                       onMouseEnter={() => setHover({ day, hour })}
                       onClick={() => setHover({ day, hour })}
-                      className="heat-in block aspect-square rounded-[2px]"
+                      className="block aspect-square rounded-[2px]"
                       style={{
-                        animationDelay: `${day * 40 + hour * 6}ms`,
                         background: sec > 0 ? accent : 'var(--bg-tint)',
                         opacity: sec > 0 ? 0.2 + intensity * 0.8 : 0.7,
                         outline:
@@ -80,7 +79,7 @@ export default function WeekRhythm({ rhythm, accent }: { rhythm: Rhythm; accent:
               <span className="flex items-center gap-1.5">
                 <span
                   aria-hidden
-                  className="rule-draw hidden h-[3px] rounded-full sm:block"
+                  className="hidden h-[3px] rounded-full sm:block"
                   style={{
                     width: Math.max(rhythm.byWeekday[day] > 0 ? 2 : 0, (rhythm.byWeekday[day] / dayMax) * 18),
                     background: 'var(--ink-soft)',

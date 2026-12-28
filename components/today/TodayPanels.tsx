@@ -8,6 +8,7 @@ import {
   dayEndingHour,
   dayStartsAt,
   formatHM,
+  hourCount,
   isoDate,
   sessionsForDate,
   startOfWeek,
@@ -16,7 +17,7 @@ import {
 import { isLoggableDuration } from '@/lib/session-safety';
 import { LIVE_SESSION_PREFIX } from '@/lib/live-session';
 import { useNotes } from '@/lib/data-hooks';
-import { backlogPages, countdowns, readingBacklog, readingRateDetail } from '@/lib/derive';
+import { backlogPages, comingUp, readingBacklog, readingRateDetail } from '@/lib/derive';
 import HourStrokes from '@/components/HourStrokes';
 import { RecallStrokes } from '@/components/recall/RecallMarks';
 import { preparesFor, type RecallReading } from '@/lib/recall';
@@ -37,16 +38,12 @@ import { preparesFor, type RecallReading } from '@/lib/recall';
 /* ── Coming ────────────────────────────────────────────────────────────── */
 
 /**
- * What the kind column is for.
+ * The next dated work, with a place kept for the next exam or weighted piece
+ * (`comingUp`), and what reading has piled up behind it, in pages and in the
+ * hours those pages have historically cost.
  *
- * A dated task and a dated exam are not the same news, and a list sorted
- * purely by date buries the midterm under tomorrow's problem set. This says
- * what is coming that actually carries weight, and what reading has piled up
- * behind it, in pages and in the hours those pages have historically cost.
- *
- * It draws nothing at all when nothing has a kind or a weight, which is the
- * state every account starts in. Today does not grow an empty box to prove a
- * feature exists.
+ * It draws nothing at all when nothing has a date. Today does not grow an
+ * empty box to prove a feature exists.
  */
 export function ComingPanel({
   tasks,
@@ -68,7 +65,7 @@ export function ComingPanel({
   onOpen?: (task: Task) => void;
 }) {
   const today = isoDate();
-  const coming = useMemo(() => countdowns(tasks, courses, today), [tasks, courses, today]);
+  const coming = useMemo(() => comingUp(tasks, courses, today), [tasks, courses, today]);
   const backlog = useMemo(() => readingBacklog(tasks), [tasks]);
   const pages = useMemo(() => backlogPages(tasks), [tasks]);
   const { notes } = useNotes();
@@ -87,7 +84,7 @@ export function ComingPanel({
         <p className="eyebrow m-0 text-ink-soft">Coming</p>
         {coming.length > 0 && (
           <span className="font-serif text-[12.5px] italic text-muted">
-            next {coming.length === 1 ? 'one' : coming.length} that count{coming.length === 1 ? 's' : ''}
+            next {coming.length === 1 ? 'one' : coming.length}
           </span>
         )}
       </div>
@@ -662,7 +659,7 @@ export function CourseLine({
                   height={18}
                   max={12}
                   className="mt-2.5"
-                  label={`${formatHM(secs)} of ${course.weeklyGoalHours} hours this week`}
+                  label={`${formatHM(secs)} of ${hourCount(course.weeklyGoalHours)} this week`}
                 />
               )}
               <span className="mt-2 font-serif text-[12.5px] italic text-muted">

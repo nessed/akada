@@ -12,8 +12,10 @@ import {
 import {
   MAX_BREAK_SECONDS,
   MAX_SESSION_SECONDS,
+  SHORT_LOG_SECONDS,
   clampBreakSeconds,
   clampSessionSeconds,
+  isForgottenLog,
   sanitizeSegments,
   totalBreakSeconds,
 } from './session-safety';
@@ -736,7 +738,10 @@ function loadPendingLog(): PendingTimerLog | null {
     const raw = readStorage(PENDING_STORAGE_KEY);
     if (!raw) return null;
     const parsed = sanitizePendingLog(JSON.parse(raw));
-    if (!parsed) savePendingLog(null);
+    if (!parsed || isForgottenLog(parsed, Date.now())) {
+      savePendingLog(null);
+      return null;
+    }
     return parsed;
   } catch {
     savePendingLog(null);
@@ -927,6 +932,9 @@ function buildPendingLog(
   // A sitting that was nothing but a break has no hours to log and nothing
   // worth keeping the shape of.
   if (durationSeconds <= 0) return null;
+  // Closed by the timer with under a minute on it: nothing to ask about later.
+  // A reader who presses Finish is there to answer, so theirs still asks.
+  if (recoveryReason && durationSeconds < SHORT_LOG_SECONDS) return null;
   // The same sitting cut where it went quiet, when that was a while ago.
   const at = quietPoint(safeState, stoppedAt);
   let quiet: PendingTimerLog['quiet'];

@@ -96,16 +96,13 @@ test('enough evening sittings make an evening, a usual block, and a reach of the
 
   const notes = readObservations({ habits, courses: [MATH], now: new Date('2026-09-21T20:30:00'), loggedToday: false });
   const ids = notes.map((o) => o.id);
-  assert.ok(ids.includes('peak-now'), 'the hour is current at half past eight');
   assert.ok(ids.includes('overrun:math'));
-  assert.ok(ids.includes('breaks-over'));
   // Fourteen blocks alternating 35 and 30: the median is 32.5, said to the nearest five.
   assert.equal(notes.find((o) => o.id === 'blocks:math')?.text, 'MATH blocks run about 35 minutes');
-  // The present wins the margin outright.
-  assert.equal(pickMarginNote(notes, '2026-09-21')?.id, 'peak-now');
-  // Once something is logged today, the hour's note yields and the rest rotate.
+  // Before anything is logged today, the course that opens the day is current, and wins the margin.
+  assert.equal(pickMarginNote(notes, '2026-09-21', 'math')?.id, 'opens:math');
   const later = readObservations({ habits, courses: [MATH], now: new Date('2026-09-21T20:30:00'), loggedToday: true });
-  assert.ok(!later.some((o) => o.id === 'peak-now'));
+  assert.ok(!later.some((o) => o.now));
 });
 
 test('a sitting logged days after the fact is not placed on the clock', () => {

@@ -16,7 +16,7 @@ import {
 import PendingSessionLogSheet from '@/components/PendingSessionLogSheet';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import { announceEnded } from '@/lib/timer-ended';
-import LoadingIndicator from '@/components/LoadingIndicator';
+import PageLoading from '@/components/PageLoading';
 import { useNotice } from '@/components/Notice';
 import StudyFan from '@/components/StudyFan';
 import HandNote from '@/components/notebook/HandNote';
@@ -383,12 +383,13 @@ export default function TimerPage() {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center">
         <div className="flex flex-col items-center">
-          <LoadingIndicator compact label="Loading your timer" className="mb-8" />
-          <div className="flex animate-pulse flex-col items-center opacity-40" aria-hidden>
-            <div className="mb-2 h-5 w-20 rounded bg-line" />
-            <div className="mb-10 h-8 w-48 rounded bg-line" />
-            <div className="h-[200px] w-[340px] rounded-[14px] border-[1.5px] border-dashed border-line" />
-          </div>
+          <PageLoading compact label="Loading your timer" className="mb-8">
+            <div className="flex animate-pulse flex-col items-center opacity-40" aria-hidden>
+              <div className="mb-2 h-5 w-20 rounded bg-line" />
+              <div className="mb-10 h-8 w-48 rounded bg-line" />
+              <div className="h-[200px] w-[340px] rounded-[14px] border-[1.5px] border-dashed border-line" />
+            </div>
+          </PageLoading>
         </div>
       </div>
     );

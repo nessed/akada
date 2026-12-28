@@ -82,10 +82,10 @@ export function readLadders(
     0,
   );
 
-  // A week in which every course was touched. Zero courses is not a full
-  // week, it is an empty planner.
+  // A week in which every course was studied. It takes two courses to leave
+  // one out: with a single course the first second of a timer filled the week.
   const breadthWeeks =
-    courses.length === 0 ? 0 : runs.weeks.filter((w) => w.courses >= courses.length).length;
+    courses.length < 2 ? 0 : runs.weeks.filter((w) => w.coursesStudied >= courses.length).length;
 
   // Only work that was worked: a tick three days out is one tap, and a skip
   // is not work at all (workedTaskIds never holds one).

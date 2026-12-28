@@ -37,6 +37,7 @@ import type {
   UserSettings,
 } from './data';
 import { db } from './data';
+import { NOT_SIGNED_IN } from './data/data-provider';
 import { cleanReads } from './notes/reads';
 import { cleanAttempts } from './quiz/format';
 import { clearStoredTimerState } from './timer-context';
@@ -57,50 +58,54 @@ const KEY = {
 
 /* ───────── Reads ───────── */
 
+// `isLoading` below is "not read yet", and not SWR's own flag, which goes
+// false when a read fails. A page that trusted that flag told a student whose
+// courses had not arrived that they had none.
+
 // What a list reads as before it has loaded. One array rather than a fresh
 // `[]` per render, so memos keyed on a list still loading hold still.
 const NONE = Object.freeze([]) as never[];
 
 export function useOnboardingComplete() {
-  const { data, error, isLoading } = useSWR(KEY.onboarding, () =>
+  const { data, error } = useSWR(KEY.onboarding, () =>
     db.isOnboardingComplete(),
   );
-  return { onboarded: data, error, isLoading };
+  return { onboarded: data, error, isLoading: data === undefined };
 }
 
 export function useCourses() {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(KEY.courses, () =>
+  const { data, error, mutate: revalidate } = useSWR(KEY.courses, () =>
     db.getCourses(),
   );
-  return { courses: data ?? NONE, error, isLoading, revalidate };
+  return { courses: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
 
 export function useSessions() {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(KEY.sessions, () =>
+  const { data, error, mutate: revalidate } = useSWR(KEY.sessions, () =>
     db.getSessions(),
   );
-  return { sessions: data ?? NONE, error, isLoading, revalidate };
+  return { sessions: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
 
 export function useTasks() {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(KEY.tasks, () =>
+  const { data, error, mutate: revalidate } = useSWR(KEY.tasks, () =>
     db.getTasks(),
   );
-  return { tasks: data ?? NONE, error, isLoading, revalidate };
+  return { tasks: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
 
 /** The semester Dashboard/Tasks/Timer currently write into. */
 export function useActiveSemester() {
-  const { data, error, isLoading } = useSWR(KEY.activeSemester, () => db.getActiveSemester());
-  return { semester: data ?? null, error, isLoading };
+  const { data, error } = useSWR(KEY.activeSemester, () => db.getActiveSemester());
+  return { semester: data ?? null, error, isLoading: data === undefined };
 }
 
 /** Every semester the user has, newest first, for the Settings archive list. */
 export function useSemesters() {
-  const { data, error, isLoading, mutate: revalidate } = useSWR(KEY.semesters, () =>
+  const { data, error, mutate: revalidate } = useSWR(KEY.semesters, () =>
     db.getSemesters(),
   );
-  return { semesters: data ?? NONE, error, isLoading, revalidate };
+  return { semesters: data ?? NONE, error, isLoading: data === undefined, revalidate };
 }
 
 /**
@@ -172,10 +177,29 @@ export function useWeakPoints() {
 }
 
 export function useUserSettings() {
-  const { data, error, isLoading } = useSWR(KEY.userSettings, () =>
+  const { data, error } = useSWR(KEY.userSettings, () =>
     db.getUserSettings(),
   );
-  return { settings: data ?? null, error, isLoading };
+  return { settings: data ?? null, error, isLoading: data === undefined };
+}
+
+/** The reads every screen waits on. */
+const PLANNER_KEYS: string[] = [KEY.onboarding, KEY.courses, KEY.sessions, KEY.tasks, KEY.userSettings];
+
+/** One of them has failed and has nothing older to show in its place. */
+export function usePlannerFailed(): boolean {
+  const reads = [useOnboardingComplete(), useCourses(), useSessions(), useTasks(), useUserSettings()];
+  return reads.some((read) => read.isLoading && Boolean(read.error));
+}
+
+/** Ask again for whatever has not arrived. */
+export async function retryPlannerReads(): Promise<void> {
+  await Promise.allSettled(PLANNER_KEYS.map((key) => mutate(key)));
+}
+
+/** Nobody is signed in, as opposed to a server that did not answer. */
+export function isSignedOut(error: unknown): boolean {
+  return error instanceof Error && error.message === NOT_SIGNED_IN;
 }
 
 /* ───────── Helpers ───────── */

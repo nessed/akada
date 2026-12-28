@@ -165,8 +165,10 @@ disagree.
 
 The server runs in UTC, and the student does not. The app writes two columns
 onto `user_settings` from the student's own device, `time_zone` (the IANA
-zone the browser reports) and `day_ending_hour` (Settings, "when your day
-ends"), whenever either changes (`components/ClockSync.tsx`). The connector
+zone the browser reports), whenever it changes, and `day_ending_hour`
+(Settings, "My day ends at"), when the student picks one
+(`components/ClockSync.tsx`, `lib/day-end.ts`). A browser where no hour has
+been picked takes the account's and never writes its own. The connector
 turns them back into a date with `lib/student-day.ts`, so a sitting logged at
 1am, "this week" on a Monday morning, a recall answer and the briefing all
 land on the day the app would put them on.
@@ -220,8 +222,8 @@ simply has no clock and keeps dating in UTC, as it always did.
     work is open. Today is never empty then (its quiet state): it names a
     course worth a session and offers a Start for it, and this carries the
     same thing: `why` (`far` or `nothing-open`; `set-aside` is per device and
-    never reaches here), `heading` and `reason` (Today's two lines, "No work
-    is due before 29 Oct." and "MATH 101 is next, for Midterm I"; `reason`
+    never reaches here), `heading` and `reason` (Today's two lines, "Apart
+    from exams, no work is due before 29 Oct." and "MATH 101 is next, for Midterm I"; `reason`
     is null when there is nothing true to say about the course),
     `session_minutes`, `course`, and `prepares_for` when an exam or major
     piece within three weeks is why.

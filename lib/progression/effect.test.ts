@@ -128,3 +128,29 @@ test('nothing is read from a sitting too short to log', () => {
     null,
   );
 });
+
+test('the first seconds of a first sitting say nothing and strike nothing', () => {
+  for (const courses of [[MATH], [MATH, PHYS]]) {
+    const { before, after } = readings(courses, [], [], { courseId: 'math', date: THU, minutes: 14 / 60 }, THU);
+    const effect = readSittingEffect(before, after, courses, 'math', THU);
+    assert.deepEqual(effect.lines, []);
+    assert.ok(after.impressions.every((i) => i.struck === 0));
+  }
+});
+
+test('twenty minutes puts a course on the week, and every course has to have it', () => {
+  const at = (minutes: number) => {
+    // 60 minutes on each last week, so no tally lands inside this sitting.
+    const old = [logged('math', '2026-09-08', 60), logged('phys', '2026-09-08', 60)];
+    const { before, after } = readings(
+      [MATH, PHYS],
+      [...old, logged('phys', MON, 30)],
+      [],
+      { courseId: 'math', date: THU, minutes },
+      THU,
+    );
+    return readSittingEffect(before, after, [MATH, PHYS], 'math', THU).lines;
+  };
+  assert.deepEqual(at(19), []);
+  assert.ok(at(20).includes('MATH is on this week'));
+});

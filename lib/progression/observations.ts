@@ -6,7 +6,6 @@ import {
   hourLabel,
   roughMinutes,
   settled,
-  WEEKDAY_NAMES,
   windowLabel,
   type Habits,
 } from './habits';
@@ -14,12 +13,9 @@ import {
 /**
  * Notes in the margin.
  *
- * Each one is a sentence about how this reader studies, drawn from
- * ./habits.ts and stated only once there is enough behind it. They are the
- * app noticing things, which is what makes a notebook feel like it has been
- * written in rather than printed: "your sittings mostly land in the evening",
- * "MATH blocks run past the block more often than not", "this is usually
- * your hour".
+ * Each one is a sentence about how this reader studies one course, drawn
+ * from ./habits.ts and stated only once there is enough behind it: "MATH
+ * blocks run past the block more often than not".
  *
  * They are observations and never instructions. None of them says "you
  * should"; none of them counts what was missed. A note that is true today
@@ -36,7 +32,7 @@ export interface Observation {
   id: string;
   /** Lowercase, one clause, no verb of judgement. */
   text: string;
-  courseId: string | null;
+  courseId: string;
   /** How much evidence sits behind it. The margin prefers the heavier. */
   weight: number;
   /** True while the moment makes it current. */
@@ -48,7 +44,7 @@ export interface ObservationInput {
   courses: Course[];
   /** The moment the notes are read at, for the ones about the present. */
   now: Date;
-  /** Whether anything has been logged today; the hour's note yields to a day already begun. */
+  /** Whether anything has been logged today; "opens your day" is current until then. */
   loggedToday: boolean;
 }
 
@@ -56,82 +52,6 @@ export function readObservations({ habits, courses, now, loggedToday }: Observat
   const out: Observation[] = [];
   const code = (id: string) => courses.find((c) => c.id === id)?.code ?? 'this course';
   const hour = now.getHours();
-
-  if (habits.peak) {
-    const inWindow = [0, 1, 2].some((i) => (habits.peak!.start + i) % 24 === hour);
-    out.push({
-      id: 'peak',
-      text: `your sessions mostly land ${windowLabel(habits.peak.start)}`,
-      courseId: null,
-      weight: habits.days,
-      now: false,
-    });
-    if (inWindow && !loggedToday) {
-      out.push({
-        id: 'peak-now',
-        text: `this is usually your hour`,
-        courseId: null,
-        weight: habits.days * 2,
-        now: true,
-      });
-    }
-  }
-
-  if (habits.fullestDay !== null) {
-    const today = now.getDay() === habits.fullestDay;
-    out.push({
-      id: 'fullest-day',
-      text: `${WEEKDAY_NAMES[habits.fullestDay]}s carry the most of your week`,
-      courseId: null,
-      weight: habits.weeks * 3,
-      now: today,
-    });
-  }
-
-  if (settled(habits.sittings)) {
-    out.push({
-      id: 'sitting',
-      text: `a session of yours usually runs ${roughMinutes(habits.sittings.median)} minutes`,
-      courseId: null,
-      weight: habits.sittings.n,
-      now: false,
-    });
-  }
-
-  if (settled(habits.blocksPerSitting, HABIT_MIN_SITTINGS)) {
-    const blocks = Math.round(habits.blocksPerSitting.median);
-    if (blocks >= 2) {
-      out.push({
-        id: 'blocks',
-        text: `you usually stop after ${blocks} blocks`,
-        courseId: null,
-        weight: habits.blocksPerSitting.n,
-        now: false,
-      });
-    }
-  }
-
-  if (settled(habits.breaks.taken, HABIT_MIN_BLOCKS) && settled(habits.breaks.meant, HABIT_MIN_BLOCKS)) {
-    const meant = roughMinutes(habits.breaks.meant.median);
-    const taken = roughMinutes(habits.breaks.taken.median);
-    if (habits.breaks.taken.median >= habits.breaks.meant.median * 1.5) {
-      out.push({
-        id: 'breaks-over',
-        text: `a ${meant} minute break of yours usually runs to ${taken}`,
-        courseId: null,
-        weight: habits.breaks.taken.n,
-        now: false,
-      });
-    } else if (habits.breaks.taken.median <= habits.breaks.meant.median) {
-      out.push({
-        id: 'breaks-under',
-        text: `your breaks come in under what you set them to`,
-        courseId: null,
-        weight: habits.breaks.taken.n,
-        now: false,
-      });
-    }
-  }
 
   // The course that opens the day, when one clearly does.
   const opener = [...habits.byCourse.values()].sort((a, b) => b.openedDays - a.openedDays)[0];
@@ -227,11 +147,9 @@ function hourGap(a: number, b: number): number {
 export function pickMarginNote(
   observations: Observation[],
   seed: string,
-  courseId: string | null = null,
+  courseId: string,
 ): Observation | null {
-  const pool = courseId
-    ? observations.filter((o) => o.courseId === courseId)
-    : observations;
+  const pool = observations.filter((o) => o.courseId === courseId);
   if (pool.length === 0) return null;
   const current = pool.find((o) => o.now);
   if (current) return current;

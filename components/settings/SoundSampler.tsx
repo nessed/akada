@@ -14,7 +14,6 @@ export default function SoundSampler() {
         <button
           key={name}
           type="button"
-          data-sound="none"
           onClick={() => playSound(name, { force: true })}
           className="eyebrow rounded-[8px] px-2 py-1.5 text-ink-soft transition-colors hover:bg-bg-tint hover:text-ink"
         >

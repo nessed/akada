@@ -36,7 +36,6 @@ export default function TodaySketch() {
         <p className="m-0 mt-1 font-serif text-[34px] font-medium leading-[1.1] tracking-[-0.02em] text-ink sm:text-[42px]">
           Today
         </p>
-        <p className="m-0 font-hand text-[18px] text-muted sm:text-[20px]">this is usually your hour</p>
 
         <span className="eyebrow mt-6 block">Up next</span>
         <p className="m-0 mt-2.5 flex items-center gap-2.5">

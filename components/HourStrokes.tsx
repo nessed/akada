@@ -1,5 +1,7 @@
 'use client';
 
+import { hourCount } from '@/lib/utils';
+
 /**
  * Hours as strokes, not a percentage bar.
  *
@@ -52,7 +54,7 @@ export default function HourStrokes({
       className={`flex items-end gap-1.5 ${className}`}
       style={{ height }}
       role="img"
-      aria-label={label ?? `${hours.toFixed(1)} of ${goal} hours`}
+      aria-label={label ?? `${hours.toFixed(1)} of ${hourCount(goal)}`}
     >
       {Array.from({ length: total }, (_, i) => {
         // How much of this particular hour is filled. Everything below the
@@ -71,15 +73,13 @@ export default function HourStrokes({
               border: outlined ? '1px solid var(--line)' : undefined,
             }}
           >
-            {/* The fill is its own layer so it can rise into the stroke,
-                one hour after another, and keep rising while a clock runs. */}
+            {/* The fill is its own layer so it can rise while a clock runs. */}
             {filled > 0 && (
               <span
                 className="absolute inset-x-0 bottom-0 block stroke-fill"
                 style={{
                   height: `${filled * 100}%`,
                   background: color,
-                  animationDelay: `${i * 45}ms`,
                 }}
               />
             )}

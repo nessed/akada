@@ -604,8 +604,8 @@ test('the quiet states say why, and offer a course with one true line', () => {
   assert.equal(far.quiet?.course.id, 'math');
   assert.equal(far.quiet?.nextDue, d(30));
   const farCopy = quietCopy(far.quiet!, TODAY);
-  // The midterm on 17 Oct is not work, so the heading stays true beside it.
-  assert.equal(farCopy.heading, 'No work is due before 29 Oct.');
+  // The midterm on 17 Oct is on the list and in Coming, so the heading owns it.
+  assert.equal(farCopy.heading, 'Apart from exams, no work is due before 29 Oct.');
   assert.equal(plain(farCopy.line ?? []), 'MATH 101 is next, for Midterm I');
 
   const empty = readUpNext(emptyTerm());
@@ -667,7 +667,7 @@ test('the quiet headings stay true beside exam rows and work dated past three we
     sessions: [],
   });
   assert.equal(exam.quiet?.why, 'nothing-open');
-  assert.equal(quietCopy(exam.quiet!, TODAY).heading, 'No work is open on the list.');
+  assert.equal(quietCopy(exam.quiet!, TODAY).heading, 'Only an exam is open on the list.');
 
   // The one thing up set aside, with a paper due in a month still open: that
   // paper was never up, so it is not what was set aside.
