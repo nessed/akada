@@ -109,7 +109,7 @@ export function useMinuteClock(): number | null {
  * in between: the page and the rail pick up the new day without the page
  * re-rendering sixty times an hour to find out it has not come.
  */
-function useToday(): string {
+export function useToday(): string {
   return useSyncExternalStore(subscribeMinute, isoDate, isoDate);
 }
 

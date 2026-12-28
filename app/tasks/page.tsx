@@ -35,6 +35,7 @@ import { isOverdue, isPastExam } from '@/lib/derive';
 import { addDays, formatRelativeDate, isoDate, logicalDateOf, resolveTint } from '@/lib/utils';
 import { cleanTaskTitle } from '@/lib/planner-safety';
 import { useTimerState } from '@/lib/timer-context';
+import { useToday } from '@/lib/use-up-next';
 import {
   isSignedOut,
   useOnboardingComplete,
@@ -257,11 +258,11 @@ function TasksPageContent() {
     onboardingLoading || onboarded === false || coursesLoading || tasksLoading;
 
   /* Every filter reads off the same day boundaries, so they are worked out
-     once rather than three times with three chances to disagree. */
-  const bounds = useMemo(() => {
-    const today = isoDate();
-    return { today, weekEnd: addDays(today, 7) };
-  }, []);
+     once rather than three times with three chances to disagree. Worked out
+     again when the day turns, or a tab left open overnight kept yesterday as
+     today, and "To today" moved work to yesterday. */
+  const today = useToday();
+  const bounds = useMemo(() => ({ today, weekEnd: addDays(today, 7) }), [today]);
 
   const matchesFilter = useMemo(
     () => (t: Task, f: Filter) => {
