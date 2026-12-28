@@ -3269,9 +3269,8 @@ know how ECON 100 is marked yet." over two equal buttons. **Type it in**
 opens the scheme editor already holding the usual pieces (Quizzes,
 Assignments, Midterm, Final, Participation) with the weights blank, so it is
 thirty seconds with the outline open. **Ask Claude to read the outline**
-hands the outline to Claude. The primary button used to copy a prompt to the
-clipboard without a word of what it had done, with typing it in as an
-italic afterthought under it.
+opens the Claude sheet with the outline message every other button uses, so
+the deadlines come in with the grading; only the grading waits to be accepted.
 
 The editor ends with a serif italic **+ ignore the lowest scores…** for
 syllabi that drop the worst quizzes (`lib/grading-drop.ts`). It adds an
@@ -3656,8 +3655,16 @@ default and lives in Settings. Adding a new term's courses
 - **The step is in the URL** (`?step=`), so the browser's Back goes back one
   step, and what has been picked is kept on the device
   (`lib/setup-draft.ts`) until it is written, so a refresh loses nothing.
-- **Claude is introduced where it is first named**: an AI app, a free account
-  is enough, and nothing is missing without it.
+- **The last step, "Now, what's due", shows before it asks.**
+  `components/claude/OutlinePicture.tsx` draws one message going in and the
+  list filling up, with the reader's own first course code, its colour, and
+  dates in their own term, captioned as an example. Under it is one filled
+  button, **Let Claude fill it in**, with one line of Roman Urdu (`ur-Latn`)
+  saying the same thing, then what Claude costs: an AI app like ChatGPT, a free
+  account, a phone number for new people, and the set-up time. **Type them in
+  myself** is outlined below it and says what goes missing: quizzes made for
+  you need Claude. The set-up time is always `SETUP_TIME` in
+  `lib/claude-page.ts`, never a second number.
 
 **Waiting for the confirmation mail** (`/auth/check-email`) names the address,
 says who the mail may say it is from, sends it again, and lets someone who
@@ -3721,55 +3728,65 @@ to say with a copy beside each, and what happens to data, in claims the code
 backs. It never says "MCP", says "connector" only where Claude's own screens
 do, and names the free plan only to say it is enough.
 
-**The connecting steps are drawn once**, by `components/claude/ConnectSteps.tsx`,
-and `/claude`, `/docs` and the Ask Claude sheet all use it. The first step is a
-button, **Open Akada in Claude**, which lands on Claude's own form with Akada
-filled in, so nobody searches or pastes. The name and address sit under
-"Nothing filled in?", each a `CopyField`: a line of its own with a Copy button,
-never an address in the middle of a sentence. When Akada is listed in Claude's
-directory, `DIRECTORY_SLUG` in `lib/claude-page.ts` is the one thing to set:
-the button goes to the listing and the steps drop to two.
+**Letting Claude in is written for someone who has never heard "connector"**
+and is about to meet a warning. Its words are drawn once, by `ConnectBrief` in
+`components/claude/ConnectSteps.tsx`, used by the sheet, `/claude` and `/docs`.
+In this order, all of it before the button: the key sentence ("Claude can open
+your Akada. Akada can't open your Claude."), the warning Claude will show and
+the name and address to check, the buttons to press there, then three facts
+(what Claude can do, what stays private, how to undo it). The button says
+**Open Claude** and lands on Claude's own form with Akada filled in. What to do
+when it goes wrong, with the name and address as `CopyField`s, is `ConnectHelp`,
+closed until asked for. Only button names that can be supported are written:
+they are `CONNECT_PRESSES` in `lib/claude-page.ts`. When Akada is listed in
+Claude's directory, `DIRECTORY_SLUG` there is the one thing to set: the button
+goes to the listing, the warning goes, and the presses change.
 
- `/docs` stays the reference for every tool, and
+`/docs` stays the reference for every tool, and
 `/privacy#assistants` the policy; both belong to the connector's own work and
 are linked, never restated. Everything in the app that hands work to Claude
 goes through **one sheet** (`components/claude/ClaudeSheet.tsx`, opened with
 `useClaudeSheet().ask`, mounted once in the root layout): "Get them in with
-Claude" on Today and in setup, "Ask Claude to read the outline" on a course,
-"ask Claude" on a recall card and a course's Recall, "Questions before you
-read" on a task, and "have Claude write one" and "ask Claude for one" on the
-Study shelf. It used to be six behaviours: links to this page, toasts saying
-something was copied, a button that copied without a word. The sheet says
-what this one will do in one serif line ("Claude reads the ECON 100 outline
-and proposes how it is marked. Nothing counts until you accept it here."),
-shows the exact prompt it is about to copy in a scrollable serif block, has
-Copy beside Close. An account that has never let Claude in gets the
-connecting steps first and the prompt under them, with "already done" to skip
-them; one that has gets the prompt and a **How to connect** line. Which it is
-comes off the account (`lib/use-claude-connected.ts`, written by the consent
-page), and it means "has connected", since Claude never says when Akada is
-removed. The shared steps explain the separate Claude account before the outgoing
-link and distinguish linking from importing.
-When the configured connector still uses `akada.vercel.app`, the steps name it
-as Akada's original address before the outgoing link, so the service identity
-does not change without explanation. That note disappears when the configured
-endpoint moves; the UI does not change the endpoint or existing connections.
-After copying, the primary action
-becomes **Open Claude to paste**, with a **Copy again** line and an explicit
-"Message copied, not sent" status. Outline requests carry `reviewOutline`: they
-start with one outline and include return links to check Tasks and review course
-grading. These links are instructions, never an assertion that an import succeeded.
-A quiet **Claude cannot reach Akada?** disclosure keeps reconnect help available
-even for an account that connected before. The public guide explains that later LMS
-and class-chat announcements must be supplied separately. The prompts live
-beside what they are for (`lib/grading-prompt.ts`, `lib/recall/prompt.ts`,
-`lib/notes/prompt.ts`, and `lib/claude-asks.ts` for the outline, note and
-quiz asks). Settings has a Claude section for the same links.
+Claude" on Today, "Let Claude fill it in" in setup, "Ask Claude to read the
+outline" on a course, "Let Claude in" in Settings, "ask Claude" on a recall
+card and a course's Recall, "Questions before you read" on a task, and "have
+Claude write one" and "ask Claude for one" on the Study shelf. The sheet has two
+faces and shows one at a time, each with one filled button:
+
+- **Step 1 of 2, only once** ("Let Claude into your Akada"): the brief above,
+  with **Open Claude** pinned under it. There is no message and nothing to copy
+  here. At 390x844 the whole brief fits above the button; on a smaller phone it
+  scrolls and the button stays. Under the button, "It didn't work" opens the
+  help and "I've already done this" goes on.
+- **Step 2 of 2**: the message in a serif block, **Copy it and open Claude**, a
+  note to press Allow once, and what to do if Claude does not know Akada, with
+  the way back to step 1. An outline adds where to check the dates and accept
+  the grading. The status line says copied, never sent.
+
+An account that has let Claude in opens on step 2. One that does it while the
+sheet is open is moved there when the reader comes back. Which it is comes off
+the account (`lib/use-claude-connected.ts`, written by the permission page) and
+means "was let in on that date", since Claude never says when Akada is removed.
+Settings says so in those words, beside an **Open Claude** button.
+
+**A copied message is read by the student first**, so an outline message has no
+id and no tool name in it; Claude finds the course by its code. There is one
+(`outlinePrompt` in `lib/claude-asks.ts`), asking for the deadlines and the
+grading together, wherever an outline is involved. The others live beside what
+they are for (`lib/recall/prompt.ts`, `lib/notes/prompt.ts`).
+
+**The permission page** (`app/api/mcp/authorize`) is Akada's own, reached from
+Claude: what Claude will be able to do, what Akada will not see, how to take it
+back, and what to do after allowing it, then the password. It fits a 390x844
+phone with its button showing. The password is not focused on arrival, so the
+page is read from the top. It is served as plain HTML, so it has the cream
+paper only.
 
 **The landing page** is written for a LUMS student arriving from a group
 chat link on a phone. The hero says the outcome (every deadline this term on
-one page, filled in from the course outlines) and names the LUMS catalog,
-since that is the hook nobody else has.
+one page), then explains Claude in five words, "a free AI app like ChatGPT". A
+line under the buttons says LUMS courses are already listed and that a student
+at another university types theirs in.
 
 It is drawn in the app's own hand, because the page it replaced looked
 nothing like the app it was selling: boxed cards on a flat ground, and cream
@@ -3804,9 +3821,10 @@ rules rather than in panels:
   than coloured text, which would fail contrast on cream.
 - **What a to-do list doesn't do**: six rows on rules, two columns wide, each
   with a small drawing of the thing itself (48 pages over 2h 24m, a mono 80,
-  clear/hazy/gone, week squares, a tally gate, a fan). Each row links to its
+  clear/hazy/gone, week squares, a tally gate, a jellyfish). Each row links to its
   guide section. If a row's claim stops being true, change the row.
-- **The timer**: the real StudyFan standing on a rule, not boxed.
+- **The timer**: the real jellyfish of the deep (`StudyFan` with
+  `species="jelly"`) over a rule, not boxed. The sea is too heavy to load here.
 
 Highlighter (`.hl`) goes under "on one page" twice, top and bottom, and
 nowhere else. The page makes no claim it cannot back: it said "works

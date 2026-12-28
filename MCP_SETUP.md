@@ -546,10 +546,11 @@ the course page rather than reporting the grading as saved.
 
 #### Where the prompt comes from
 
-The student does not write the prompt. **Say how it is marked** on the course
-page copies one built from `lib/grading-prompt.ts` with that course's id and
-code filled in, and it instructs the model to ask for the outline and to parse
-nothing and call nothing until a file is actually attached. A model that
+The student does not write the prompt. **Ask Claude to read the outline**
+on the course page copies `outlinePrompt` from `lib/claude-asks.ts`, the same
+message every outline button uses. It names the course by its code, never an id
+or a tool, asks for the deadlines and the grading together, and tells the model
+to ask for the outline if it cannot see one. A model that
 starts from the course code alone produces a scheme that looks plausible and
 is invented, which is the failure this whole path is shaped to avoid.
 

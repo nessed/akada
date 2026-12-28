@@ -140,7 +140,9 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   `lib/ocean/sightings-early.ts`.
 - **Connecting to Claude** (the button, the steps, and the switch for when
   Akada is in Claude's directory) is `lib/claude-page.ts` and
-  `components/claude/ConnectSteps.tsx`; the listing's text is
+  `components/claude/ConnectSteps.tsx`; the sheet every Claude button opens is
+  `components/claude/ClaudeSheet.tsx`, the outline message `lib/claude-asks.ts`,
+  the permission page `app/api/mcp/authorize`; the listing's text is
   `docs/claude-directory.md`.
 - **Audio hooks** are `lib/use-*.ts` (`use-aquarium-sound`). Sounds are synthesised in Web Audio, not shipped as
   files, so they work on iOS and offline.

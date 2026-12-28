@@ -4,6 +4,7 @@ import LegalPage, { Section } from '@/components/LegalPage';
 import ConnectSteps from '@/components/claude/ConnectSteps';
 import { SITE_URL } from '@/lib/site-url';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { outlinePrompt } from '@/lib/claude-asks';
 import { GROUPS, PROMPTS } from './tools';
 
 export const metadata: Metadata = {
@@ -82,8 +83,7 @@ export default function DocsPage() {
       <Section id="try" title="Things to ask">
         <ul>
           <li>
-            &ldquo;Here&apos;s my outline for ECON 100. Put every assignment, reading and
-            exam into Akada with the right dates.&rdquo; (attach the PDF)
+            &ldquo;{outlinePrompt(['ECON 100'])}&rdquo; (attach the outline)
           </li>
           <li>&ldquo;What do I have due this week, and what should I start first?&rdquo;</li>
           <li>&ldquo;Log two hours on CS 200 from this afternoon.&rdquo;</li>
@@ -93,7 +93,7 @@ export default function DocsPage() {
           <li>&ldquo;Make a ten-question quiz from my notes on chapter 4 and send it to Akada.&rdquo;</li>
         </ul>
         <p>
-          A good first thing to say in any chat is &ldquo;brief me&rdquo;. Claude reads where
+          A good first thing to say in any chat is &ldquo;Brief me from Akada&rdquo;. Claude reads where
           you stand in one go, the same reading Today makes, and starts from there rather
           than asking you.
         </p>

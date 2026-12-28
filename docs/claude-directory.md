@@ -71,7 +71,7 @@ Claude sees only your own planner. Tools that delete are marked as such, so Clau
 ## After it is published
 
 1. Open the listing address and check it: `https://claude.ai/directory/connectors/akada`.
-2. Set `DIRECTORY_SLUG` in `lib/claude-page.ts` to `'akada'`. The button goes to the listing and the steps drop to two.
+2. Set `DIRECTORY_SLUG` in `lib/claude-page.ts` to `'akada'`. The button goes to the listing, the warning about Claude's own warning goes, and the buttons to press become `CONNECT_PRESSES`' shorter list. Press through it once and fix that list if Claude's names differ.
 3. Update the line in `README.md` that says Akada is added from a link.
 
 ## Worth settling first

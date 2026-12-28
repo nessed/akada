@@ -9,12 +9,24 @@ export const CLAUDE_PAGE = '/claude';
 
 export const CONNECTOR_NAME = 'Akada';
 export const CONNECTOR_URL = `${SITE_URL}/api/mcp`;
+/** The address as Claude's own form shows it, to check against. */
+export const CONNECTOR_HOST = new URL(CONNECTOR_URL).host;
+
+/** An empty chat, for a message that has just been copied. */
+export const CLAUDE_NEW_CHAT = 'https://claude.ai/new';
+
+/**
+ * How long all of setup takes. The landing page, setup, the guide and the
+ * Claude page each used to give their own figure (two minutes, five, ten).
+ * Reads on from "takes".
+ */
+export const SETUP_TIME = "about 5 minutes if you have Claude, 10 if you don't";
 
 /**
  * Akada's slug in Claude's connector directory, once it is listed there
  * (docs/claude-directory.md is the submission). Null until then. Setting it
- * is the whole switch: every "Open Akada in Claude" goes to the listing and
- * the steps drop to two.
+ * is the whole switch: every "Open Claude" goes to the listing, the warning
+ * goes from the connect sheet and the buttons to press get fewer.
  */
 export const DIRECTORY_SLUG = null as string | null;
 
@@ -31,3 +43,11 @@ export const ADD_TO_CLAUDE_URL = DIRECTORY_SLUG
       connectorName: CONNECTOR_NAME,
       connectorUrl: CONNECTOR_URL,
     })}`;
+
+/**
+ * What to press once Claude is open, in order, in the words on the buttons.
+ * The last two are on Akada's own page (app/api/mcp/authorize).
+ */
+export const CONNECT_PRESSES: string[] = DIRECTORY_SLUG
+  ? ['Connect to Claude', 'Your Akada password', 'Allow connection']
+  : ['Continue', 'Add', 'Connect', 'Your Akada password', 'Allow connection'];

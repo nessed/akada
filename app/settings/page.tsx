@@ -30,6 +30,9 @@ import { downloadSessionsCsv } from '@/lib/sessions-csv';
 import { usePreferences } from '@/lib/preferences';
 import { totalSeconds } from '@/lib/utils';
 import { useClaudeConnected } from '@/lib/use-claude-connected';
+import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
+import { outlinePrompt } from '@/lib/claude-asks';
+import { CLAUDE_NEW_CHAT } from '@/lib/claude-page';
 import { useTimerState } from '@/lib/timer-context';
 import {
   deleteAccountAndData,
@@ -68,7 +71,7 @@ const SECTIONS: { id: Section; label: string; standfirst: string }[] = [
   {
     id: 'timer',
     label: 'Timer',
-    standfirst: 'How a sitting runs: the break after a block, the pomodoro, the chime, and what grows while you work.',
+    standfirst: 'How a sitting runs: the break after a block, the pomodoro and the chime.',
   },
   {
     id: 'courses',
@@ -115,7 +118,8 @@ export default function SettingsPage() {
   const [dailyGoal, setDailyGoal] = useState(4);
   const [confirming, setConfirming] = useState<'reset' | 'signOut' | 'delete' | null>(null);
   const [email, setEmail] = useState('');
-  const claudeConnected = useClaudeConnected(section === 'claude');
+  const claudeSince = useClaudeConnected(section === 'claude');
+  const claude = useClaudeSheet();
   const timerRunning = Boolean(useTimerState().active);
 
   useEffect(() => {
@@ -456,18 +460,39 @@ export default function SettingsPage() {
 
             {section === 'claude' && (
               <SettingGroup label="Akada in Claude" first>
-                <p className="m-0 px-[18px] py-4 font-serif text-[14px] leading-[1.6] text-ink-soft">
-                  Connect Akada to Claude once and it can read your planner and write into
-                  it. Hand it a course outline and every deadline goes in, ask it what to
-                  start first, or have it quiz you on your recall.
-                </p>
-                {claudeConnected && (
-                  <p className="m-0 border-t border-line px-[18px] py-4 font-serif text-[14px] leading-[1.6] text-ink">
-                    You have connected Claude to this account. If you removed it there since,
-                    the steps connect it again.
+                <div className="border-b border-line-soft px-[18px] py-4">
+                  <p className="m-0 font-serif text-[14px] leading-[1.6] text-ink-soft">
+                    {claudeSince
+                      ? `You let Claude into Akada on ${new Date(claudeSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Akada can't tell if you removed it in Claude after that. To check, open Connectors in Claude and look for Akada.`
+                      : 'Claude is an AI app like ChatGPT. Let it into Akada once, and it can put a whole course outline in for you, tell you what to start first, or quiz you.'}
                   </p>
-                )}
-                <SettingRow label={claudeConnected ? 'The steps, and what to ask' : 'How to connect it, and what to ask'} href="/claude#setup" />
+                  {claudeSince ? (
+                    <a
+                      href={CLAUDE_NEW_CHAT}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3.5 inline-flex h-11 items-center rounded-[10px] bg-primary px-5 text-[13px] font-medium text-primary-contrast"
+                    >
+                      Open Claude
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        claude.ask({
+                          does: 'Claude reads a course outline and puts its deadlines into Akada.',
+                          prompt: outlinePrompt(courses.map((c) => c.code)),
+                          course: courses[0]?.code,
+                        })
+                      }
+                      className="mt-3.5 inline-flex h-11 items-center rounded-[10px] bg-primary px-5 text-[13px] font-medium text-primary-contrast"
+                    >
+                      Let Claude in
+                    </button>
+                  )}
+                </div>
+                <SettingRow label={claudeSince ? 'Let Claude in again, and what to ask' : 'How it works, and what to ask'} href="/claude#setup" />
                 <SettingRow label="Everything the connector can do" href="/docs" />
                 <SettingRow label="What happens to your data" href="/privacy#assistants" />
               </SettingGroup>

@@ -5,7 +5,7 @@ import type { Assessment, Course, DropRule, Task } from '@/lib/data';
 import { gradeStanding } from '@/lib/derive';
 import { updateCourseOptimistic } from '@/lib/data-hooks';
 import { useClaudeSheet } from '@/components/claude/ClaudeSheet';
-import { gradingPrompt } from '@/lib/grading-prompt';
+import { outlinePrompt } from '@/lib/claude-asks';
 import { useNotice } from '@/components/Notice';
 import { ButtonSpinner } from '@/components/LoadingIndicator';
 import ReorderList from '@/components/ReorderList';
@@ -166,11 +166,13 @@ export default function GradeStanding({
     }
   }
 
-  /** Hand the outline to Claude, through the one sheet every Claude button uses. */
+  /** The outline message every Claude button uses, so the deadlines come in
+      with the grading instead of the grading alone. */
   function askClaude() {
     claude.ask({
-      does: `Claude reads the ${course.code} outline and proposes how it is marked. Nothing counts until you accept it here.`,
-      prompt: gradingPrompt({ courseId: course.id, courseCode: course.code }),
+      does: `Claude reads the ${course.code} outline and puts in its deadlines and how it is graded. The grading waits here for you to accept it.`,
+      prompt: outlinePrompt([course.code]),
+      course: course.code,
     });
   }
 
@@ -542,7 +544,8 @@ export default function GradeStanding({
         </p>
         {/* Two equal ways in. Typing it opens the editor on the usual pieces
             with the weights blank, which is thirty seconds with the outline
-            open; the other hands the outline to Claude. */}
+            open; the other hands the outline to Claude, which puts the
+            deadlines in as well. */}
         <div className="mt-3.5 flex gap-2">
           <button
             type="button"
