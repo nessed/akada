@@ -137,15 +137,15 @@ four daylight tones, and also has four heading serifs, three densities and two
 accents.
 
 `/guide` walks through all of the above in plain words for someone who has
-never used a planner, opening on what to do in the first week, and is the
+never used a planner, starting with the first week, and is the
 link to send a friend before they sign up. `/claude` is the same for the
 Claude side, and the one to send a friend who already uses Claude.
 
-The landing page is written for a LUMS student arriving from a group chat on
-a phone, and drawn in the app's own hand: ruled paper, loose taped sheets,
-notes in the margin. Its Today is drawn in markup
-(`components/public/TodaySketch.tsx`) so it sits on whichever paper the
-reader has; when Today changes, change the sketch with it.
+The landing page is written for a student at any university arriving from a
+group chat on a phone. Its pictures are the real screens, taken by
+`scripts/landing-shots.mjs` into `public/landing/`; when Today or the timer
+changes how it looks, run the script again (`npm run dev -- -p 3300`, then
+`node scripts/landing-shots.mjs`).
 
 Semesters sit under all of it. One is active and everything writes into it;
 past terms are archived and readable, with their courses and sessions intact.

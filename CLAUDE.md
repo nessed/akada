@@ -144,6 +144,10 @@ Saves searching. If one of these moves, fix the line here in the same commit.
   trench's own sightings are `lib/ocean/sightings-hadal.ts`, and the first
   hours' (dolphins, a manta, a whale shark, a sperm whale, a vampire squid)
   `lib/ocean/sightings-early.ts`.
+- **The landing page's pictures** (the timer, Today, Coming) are the real
+  screens, taken by `scripts/landing-shots.mjs` into `public/landing/` and
+  shown by `components/public/AppShot.tsx`. Changing how those screens look
+  means running it again.
 - **Connecting to Claude** (the button, the steps, and the switch for when
   Akada is in Claude's directory) is `lib/claude-page.ts` and
   `components/claude/ConnectSteps.tsx`; the sheet every Claude button opens is

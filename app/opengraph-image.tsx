@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Akada: a free study planner for LUMS students';
+export const alt = 'Akada: a free study planner for university students';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -65,8 +65,8 @@ export default async function OpengraphImage() {
             Every deadline this semester, on one page.
           </div>
           <div style={{ fontSize: 26, lineHeight: 1.45, color: SOFT, marginTop: 26 }}>
-            A free study planner for LUMS students. Claude reads your course outline and adds the
-            deadlines.
+            A free study planner for university students. Claude reads your course outline and adds
+            the deadlines.
           </div>
         </div>
 

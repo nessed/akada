@@ -13,12 +13,12 @@ const [SAGE, ROSE] = PASTEL_PALETTE;
 export const metadata: Metadata = {
   title: 'Akada in Claude',
   description:
-    'Connect Akada to Claude once, hand it your course outlines, and every deadline goes into '
-    + 'your planner. What it can do, how to set it up, and what happens to your data.',
+    'Connect Akada to Claude one time. Then Claude reads your course outlines and adds every '
+    + 'deadline to your planner. How to set it up, and what happens to your data.',
   alternates: { canonical: '/claude' },
 };
 
-// The student-facing half of the connector. /docs is the reference (every
+// The student-facing half of the connector. /docs is the list (every
 // tool, what each one reads or deletes, Claude Code setup); this page is the
 // one to send a friend. It never says "MCP", and says "connector" because
 // Claude's own screens use the word. A free Claude account can add one custom
@@ -52,9 +52,9 @@ export default function ClaudePage() {
     >
       <ChatSketch />
 
-      <Section id="setup" title="Let Claude in" aside="you only do this once">
+      <Section id="setup" title="Let Claude in">
         <p>
-          This takes {SETUP_TIME}. It is easiest on a laptop. After that it works in Claude
+          You do this one time. It takes {SETUP_TIME}. It is easiest on a laptop. After that it works in Claude
           on your phone too.
         </p>
         <p>
@@ -81,37 +81,37 @@ export default function ClaudePage() {
         <p>
           <strong>Then check it.</strong>{' '}Come back to{' '}
           <Link className="hand-underline text-ink" href="/tasks">Tasks</Link>{' '}
-          and check the dates against your outline. On the course page, accept the grading. If a deadline changes in your LMS or
-          class chat later, tell Claude or edit it in Akada; those announcements are
-          not imported automatically.
+          and check the dates against your outline. On the course page, accept the grading. Akada
+          cannot see your LMS or class chat, so if a deadline changes later, tell Claude or change
+          it in Akada.
         </p>
         <p>
-          No Claude?{' '}
+          If you do not have Claude, see{' '}
           <a className="hand-underline text-ink" href="#without">
-            Here is what works without it
+            what works without it
           </a>
           .
         </p>
       </Section>
 
-      <Section id="ask" title="Things to say" aside="attach the PDF. one course at a time">
+      <Section id="ask" title="What to ask Claude">
         <p>
-          Talk to it the way you would to a friend who can see your planner. A few to
-          start with:
+          Write to Claude in normal words. Send one course outline at a time. You can copy
+          these:
         </p>
         <AskList asks={ASKS} />
         <p>
-          Inside Akada, any button that says <strong>ask Claude</strong> shows you a message made
-          for that one thing, copies it and opens Claude.
+          In Akada, press any <strong>Ask Claude</strong> button. It shows you a ready message,
+          copies it and opens Claude.
         </p>
         <p>
           Claude&apos;s <strong>+</strong> menu has a few more under Akada: plan my week,
-          what to study now, put an outline in, a recall round, exam prep, and logging a
-          sitting. The{' '}
+          what to study now, put an outline in, a quiz on what you finished, get ready for an
+          exam, and add a study session. Here is{' '}
           <Link className="hand-underline text-ink" href="/docs#prompts">
-            connector page
-          </Link>{' '}
-          says what each one does.
+            what each one does
+          </Link>
+          .
         </p>
       </Section>
 
@@ -123,7 +123,7 @@ export default function ClaudePage() {
             items={[
               'What Claude asks for, like \u201clist the tasks due this week\u201d',
               'The changes it sends, like \u201cadd these deadlines\u201d',
-              'The deadlines it found in an outline, not the file',
+              'The deadlines from your outline. The file stays in Claude',
             ]}
           />
           <GetsList
@@ -134,38 +134,28 @@ export default function ClaudePage() {
         </div>
         <ul>
           <li>
-            <strong>Akada only gets Claude&apos;s requests.</strong>{' '}When you ask
-            something, Claude asks Akada for what it needs (&ldquo;list the tasks due
-            this week&rdquo;) or sends a change (&ldquo;add these deadlines&rdquo;).
-            Akada never sees your chats, your other conversations or your Claude account.
-            If you attach an outline, Claude reads it; only the deadlines it finds reach
-            Akada.
+            <strong>Claude can see your planner.</strong>{' '}When you ask what is due, it reads
+            your tasks. What it reads becomes part of that chat, and Anthropic, who make Claude,
+            look after it the same way as the rest of your chats.
           </li>
           <li>
-            <strong>Claude sees your planner when it needs to.</strong>{' '}Ask what is
-            due and it reads your tasks. What it reads becomes part of that chat, which
-            is looked after by Anthropic under your Claude account&apos;s settings, the
-            same as anything else you tell Claude.
+            <strong>Claude cannot see your Akada password</strong>{' '}or any other
+            student&apos;s planner.
           </li>
           <li>
-            <strong>It is signed in as you.</strong>{' '}The database only lets it
-            touch your own planner. It never sees your password, and nothing in Akada
-            can reach anyone else&apos;s.
-          </li>
-          <li>
-            <strong>You stay in charge.</strong>{' '}In Claude&apos;s Connectors
-            settings you can make it ask before every change, or remove Akada:
-            open Akada there, press the three dots, then Remove. What it already wrote stays in your planner.
+            <strong>You can remove Akada from Claude at any time.</strong>{' '}In Claude, open
+            Connectors, then Akada, press the three dots, then Remove. What Claude already added
+            stays in your planner. You can also make Claude ask you before every change there.
           </li>
         </ul>
         <p>
-          The full detail is in the{' '}
+          Read more in the{' '}
           <Link className="hand-underline text-ink" href="/privacy#assistants">
             privacy policy
           </Link>
-          , and every single thing the connector can do is listed on the{' '}
+          , or see{' '}
           <Link className="hand-underline text-ink" href="/docs">
-            connector page
+            the full list of what Claude can do
           </Link>
           .
         </p>
@@ -174,8 +164,8 @@ export default function ClaudePage() {
       <Section id="without" title="Without Claude">
         <p>
           You can use Akada without a Claude account. Type your deadlines in on{' '}
-          <strong>Tasks</strong>, about a minute each, and Today, the timer, your grades, recall and
-          Stats all work from them. Two things do need Claude: quizzes made for you, and the list
+          <strong>Tasks</strong>, about a minute each, and Today, the timer, your grades, Recall and
+          Stats all work. Two things do need Claude: quizzes made for you, and the list
           of your weak points.{' '}
           <Link className="hand-underline text-ink" href="/guide">
             The guide
@@ -193,7 +183,7 @@ function GetsList({ color, label, items }: { color: string; label: string; items
     <div>
       <p className="!m-0 flex items-center gap-2">
         <span aria-hidden className="course-rule" style={{ ['--c' as string]: color }} />
-        <span className="eyebrow text-ink-soft">{label}</span>
+        <span className="eyebrow !font-sans text-ink-soft">{label}</span>
       </p>
       <ul className="!m-0 !mt-3 !pl-0 [&>li]:before:hidden">
         {items.map((item) => (

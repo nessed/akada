@@ -25,7 +25,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="What is stored">
-        <p>Only what the planner needs to be a planner:</p>
+        <p>Only what the planner needs to work:</p>
         <ul>
           <li>
             Your email address and password. The password is hashed by Supabase and is
@@ -97,10 +97,9 @@ export default function PrivacyPage() {
             <strong>What the assistant can see and do.</strong>{' '}Everything in your
             planner: courses, tasks, study sessions, marks, recall, notes and quizzes. It
             can add, change and delete them. It never sees your password or anyone
-            else&apos;s planner, and it cannot delete your account. The full list of what
-            it can do is on the{' '}
+            else&apos;s planner, and it cannot delete your account. Here is{' '}
             <Link className="hand-underline text-ink" href="/docs">
-              connector page
+              the full list of what Claude can do
             </Link>
             .
           </li>
