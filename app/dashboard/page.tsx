@@ -1231,10 +1231,12 @@ function DashboardPageContent() {
 function WeeksRunning() {
   const { progression } = useProgression();
   const run = progression?.runs.current ?? 0;
+  // A run of none, or of the first week, is not a run yet.
+  if (run < 2) return null;
   return (
     <span>
       <span className="font-mono text-[11px] not-italic tabular-nums text-ink">{run}</span>{' '}
-      {run === 1 ? 'week' : 'weeks'} in a row
+      weeks in a row
     </span>
   );
 }

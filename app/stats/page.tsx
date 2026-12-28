@@ -705,9 +705,11 @@ function ChaseCard({
 function WeeksRunning() {
   const { progression } = useProgression();
   const run = progression?.runs.current ?? 0;
+  // A run of none, or of the first week, is not a run yet.
+  if (run < 2) return null;
   return (
     <span>
-      <Figure>{run}</Figure> {run === 1 ? 'week' : 'weeks'} in a row
+      <Figure>{run}</Figure> weeks in a row
     </span>
   );
 }

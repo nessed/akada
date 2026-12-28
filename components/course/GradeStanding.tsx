@@ -436,7 +436,7 @@ export default function GradeStanding({
     return (
       <section>
         <div className="flex items-baseline justify-between">
-          <p className="eyebrow m-0">What was read off the outline</p>
+          <p className="eyebrow m-0">Grading from your outline</p>
           <span className="tnum font-mono text-[11px] text-muted">
             {round(
               gradeStanding({ assessments: pending.assessments, grading: { dropRules: pending.dropRules } })
@@ -447,7 +447,7 @@ export default function GradeStanding({
         </div>
 
         <p className="m-0 pt-2.5 text-[13px] leading-[1.5] text-muted">
-          Nothing is projected from this until you accept it.
+          Check these against your outline. They count after you accept.
           {pending.source && ` Read from ${pending.source}.`}
         </p>
 
@@ -688,7 +688,7 @@ export default function GradeStanding({
 function basisSentence(basis: 'absolute' | 'relative', code: string): string {
   return basis === 'relative'
     ? `${code} is graded on a curve.`
-    : `${code} is not graded on a curve. If that is wrong, tell Claude and it will send this again.`;
+    : `${code} is not graded on a curve. If that is wrong, tell Claude.`;
 }
 
 function dropSentence(rule: DropRule, rows: Assessment[]): string {

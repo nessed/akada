@@ -2258,7 +2258,7 @@ means grades only. The code keeps its old names (`MARK_SECONDS`,
 `NextMarkLine`, `course-mark`) because they are stored in impression logs;
 only the words a reader sees changed. Stats' milestone counts in
 **strokes**, not tallies, because its unit is not forty minutes. There is
-one run in the app and it is counted in weeks: Stats, Today and the Record all say "weeks in a row", and nothing counts days in a row.
+one run in the app and it is counted in weeks: Stats, Today and the Record all say "weeks in a row", and nothing counts days in a row. Today and Stats show the line from the second week on: a new student is never told "0 weeks in a row".
 
 The progression layer (`lib/progression`) is derived from logged sessions and
 tasks on every read and stores nothing. For a long time it read *only* logged
