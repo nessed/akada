@@ -14,19 +14,22 @@ Object.assign(globalThis, {
 });
 beforeEach(() => store.clear());
 
-const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 const paper = (patch: Partial<QuizDraft>): QuizDraft => ({ picks: [-1, -1], written: {}, unclear: [], ...patch });
 const back = (patch: Partial<QuizDraft>) => {
   saveQuizDraft('q', paper(patch));
   return loadQuizDraft('q', 2);
 };
 
-test('a timed quiz opened and left opens fresh after its time, not as a blank paper to hand in', () => {
-  assert.equal(back({ timerEndsAt: at(-5) }), null);
+test('answers come back as they were, and a paper with none is not kept', () => {
+  assert.equal(back({}), null);
+  assert.deepEqual(back({ picks: [1, -1] })?.picks, [1, -1]);
+  assert.deepEqual(back({ written: { 1: 'because' } })?.written, { 1: 'because' });
 });
 
-test('one with an answer in it, or with time left, comes back as it was', () => {
-  assert.deepEqual(back({ timerEndsAt: at(-5), picks: [1, -1] })?.picks, [1, -1]);
-  assert.deepEqual(back({ timerEndsAt: at(-5), written: { 1: 'because' } })?.written, { 1: 'because' });
-  assert.ok(back({ timerEndsAt: at(5) }));
+test('a paper kept while quizzes had a timer still opens with its answers', () => {
+  const old = { ...paper({ picks: [1, -1] }), timerEndsAt: '2026-09-01T10:00:00.000Z', timerPausedRemaining: 90 };
+  store.set('akada.quiz.draft.v1.q', JSON.stringify(old));
+  assert.deepEqual(loadQuizDraft('q', 2), paper({ picks: [1, -1] }));
+  store.set('akada.quiz.draft.v1.q', JSON.stringify({ ...old, picks: [-1, -1] }));
+  assert.equal(loadQuizDraft('q', 2), null);
 });

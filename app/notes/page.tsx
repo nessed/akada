@@ -17,13 +17,12 @@ import Shelf from '@/components/notes/Shelf';
 import QuizShelf from '@/components/notes/QuizShelf';
 import ConfirmSheet from '@/components/ConfirmSheet';
 import {
-  DOCS_KEY, READER_KEY, checksKey, dateLabel, downloadNote, dropDraft, keepDraft, loadChecks, loadNotes, noteToPutBack, readDraft,
+  DOCS_KEY, READER_KEY, checksKey, dateLabel, downloadNote, dropDraft, keepDraft, loadChecks, loadNotes, minutesFor, noteToPutBack, readDraft,
   readProgress, readSection, readStore, rememberReading, removeStore, sampleNote, scrollKey, titleFromMarkdown, unwrapFence, wordCount,
   writeStore, type CheckResult, type Note,
 } from '@/lib/notes/store';
 import { useCourses, useNotes, saveNote, deleteNoteOptimistic, deleteQuizOptimistic, setNoteChecksOptimistic, setNoteStudyOptimistic, addNoteReadOptimistic } from '@/lib/data-hooks';
 import type { NoteRead, NoteSource, StudyNote } from '@/lib/data';
-import { minutesForNote, readingPace } from '@/lib/notes/reads';
 import { useReadThrough } from '@/lib/notes/use-read-through';
 
 /* The reader, the editor and focus mode carry react-markdown, KaTeX and Prism
@@ -224,8 +223,7 @@ function NotesContent() {
   const words = useMemo(() => wordCount(markdown), [markdown]);
   const totalChecks = useMemo(() => countChecks(markdown), [markdown]);
   const hasOwnTitle = /^\s*#\s+/.test(markdown);
-  const pace = useMemo(() => readingPace(stored), [stored]);
-  const minutes = active ? minutesForNote(active, words, pace) : 1;
+  const minutes = minutesFor(words);
   const minutesLeft = Math.round(minutes * (1 - progress));
   const index = notes.findIndex((n) => n.id === openId);
   const nextNote = index >= 0 && notes.length > 1 ? notes[(index + 1) % notes.length] : undefined;
@@ -279,10 +277,10 @@ function NotesContent() {
     if (!active) return;
     const mins = Math.max(1, Math.round(read.seconds / 60));
     addNoteReadOptimistic(active.stored, read)
-      .then(() => say(`Read through in ${mins} min on the clock. Kept for your pace.`))
+      .then(() => say(`Read through in ${mins} min.`))
       .catch((cause) => say(cause instanceof Error && cause.message ? cause.message : 'That reading time was not saved.'));
   }, [active, say]);
-  const timing = useReadThrough({ note: active, words, progress, enabled: ready && mode === 'read' && !focusing && placedId === openId, onRead });
+  useReadThrough({ note: active, words, progress, enabled: ready && mode === 'read' && !focusing && placedId === openId, onRead });
 
   useEffect(() => {
     if (mode !== 'read' || focusing) return;
@@ -655,6 +653,15 @@ function NotesContent() {
     document.title = mode === 'edit' ? 'Writing - Akada' : active ? `${focusing ? 'Focus · ' : ''}${active.title} - Akada` : 'Study - Akada';
   }, [mode, active, focusing]);
 
+  const pickPen = (pen: 'trace' | 'highlight') => {
+    const on = reader.pen !== pen;
+    updateReader({ pen: on ? pen : 'off' });
+    // A finger scrolls the note and never draws, so a phone says what does.
+    if (on && document.documentElement.dataset.input === 'touch') {
+      say(pen === 'trace' ? 'Run a stylus along a line to light it up. A finger still scrolls.' : 'Run a stylus over words to mark them. A finger still scrolls.');
+    }
+  };
+
   /* ── Render ───────────────────────────────────────────────────────── */
   const showToc = mode === 'read' && !!active && (headings.length > 0 || totalChecks > 0);
   let body: React.ReactNode = null;
@@ -722,8 +729,7 @@ function NotesContent() {
                 </span>
               )}
               {active.source === 'mcp' ? 'From Claude' : 'Edited'} {dateLabel(active.updatedAt)} · {words.toLocaleString()} words ·{' '}
-              {active.reads.length ? (active.reads.length === 1 ? `read in ${minutes} min last time` : `usually ${minutes} min, from ${active.reads.length} reads`) : pace.personal ? `~${minutes} min at your pace` : `${minutes} min read`}
-              {timing && <span className="timing"> · timing this read</span>}
+              {minutes} min read
             </p>
             <div className="actions">
               <button type="button" className="btn btn-ghost" onClick={() => go(`n=${encodeURIComponent(active.id)}&edit=1`)} title="Edit (E)">
@@ -733,31 +739,38 @@ function NotesContent() {
                 <Icon name="focus" size={16} />Focus
               </button>
               <StudyThis note={active} courses={courses} onSay={say} />
-              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'trace'} onClick={() => updateReader({ pen: reader.pen === 'trace' ? 'off' : 'trace' })} aria-label="Trace with a pen" title="Trace: a pen run along the lines lights them as you read (T)">
+              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'trace'} onClick={() => pickPen('trace')} aria-label="Pen trace" title="Trace: a pen run along the lines lights them as you read (T)">
                 <Icon name="trace" size={16} />
+                <span className="tool-word">Pen trace</span>
               </button>
-              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'highlight'} onClick={() => updateReader({ pen: reader.pen === 'highlight' ? 'off' : 'highlight' })} aria-label="Highlighter" title="Highlighter: run the pen over words to mark them, tap a mark to take it off (H)">
+              <button type="button" className="btn btn-ghost btn-icon" aria-pressed={reader.pen === 'highlight'} onClick={() => pickPen('highlight')} aria-label="Pen mark" title="Highlighter: run the pen over words to mark them, tap a mark to take it off (H)">
                 <Icon name="highlight" size={16} />
+                <span className="tool-word">Pen mark</span>
               </button>
               {showToc && (
                 <button type="button" className="btn btn-ghost btn-icon toc-toggle" onClick={() => setContentsOpen(true)} aria-label="Contents" title="Contents">
                   <Icon name="contents" size={16} />
+                  <span className="tool-word">Contents</span>
                 </button>
               )}
               {sectionIds.length > 1 && (
-                <button type="button" className="btn btn-ghost btn-icon" onClick={foldAll} aria-label={allFolded ? 'Open every section' : 'Fold every section'} title={allFolded ? 'Open every section' : 'Fold every section'}>
+                <button type="button" className="btn btn-ghost btn-icon" onClick={foldAll} aria-label={allFolded ? 'Open all sections' : 'Close all sections'} title={allFolded ? 'Open all sections' : 'Close all sections'}>
                   <Icon name={allFolded ? 'unfold' : 'fold'} size={16} />
+                  <span className="tool-word">{allFolded ? 'Open all' : 'Close all'}</span>
                 </button>
               )}
-              <button type="button" className="btn btn-ghost btn-icon" onClick={copyMarkdown} aria-label="Copy markdown" title="Copy markdown">
+              <button type="button" className="btn btn-ghost btn-icon" onClick={copyMarkdown} aria-label="Copy the note" title="Copy the note">
                 <Icon name="copy" size={16} />
+                <span className="tool-word">Copy</span>
               </button>
-              <button type="button" className="btn btn-ghost btn-icon" onClick={() => downloadNote(active)} aria-label="Download .md" title="Download .md">
+              <button type="button" className="btn btn-ghost btn-icon" onClick={() => downloadNote(active)} aria-label="Download the note" title="Download the note">
                 <Icon name="download" size={16} />
+                <span className="tool-word">Download</span>
               </button>
               <div ref={readerRef} style={{ position: 'relative' }}>
-                <button type="button" className="btn btn-ghost btn-icon" onClick={() => setReaderOpen((o) => !o)} aria-expanded={readerOpen} aria-label="Text settings" title="Text settings">
-                  <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15 }}>Aa</span>
+                <button type="button" className="btn btn-ghost btn-icon" onClick={() => setReaderOpen((o) => !o)} aria-expanded={readerOpen} aria-label="Text size" title="Text size, column and course">
+                  <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15, lineHeight: '16px' }}>Aa</span>
+                  <span className="tool-word">Text size</span>
                 </button>
                 {readerOpen && (
                   <div className="popover" role="dialog" aria-label="Text settings">
@@ -794,6 +807,7 @@ function NotesContent() {
               </div>
               <button type="button" className="btn btn-ghost btn-icon" onClick={() => deleteNote(active.id)} aria-label="Delete note" title="Delete note">
                 <Icon name="trash" size={16} />
+                <span className="tool-word">Delete</span>
               </button>
             </div>
           </header>

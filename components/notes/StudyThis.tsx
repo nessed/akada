@@ -11,9 +11,8 @@ import type { Course, StudyNote, Task } from '@/lib/data';
  * The way from a note to the clock.
  *
  * A note is studied under a task: one already on the course's list, or a
- * reading made from the note on the spot. Linking is what lets a read from
- * the top be timed on that task's clock and kept, so "Just time it" is there
- * for a sitting that is not about this note, and says nothing is linked.
+ * reading made from the note on the spot. "Just time it" is
+ * there for a sitting that is not about this note, and says nothing is linked.
  */
 export default function StudyThis({
   note,
@@ -149,7 +148,6 @@ export default function StudyThis({
                 <span className="eyebrow" style={{ color: 'var(--ink-soft)' }}>{linkedCourse.code}</span>
                 <span className="study-task-title">{linked.title}</span>
               </p>
-              <p className="set-note">Read it from the start with the timer on to save your reading time.</p>
               <div className="study-actions">
                 <button type="button" className="btn btn-primary" disabled={running} onClick={() => startOn(linked, linkedCourse)}>
                   <Icon name="play" size={12} />{running ? 'Timer on' : 'Start'}
