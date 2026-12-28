@@ -107,12 +107,11 @@ export default function TermWeeks({
                 <span className="block h-[6px] w-full max-w-[26px] rounded-t-[3px] border border-b-0 border-dashed border-line" />
               ) : (
                 <span
-                  className={`bar-grow flex w-full max-w-[26px] flex-col-reverse overflow-hidden rounded-t-[3px] transition-opacity ${
+                  className={`flex w-full max-w-[26px] flex-col-reverse overflow-hidden rounded-t-[3px] transition-opacity ${
                     selected ? '' : 'opacity-80 group-hover:opacity-100'
                   }`}
                   style={{
                     height: Math.max(w.seconds > 0 ? 3 : 1, px(w.seconds)),
-                    animationDelay: `${120 + i * 40}ms`,
                     background: w.seconds > 0 ? undefined : 'var(--line)',
                     outline: selected ? '1.5px solid var(--ink)' : undefined,
                     outlineOffset: selected ? 2 : undefined,
@@ -279,7 +278,7 @@ function WeekOpen({
                 </span>
                 <span className="relative block h-[10px] flex-1">
                   <span
-                    className="rule-draw absolute left-0 top-[3.5px] block h-[3px] rounded-full"
+                    className="absolute left-0 top-[3.5px] block h-[3px] rounded-full"
                     style={{ width: `${(seconds / scale) * 100}%`, background: course.color }}
                   />
                   {goal > 0 && (

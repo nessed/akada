@@ -9,8 +9,7 @@ import HandNote from '@/components/notebook/HandNote';
  * The next round number in the term's hours, counted out as tally marks
  * rather than filled in as a bar. The stretch from the last line crossed to
  * the next is never more than twenty five marks, so a long stretch has each
- * mark stand for more than an hour, and the margin says how much. The marks
- * already earned draw themselves in when the page opens.
+ * mark stand for more than an hour, and the margin says how much.
  */
 export default function NextMilestone({
   milestone,
@@ -49,10 +48,7 @@ export default function NextMilestone({
         <TallyMarks
           inked={inked}
           total={marks}
-          fresh={inked}
           size={26}
-          stagger={Math.max(40, Math.min(110, 1400 / Math.max(1, inked)))}
-          delay={300}
           color={accent}
         />
       </div>

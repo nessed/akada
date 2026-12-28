@@ -3348,18 +3348,17 @@ export is in Settings › Account, where a spreadsheet is looked for, and the ma
 carries the hours alone. Everything below is read off the logged sessions on
 every render (`lib/stats-reading.ts`) and nothing is stored.
 
-- **The masthead figure rolls up** to the term's hours when the page opens
-  (`useCountUp`), and under it a line of Caveat sets the hours beside
-  something anybody can picture: "that's 5 runs of the extended lord of the
-  rings". Only comparisons that land between one and a few dozen are
-  offered, and the pick turns over with the date.
-- **The chase row**, three cards dealt onto the page one after the other
-  (`.deal-in`), under the ledger line:
-  - **You vs another week** (`PaceRace`). Both weeks as running totals on
+- **The page is simply there.** Nothing on it counts up, grows, inks in or
+  pulses when it opens or when the stretch or the course is changed. It used
+  to run over four hundred animations on every visit.
+- **Before the first session** the page is its title and "Nothing logged
+  yet.", with no 0.0, no race and no milestone.
+- **Three cards** under the ledger line:
+  - **This week and another week** (`PaceRace`). Both weeks as running totals on
     one ruled plot, the other week pencilled in whole, this week inked over
     it up to today. Where the two stand today is joined by a short dashed
     stroke, so ahead or behind is a distance before it is a figure. The
-    headline is the gap ("29m behind", "1h 10m ahead", "neck and neck") and
+    headline is the gap ("29m behind", "1h 10m ahead", "level") and
     the line under it is what closes it. The other week is **last week**
     unless the serif line over the headline ("against last week · usual ·
     best", the picked one on the highlighter) says otherwise: **usual** is
@@ -3369,15 +3368,14 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
     week alone was the harshest bar after a good week and no bar at all
     after a quiet one. The card's title follows the pick.
   - **Next milestone** (`NextMilestone`). The next round number in the
-    term's hours, as a figure ("10 hours"), counted out as `TallyMarks` from the last line crossed. Never more than
-    twenty five strokes, so a long stretch has each stroke stand for more than
+    term's hours, as a figure ("10 hours"), counted out as `TallyMarks` from the last
+    line crossed. Never more than twenty five strokes, so a long stretch has each stroke stand for more than
     an hour and the margin says how much. Not a bar.
   - **Your day, as a clock** (`StudyClock`). Midnight at the top, one stroke
     per hour as long as the time that has landed in it, the usual three hours
-    inked and the rest pencil, a `warn` hand pointing at now. Under it the
-    kind of studier those strokes make ("an evening regular", in the serif
-    italic) with one more thing in Caveat ("and a weekend warrior", only once
-    three weeks are in). Under the clock, "from 12 timed sessions": **only a
+    inked and the rest pencil, a `warn` hand pointing at now. Under it
+    those three hours in words, "Most of your hours land in the evening."
+    Under the clock, "from 12 timed sessions": **only a
     session the timer watched is put on the clock**, since it is the only kind
     that knows when it happened. One logged after the fact used to be placed
     half its length before it was saved, and people log at night, so every
@@ -3386,14 +3384,12 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
     the time in three hours, and says how many timed sessions are left until
     it does.
 - **Records to beat** (`PersonalBests`), at the head of the aside: longest
-  session, biggest day, best week, longest run, each with a dotted leader to
-  the figure and, under it, the one in progress that could take it ("this
-  week so far 3h 42m · 7h 13m to beat it"). A record set inside the last week
-  gets a `warn` stamp that comes down on the page (`.stamp-down`), the one
-  moment on Stats allowed to be loud. **Nothing is a record before two weeks
-  and ten sessions** (`RECORDS_MIN_*`): in the first week every card was a
-  new best every day. Until then the figures stand as they are under one
-  line, "your first weeks set the marks", with no chase line and no stamp. A
+  session, biggest day and best week, each with a dotted leader to the figure
+  and, under it, the one in progress that could take it ("this week so far 3h
+  42m · 7h 13m to beat it"). There is no row for days in a row and no "new
+  best" stamp: Akada counts no daily streak. **Nothing is a record before two
+  weeks and ten sessions** (`RECORDS_MIN_*`). Until then the figures stand as
+  they are under one line, "your first weeks set the marks". A
   session closed for the reader (`recovery`) never sets one.
 - **The lens.** Under the ledger line, a serif line "Reading · Every course
   · CS 101 · …", the picked one on the course's highlighter. It is read
@@ -3472,13 +3468,6 @@ every render (`lib/stats-reading.ts`) and nothing is stored.
   "finished", "skipped"). More than three tasks added on one day fold into
   one line, "14 tasks added", since an outline read in by Claude adds forty
   at once and buried the day's study under them.
-- **The charts arrive.** The heatmap inks in a week at a time from the
-  oldest (`.heat-in`) and rings today; the bars fill up from the rule
-  (`.bar-grow`); the rules draw (`.rule-draw`); the figures in Side by side
-  are dealt in (`.deal-in`).
-
-All of it fills backwards only and holds no transform once landed, and
-reduced motion drops the delays with the durations.
 
 ### The Record: the term as a ledger
 
@@ -3843,7 +3832,6 @@ Movement in the app is soft and deliberate:
 - **Presses** on the timer's buttons give a `0.97` scale on `:active`. Small enough to feel, never enough to read as a bounce.
 - **Up next arriving.** The body is keyed on the candidate, so whenever it changes (Done, Not now, an Or row put up next, or the record moving) the new one settles in and its course rule draws left to right (`.rule-draw`, `0.5s`). Done, Not now and a tapped Or row first let the old one go with `.lift-away`, a `0.22s` fade and 6px lift, so the next comes up into a space instead of replacing it in the same frame. Each Or row settles in as it arrives, and so do the "set aside today" note, the timer line and the Session figure when its minutes change. The minute moves nothing else, and none of it has keyframes of its own.
 - **Up next is live.** While a timer runs on the pick, **Session** becomes **On the clock**: a dot in the course colour pulsing on `tick` beside the figure, which counts up with the sitting, and Not now steps aside. While any timer runs, Start is **Back to the timer**.
-- **Stats arriving.** Cards dealt in (`.deal-in`, `0.55s`, a 12px rise off a `-1.2deg` tilt), the heatmap inking in (`.heat-in`), bars filling from the rule (`.bar-grow`), lines drawn with a pen (`.ink-draw`, any path with `pathLength=1`), dots popping on (`.pop-in`), and a record stamped down (`.stamp-down`). See "Stats: the chase".
 - **Every screen arrives.** `PageShell` sets `.page-in` on the content column: a `0.34s` 6px rise and fade on the app's curve, so moving between tabs no longer cuts in whole while Stats and the timer each had an entrance of their own. The rail, the bar and the dock hold still around it. Backwards fill only, so `main` carries no transform once it has landed and a sheet inside it is still placed against the viewport.
 - **Sheets leave the way they came.** Every bottom sheet used to slide up and then vanish in a frame. `useLeaving` (and `<Leaving>` for a sheet written inline as `{value && ...}`) holds the last value on screen for `220ms` while `.sheet-leaving` fades the scrim and drops the panel 32px. The panel must be the wrapper's last child. A value that comes back mid-exit cancels it.
 - **A tick is written in.** Ticking a task on a row fills the box with a small press (`.check-press`) and writes the `HandCheck` in a beat later (`drawn`, `.check-draw`), and the row fades to its done opacity over `300ms`. The toggle itself lands `420ms` after the tap, because Today's lists drop finished work and took the row away in the same frame it was ticked, so the check was never seen. Leaving the screen in that moment still saves it. A task that loads already done is drawn done, with no animation.

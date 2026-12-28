@@ -115,8 +115,8 @@ export default function SpanFigures({
 
   return (
     <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
-      {cells.map((cell, i) => (
-        <div key={cell.key} className="deal-in min-w-0" style={{ animationDelay: `${i * 50}ms` }}>
+      {cells.map((cell) => (
+        <div key={cell.key} className="min-w-0">
           <dt className="eyebrow">{cell.label}</dt>
           <dd className="m-0 mt-1.5">
             <span className="font-mono text-[24px] font-medium leading-none tracking-[-0.03em] tabular-nums text-ink">

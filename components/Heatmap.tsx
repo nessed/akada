@@ -120,11 +120,7 @@ export default function Heatmap({ sessions, accent, weeks = 13, hideWeekends }: 
                     type="button"
                     aria-label={`${cell.iso} · ${formatHM(cell.sec)}`}
                     onClick={() => setReading({ iso: cell.iso, sec: cell.sec })}
-                    // The page inks in a week at a time, oldest first, so the
-                    // term reads as having been written rather than printed.
-                    className="heat-in"
                     style={{
-                      animationDelay: `${w * 45 + d * 14}ms`,
                       outline: isToday || picked ? '1.5px solid var(--ink)' : undefined,
                       outlineOffset: isToday || picked ? 1.5 : undefined,
                       width: CELL,

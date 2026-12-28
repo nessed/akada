@@ -90,8 +90,8 @@ export default function RunPanel({ runs, shape }: { runs: RunReading; shape: Wee
             <span className="w-4 shrink-0" />
           </div>
           <div className="flex flex-col gap-1">
-            {recent.map((week, i) => (
-              <WeekRow key={week.start} week={week} delay={i * 40} />
+            {recent.map((week) => (
+              <WeekRow key={week.start} week={week} />
             ))}
           </div>
 
@@ -135,7 +135,7 @@ function Legend({ swatch, label }: { swatch: React.CSSProperties; label: string 
   );
 }
 
-function WeekRow({ week, delay }: { week: RunWeek; delay: number }) {
+function WeekRow({ week }: { week: RunWeek }) {
   const label = new Date(week.start + 'T12:00:00').toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
@@ -158,7 +158,7 @@ function WeekRow({ week, delay }: { week: RunWeek; delay: number }) {
           week.inProgress ? 'outline outline-1 outline-offset-2 outline-line-strong' : ''
         }`}
       >
-        {week.days.map((day, i) => (
+        {week.days.map((day) => (
           <span
             key={day.iso}
             title={`${new Date(day.iso + 'T12:00:00').toLocaleDateString(undefined, {
@@ -166,18 +166,17 @@ function WeekRow({ week, delay }: { week: RunWeek; delay: number }) {
               day: 'numeric',
               month: 'short',
             })} · ${day.state === 'qualified' ? 'studied' : day.state === 'margin' ? 'margin day' : day.state}`}
-            className="heat-in h-[18px] flex-1 rounded-[3px]"
-            style={{
-              animationDelay: `${delay + i * 18}ms`,
-              ...(day.state === 'qualified'
+            className="h-[18px] flex-1 rounded-[3px]"
+            style={
+              day.state === 'qualified'
                 ? { background: 'var(--ink)' }
                 : day.state === 'margin'
                   ? // Hollow. Covered, never claimed as studied.
                     { border: '1.3px solid var(--line-strong)' }
                   : day.state === 'future'
                     ? { border: '1px dashed var(--line)' }
-                    : { background: 'var(--bg-tint)' }),
-            }}
+                    : { background: 'var(--bg-tint)' }
+            }
           />
         ))}
       </div>

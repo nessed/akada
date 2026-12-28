@@ -25,11 +25,9 @@ import { usePreferences } from '@/lib/preferences';
 import { clampSessionSeconds, isLoggableDuration, scoreFace } from '@/lib/session-safety';
 import { readHabits } from '@/lib/progression';
 import {
-  hoursLookLike,
   paceChoices,
   readMilestone,
   readPace,
-  readPersona,
   readRecords,
   type PaceAgainst,
 } from '@/lib/stats-reading';
@@ -55,8 +53,6 @@ import PaceRace from '@/components/stats/PaceRace';
 import PersonalBests from '@/components/stats/PersonalBests';
 import NextMilestone from '@/components/stats/NextMilestone';
 import StudyClock from '@/components/stats/StudyClock';
-import { useCountUp } from '@/components/stats/useCountUp';
-import HandNote from '@/components/notebook/HandNote';
 import HandCheck from '@/components/notebook/HandCheck';
 import Stamp from '@/components/notebook/Stamp';
 import {
@@ -296,8 +292,6 @@ export default function StatsPage() {
     () => readHabits(courses, lensSessions, lensTasks),
     [courses, lensSessions, lensTasks],
   );
-  const persona = readPersona(habits);
-  const lookLike = hoursLookLike(totalSec, today);
 
   /* The side-by-side block: a stretch of the term set beside the one before,
      from every side the log can be read from. */
@@ -396,24 +390,20 @@ export default function StatsPage() {
           </h1>
         </div>
 
+        {sessions.length > 0 && (
         <div className="shrink-0 md:text-right">
           <span className="font-mono text-[44px] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-ink md:text-[56px]">
-            <RollingHours hours={loading ? 0 : totalSec / 3600} />
+            <TermHours hours={totalSec / 3600} />
           </span>
           <p className="m-0 mt-1 text-[12px] text-muted">hours logged</p>
-          {lookLike && (
-            <HandNote
-              className="animate-settle mt-1.5"
-              style={{ animationDelay: '1.4s' }}
-              size={18}
-              rotate={-2.5}
-            >
-              {lookLike}
-            </HandNote>
-          )}
         </div>
+        )}
       </header>
 
+      {sessions.length === 0 ? (
+        <EmptyState text="Nothing logged yet." />
+      ) : (
+        <>
       {/* The term so far, as a line in a ledger under a newspaper rule. */}
       <div
         className="mb-[var(--density-gap)] py-3.5"
@@ -436,10 +426,6 @@ export default function StatsPage() {
           )}
         </p>
       </div>
-
-      {sessions.length === 0 && (
-        <EmptyState text="Your history will map itself here..." />
-      )}
 
       {/* The lens. One course, or all of them, read through everything
           under it: the race, the records, the side by side, the weeks, the
@@ -464,9 +450,9 @@ export default function StatsPage() {
       )}
 
       {/* The chase: another week, the next round number, and the hours of
-          the day it all lands in. Dealt onto the desk one after another. */}
+          the day it all lands in. */}
       <div className="mb-[var(--density-gap)] grid gap-[var(--density-gap)] md:grid-cols-2 xl:grid-cols-3">
-        <ChaseCard title={`You vs ${pace.name}`} delay={0}>
+        <ChaseCard title={`This week and ${pace.name}`}>
           <PaceRace
             pace={pace}
             accent={filter === 'all' ? undefined : accent}
@@ -474,18 +460,17 @@ export default function StatsPage() {
             onAgainst={setAgainst}
           />
         </ChaseCard>
-        <ChaseCard title={lensName ? `Next milestone · ${lensName}` : 'Next milestone'} delay={120}>
+        <ChaseCard title={lensName ? `Next milestone · ${lensName}` : 'Next milestone'}>
           <NextMilestone milestone={milestone} totalSeconds={lensSec} />
         </ChaseCard>
-        <ChaseCard title="Your day, as a clock" delay={240} className="md:col-span-2 xl:col-span-1">
-          <StudyClock habits={habits} persona={persona} />
+        <ChaseCard title="Your day, as a clock" className="md:col-span-2 xl:col-span-1">
+          <StudyClock habits={habits} />
         </ChaseCard>
       </div>
 
       {/* Side by side. A stretch of the term, from every side the log can
           be read from, each figure set beside the same one for the stretch
           before. The race above is one line of this; this is the rest. */}
-      {sessions.length > 0 && (
         <section className="mb-[var(--density-gap)]" aria-labelledby="side-by-side">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-1">
             <div>
@@ -545,13 +530,11 @@ export default function StatsPage() {
             </div>
           </div>
         </section>
-      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="settle-in min-w-0">
       {/* The term, a week at a time. It replaced a chart of the last seven
           days that said less than Today's own week does. */}
-      {sessions.length > 0 && (
       <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="m-0 font-serif font-medium text-[20px]">Week by week</h2>
@@ -559,7 +542,6 @@ export default function StatsPage() {
         </div>
         <TermWeeks key={filter} weeks={termWeeks} courses={lensCourses} goalSeconds={goalSeconds} />
       </section>
-      )}
 
       {/* Heatmap */}
       <section className="deckle mb-[var(--density-gap)] border border-line bg-paper py-5 px-[var(--density-gutter)]">
@@ -592,7 +574,6 @@ export default function StatsPage() {
       {/* Progression lives on the Record tab. A second, differently worded
           copy here was two readings of the same sessions with two chances to
           disagree about what had happened. */}
-      {sessions.length > 0 && (
         <Link
           href="/stamps"
           className="mt-[var(--density-gap)] block rounded-[14px] border border-dashed border-line-strong px-5 py-4 no-underline transition-colors hover:bg-paper-2"
@@ -602,7 +583,6 @@ export default function StatsPage() {
             The run in weeks, the term week by week, your course pages and the impressions &rarr;
           </p>
         </Link>
-      )}
 
         </aside>
       </div>
@@ -614,7 +594,7 @@ export default function StatsPage() {
         {journal.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-line px-4 py-9 text-center">
             <p className="m-0 font-serif text-[14px] italic text-muted-soft">
-              The first session you log opens this page.
+              Nothing logged yet.
             </p>
           </div>
         ) : (
@@ -658,23 +638,23 @@ export default function StatsPage() {
           ))
         )}
       </section>
+        </>
+      )}
 
-      {/* Editorial footer, closes the issue */}
       {semester?.endDate && (
         <p
           className="mt-8 text-center text-[12px] text-muted-soft font-serif italic pt-4"
           style={{ borderTop: '1px solid var(--line)' }}
         >
-          End of issue ·{' '}
           {phase === 'after'
-            ? 'the term is over'
+            ? 'The term is over'
             : phase === 'before'
-              ? 'the term has not begun'
+              ? 'The term has not begun'
               : progress
                 ? progress.daysLeft === 0
-                  ? 'the last day of the term'
+                  ? 'The last day of the term'
                   : `${progress.daysLeft} ${progress.daysLeft === 1 ? 'day remains' : 'days remain'} in the term`
-                : 'the term has no start date'}
+                : 'The term has no start date'}
           .
         </p>
       )}
@@ -722,22 +702,19 @@ export default function StatsPage() {
   );
 }
 
-/** A card in the chase row, dealt onto the page a beat after the one before. */
+/** A card in the row under the masthead. */
 function ChaseCard({
   title,
-  delay,
   className = '',
   children,
 }: {
   title: string;
-  delay: number;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <section
-      className={`deal-in deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5 ${className}`}
-      style={{ animationDelay: `${delay}ms` }}
+      className={`deckle min-w-0 border border-line bg-paper px-[var(--density-gutter)] py-5 ${className}`}
     >
       <h2 className="eyebrow m-0 mb-3">{title}</h2>
       {children}
@@ -779,19 +756,13 @@ function EmptyState({ text }: { text: string }) {
   );
 }
 
-/**
- * The masthead figure, which rolls up to the term's hours rather than being
- * printed there. Held at a tenth, the way it is written. Its own component
- * so the count-up re-renders this figure each frame, not the whole page.
- */
-function RollingHours({ hours }: { hours: number }) {
-  const rolling = useCountUp(hours, 1400, 150);
-  const whole = Math.floor(rolling);
-  const decimal = `.${Math.min(9, Math.floor((rolling - whole) * 10))}`;
+/** The masthead figure, held at a tenth. */
+function TermHours({ hours }: { hours: number }) {
+  const whole = Math.floor(hours);
   return (
     <>
       {whole}
-      <span className="text-muted-soft">{decimal}</span>
+      <span className="text-muted-soft">{`.${Math.floor((hours - whole) * 10)}`}</span>
     </>
   );
 }

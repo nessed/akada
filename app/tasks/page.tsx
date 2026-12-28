@@ -1909,13 +1909,10 @@ function TasksPageFallback() {
 }
 
 function EmptyState({ title }: { title: string }) {
-  const prompt = title.includes('courses') 
-    ? 'The page is blank. Add a course to begin...' 
-    : 'The page is blank. Jot down what\'s next...';
   return (
     <div className="py-16 text-center">
       <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        {prompt}
+        {title}.
       </p>
     </div>
   );

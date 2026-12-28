@@ -70,7 +70,7 @@ export default function WeekLedger({ weeks, courses }: { weeks: LedgerWeek[]; co
       </div>
 
       <ul className="m-0 list-none p-0">
-        {shown.map((week, i) => (
+        {shown.map((week) => (
           <Row
             key={week.start}
             week={week}
@@ -78,7 +78,6 @@ export default function WeekLedger({ weeks, courses }: { weeks: LedgerWeek[]; co
             byId={byId}
             open={open === week.start}
             onToggle={() => setOpen(open === week.start ? null : week.start)}
-            delay={i * 40}
           />
         ))}
       </ul>
@@ -102,14 +101,12 @@ function Row({
   byId,
   open,
   onToggle,
-  delay,
 }: {
   week: LedgerWeek;
   best: LedgerWeek | null;
   byId: Map<string, Course>;
   open: boolean;
   onToggle: () => void;
-  delay: number;
 }) {
   const date = new Date(week.start + 'T12:00:00').toLocaleDateString(undefined, {
     day: 'numeric',
@@ -139,20 +136,19 @@ function Row({
 
         {/* The days, as the run draws them. */}
         <span className="order-4 col-span-3 flex gap-[3px] md:order-none md:col-span-1" aria-hidden>
-          {week.run.days.map((day, i) => (
+          {week.run.days.map((day) => (
             <span
               key={day.iso}
-              className="heat-in block h-[7px] flex-1 rounded-[2px] md:h-[12px] md:w-[13px] md:flex-none"
-              style={{
-                animationDelay: `${delay + i * 14}ms`,
-                ...(day.state === 'qualified'
+              className="block h-[7px] flex-1 rounded-[2px] md:h-[12px] md:w-[13px] md:flex-none"
+              style={
+                day.state === 'qualified'
                   ? { background: 'var(--ink)' }
                   : day.state === 'margin'
                     ? { border: '1.3px solid var(--line-strong)' }
                     : day.state === 'future'
                       ? { border: '1px dashed var(--line)' }
-                      : { background: 'var(--bg-tint)' }),
-              }}
+                      : { background: 'var(--bg-tint)' }
+              }
             />
           ))}
         </span>
@@ -173,8 +169,8 @@ function Row({
           </span>
           <span aria-hidden className="mt-1 hidden h-[2px] w-full rounded-full bg-line-soft md:block">
             <span
-              className="rule-draw block h-full rounded-full bg-ink-soft"
-              style={{ width: `${width}%`, animationDelay: `${0.2 + delay / 1000}s` }}
+              className="block h-full rounded-full bg-ink-soft"
+              style={{ width: `${width}%` }}
             />
           </span>
         </span>

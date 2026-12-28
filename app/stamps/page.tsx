@@ -396,7 +396,7 @@ function SinceLastLooked({
 
   return (
     <section
-      className="deal-in deckle relative mb-[var(--density-gap)] border border-line-strong bg-paper px-[var(--density-gutter)] pt-6 pb-3"
+      className="deckle relative mb-[var(--density-gap)] border border-line-strong bg-paper px-[var(--density-gutter)] pt-6 pb-3"
       aria-label="Since you last looked"
     >
       <span aria-hidden className="tape" style={{ top: -9, left: 28 }} />
@@ -407,11 +407,10 @@ function SinceLastLooked({
         <span className="font-serif text-[12.5px] italic text-muted">{ago(news.since)}</span>
       </div>
       <ul className="m-0 mt-2 grid list-none gap-x-10 p-0 md:grid-cols-2">
-        {rows.map((row, i) => (
+        {rows.map((row) => (
           <li
             key={row.key}
-            className="deal-in flex items-baseline gap-4 border-b border-dashed border-line py-2.5 last:border-0"
-            style={{ animationDelay: `${200 + i * 90}ms` }}
+            className="flex items-baseline gap-4 border-b border-dashed border-line py-2.5 last:border-0"
           >
             <span className="w-[56px] shrink-0 font-mono text-[15px] font-semibold tabular-nums text-ink">
               {row.figure}

@@ -1333,7 +1333,7 @@ function EmptyPanel({ action, onAction }: { action: string; onAction: () => void
   return (
     <div className="py-8 text-center">
       <p className="m-0 font-serif text-[16px] italic text-muted-soft">
-        The page is blank. Add your first course...
+        No courses yet.
       </p>
       <button
         type="button"

@@ -37,12 +37,12 @@ export default function TaskFlow({ flow, accent }: { flow: Flow; accent: string 
         {flow.weeks.map((w, i) => (
           <div key={w.start} className="flex items-end justify-center gap-[3px]">
             <span
-              className="bar-grow block w-[7px] rounded-t-[2px] border border-b-0 border-line-strong"
-              style={{ height: px(w.added), animationDelay: `${100 + i * 50}ms`, borderWidth: w.added ? undefined : 0 }}
+              className="block w-[7px] rounded-t-[2px] border border-b-0 border-line-strong"
+              style={{ height: px(w.added), borderWidth: w.added ? undefined : 0 }}
             />
             <span
-              className="bar-grow block w-[7px] rounded-t-[2px]"
-              style={{ height: px(w.done), background: accent, animationDelay: `${160 + i * 50}ms` }}
+              className="block w-[7px] rounded-t-[2px]"
+              style={{ height: px(w.done), background: accent }}
             />
           </div>
         ))}
