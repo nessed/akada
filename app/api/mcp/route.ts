@@ -40,7 +40,7 @@ import { readCredit } from '@/lib/progression/credit';
 import { readRuns } from '@/lib/progression/runs';
 import { compareCourseOrder } from '@/lib/data/course-order';
 import { compareTaskOrder } from '@/lib/data/task-order';
-import { checkResource, MCP_SCOPES, mcpSupabase, originFor, readStudentSettings, startRead } from './_shared';
+import { AUTH_OUTAGE, checkResource, isAuthOutage, MCP_SCOPES, mcpSupabase, oauthError, originFor, readStudentSettings, startRead } from './_shared';
 import {
   COURSE_NOT_IN_TERM,
   describeFailure,
@@ -3152,6 +3152,10 @@ async function authenticate(request: NextRequest) {
     // A 401 from here is indistinguishable from a malformed bearer token
     // once it reaches the client, so say which one it was in the log. No ids
     // or token material, only the reason.
+    if (error && isAuthOutage(error)) {
+      console.error('[mcp:auth] supabase could not check the session', error.status, error.message);
+      return 'outage' as const;
+    }
     if (error) {
       console.error('[mcp:auth] supabase session rejected', error.message);
       return null;
@@ -3189,6 +3193,7 @@ function unauthorized(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await authenticate(request);
   if (!auth) return unauthorized(request);
+  if (auth === 'outage') return oauthError('temporarily_unavailable', AUTH_OUTAGE, 503);
   const listenId = await listenRequestId(request);
   const response = await handler.fetch(request, {
     authInfo: {

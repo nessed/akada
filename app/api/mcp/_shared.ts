@@ -102,6 +102,21 @@ export function oauthError(error: string, description: string, status = 400) {
   );
 }
 
+/**
+ * Whether Supabase could not answer, as against answering no. A network error,
+ * a rate limit or a server fault says nothing about the student's sign-in, and
+ * telling Claude it does makes them connect again for a fault that passes on
+ * its own. AuthUnknownError is a reply that was not Supabase's own, such as a
+ * gateway's error page.
+ */
+export function isAuthOutage(error: { status?: number; name?: string }) {
+  const { status } = error;
+  if (error.name === 'AuthUnknownError' || status === 0 || status === 429) return true;
+  return typeof status === 'number' && status >= 500;
+}
+
+export const AUTH_OUTAGE = 'Akada could not check your sign-in just now. You are still connected; try again in a moment.';
+
 function buildClient(url: string, anonKey: string, accessToken?: string) {
   return createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },

@@ -162,6 +162,29 @@ test('refresh: a dead Supabase session is invalid_grant, which tells Claude to r
   assert.equal((await mismatch.json()).error, 'invalid_grant');
 });
 
+test('refresh and calls: a Supabase fault or rate limit is a 503, not a lost connection', async () => {
+  const { POST: token } = await import('./token/route');
+  const { POST: mcp } = await import('./route');
+  const { isAuthOutage } = await import('./_shared');
+  const clientId = registerMcpClient([CLAUDE_CALLBACK], 'Claude');
+  const refresh = issueRefreshToken({ clientId, scope: 'akada.tasks.read', resource: MCP, userId: 'user-1', supabaseRefreshToken: 'sb-refresh' });
+  const access = issueAccessToken({ clientId, scope: 'akada.tasks.read', resource: MCP, userId: 'user-1', supabaseAccessToken: 'sb' });
+  for (const reply of [() => json({ msg: 'down' }, 500), () => json({ msg: 'slow down' }, 429), () => new Response('<html>Bad gateway</html>', { status: 500 })]) {
+    supabase = reply;
+    const refreshed = await token(form(`${SITE}/api/mcp/token`, { grant_type: 'refresh_token', client_id: clientId, refresh_token: refresh }));
+    assert.equal(refreshed.status, 503);
+    assert.equal((await refreshed.json()).error, 'temporarily_unavailable');
+    const called = await mcp(new NextRequest(MCP, { method: 'POST', headers: { Authorization: `Bearer ${access}` }, body: '{}' }));
+    assert.equal(called.status, 503);
+  }
+  // A session Supabase turned down is still a 401 to the caller.
+  supabase = () => json({ code: 'bad_jwt', msg: 'invalid JWT' }, 403);
+  assert.equal((await mcp(new NextRequest(MCP, { method: 'POST', headers: { Authorization: `Bearer ${access}` }, body: '{}' }))).status, 401);
+  // No answer at all is status 0 in supabase-js, which retries it for half a minute first.
+  assert.ok(isAuthOutage({ name: 'AuthRetryableFetchError', status: 0 }));
+  assert.ok(!isAuthOutage({ name: 'AuthApiError', status: 400 }));
+});
+
 test('mcp: no bearer gets a 401 that points at the metadata and names the scopes', async () => {
   const { POST } = await import('./route');
   const response = await POST(new NextRequest(MCP, { method: 'POST', body: '{}' }));
